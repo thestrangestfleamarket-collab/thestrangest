@@ -8,6 +8,7 @@ import { Labels } from './labels.js';
 import { makeDungeon, HAZE } from './dungeon.js';
 import { makeJungle } from './jungle.js';
 import { makeCavern } from './cavern.js';
+import { makeMeadow } from './meadow.js';
 import { LEVELS } from './ai.js';
 import { CAMPAIGN, nodeOf, budgetFor, isOpen, finished } from './campaign.js';
 import { FX } from './fx.js';
@@ -89,13 +90,14 @@ const pickRoots = [fieldGroup, unitsGroup, arrowsGroup, panel];
 const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.008, 0), new THREE.ShadowMaterial({ opacity: 0.34 }));
 catcher.receiveShadow = true; catcher.raycast = () => {}; catcher.renderOrder = 2;
 world.add(catcher);
-const dungeon = makeDungeon(renderer); // the board's place: the hall, the mountainside and the far country, baked, five draws
-world.add(dungeon.group);
+let dungeon = null;   // the hall (dungeon.js), for a table with no place of its own: built and fetched only if one is shown
+const hall = () => { if (!dungeon) { dungeon = makeDungeon(renderer); world.add(dungeon.group); } return dungeon; };
 
 // The battlefield (maps.js), built when the match's state first names it.
 let cols = G.COLS, rows = G.ROWS, field = null;
 let place = null, nextDrop = 0, nextRumble = 40;
-const PLACES = { jungle: makeJungle, cavern: makeCavern }, places = {};   // what is round a table whose map names its place (maps.js look.place), built and fetched the first time; the hall otherwise
+let kind = null;
+const PLACES = { jungle: makeJungle, cavern: makeCavern, meadow: makeMeadow }, places = {};   // what is round a table whose map names its place (maps.js look.place), built and fetched the first time; the hall otherwise
 const tx = x => x - (cols - 1) / 2;
 const tz = y => y - (rows - 1) / 2;
 const ty = (x, y) => (field ? field.yAt(x, y) : 0);
@@ -107,10 +109,10 @@ function setField(id) {
   cols = m.cols; rows = m.rows;
   field = makeBoard(m, { id, renderer });
   fieldGroup.add(field.group);
-  { const key = m.look && PLACES[m.look.place] ? m.look.place : null;
-    if (key && !places[key]) { places[key] = PLACES[key](renderer); world.add(places[key].group); }
-    dungeon.group.visible = !key; for (const k in places) places[k].group.visible = k === key; BG.set(key ? places[key].haze : HAZE);
-    place = key; sound.place(key); const dim = key ? places[key].light ?? 1 : 1; hemi.intensity = 1.9 * dim; sun.intensity = 2.1 * Math.sqrt(dim); crowd.dim = dim < 1 ? 0.45 : 1; crowdDirty = true; }   // its sounds, and how much light its pieces stand in
+  { kind = m.look && PLACES[m.look.place] ? m.look.place : null; const key = kind && kind + (m.look.variant ? ':' + m.look.variant : '');   // a place is built once for each kind and variant
+    if (key && !places[key]) { places[key] = PLACES[kind](renderer, m); world.add(places[key].group); }
+    if (!key) hall(); if (dungeon) dungeon.group.visible = !key; for (const k in places) places[k].group.visible = k === key; BG.set(key ? places[key].haze : HAZE);
+    place = key; sound.place(kind); const dim = key ? places[key].light ?? 1 : 1; hemi.intensity = 1.9 * dim; sun.intensity = 2.1 * Math.sqrt(dim); crowd.dim = dim < 1 ? 0.45 : 1; crowdDirty = true; }   // its sounds, and how much light its pieces stand in
   catcher.scale.set(cols + 0.7, 1, rows + 0.7);
   applyQuality(); placePanel();
   if (!renderer.xr.isPresenting) resetCamera();
@@ -1010,13 +1012,13 @@ renderer.setAnimationLoop(time => {
   camUp.set(0, 1, 0).applyQuaternion(viewCam.quaternion);
   sound.setListener(camPos, camDir, camUp);
   sound.fallsAt(world.localToWorld(place && places[place].water ? tmpV.copy(places[place].water) : tmpV.set(-52, -18, 0)));   // the place's own sounds: the waterfall where it falls, a bird's cry now and then from over the gorge
-  if (place === 'cavern' && now > nextDrop) { nextDrop = now + 1.5 + Math.random() * 3.5; const a = Math.random() * 6.283, r = 6 + Math.random() * 20; sound.drop(world.localToWorld(tmpV.set(Math.sin(a) * r, 0, Math.cos(a) * r))); }
-  if (place !== 'cavern' && now > nextCry) { nextCry = now + 50 + Math.random() * 70; sound.cry(world.localToWorld(tmpV.set(-44, 24, (Math.random() - 0.5) * 60))); }
+  if (kind === 'cavern' && now > nextDrop) { nextDrop = now + 1.5 + Math.random() * 3.5; const a = Math.random() * 6.283, r = 6 + Math.random() * 20; sound.drop(world.localToWorld(tmpV.set(Math.sin(a) * r, 0, Math.cos(a) * r))); }
+  if (kind !== 'cavern' && now > nextCry) { nextCry = now + 50 + Math.random() * 70; sound.cry(world.localToWorld(tmpV.set(-44, 24, (Math.random() - 0.5) * 60))); }
   tmpQ.copy(world.quaternion).invert();
   eyeU.copy(camUp).applyQuaternion(tmpQ); eyeR.set(1, 0, 0).applyQuaternion(viewCam.quaternion).applyQuaternion(tmpQ);
   fx.update(dt, eyeR, eyeU);
-  dungeon.tick(now); if (place && places[place].tick) places[place].tick(now);
-  if (place === 'cavern' && now > nextRumble) { nextRumble = now + 70 + Math.random() * 80; const a = Math.random() * 6.283; sound.play('rumble', { pos: world.localToWorld(tmpV.set(Math.sin(a) * 40, 6, Math.cos(a) * 40)), vol: 0.3, rate: 0.7 }); }
+  if (dungeon && dungeon.group.visible) dungeon.tick(now); if (place && places[place].tick) places[place].tick(now);
+  if (kind === 'cavern' && now > nextRumble) { nextRumble = now + 70 + Math.random() * 80; const a = Math.random() * 6.283; sound.play('rumble', { pos: world.localToWorld(tmpV.set(Math.sin(a) * 40, 6, Math.cos(a) * 40)), vol: 0.3, rate: 0.7 }); }
   named.clear(); if (selected) named.add(selected); if (inspected) named.add(inspected); if (setupSel) named.add(setupSel); if (aimedUnit) named.add(aimedUnit);
   labels.update(placeOf, camLocal, charsFailed || window.__names ? true : named, renderer.xr.isPresenting ? null : eyeR, renderer.xr.isPresenting ? 1.5 : 1);
 
@@ -1141,4 +1143,4 @@ function act(player, action, rand) {
 }
 if (new URLSearchParams(location.search).get('camp')) openCampaign();
 if (new URLSearchParams(location.search).get('show')) show(new URLSearchParams(location.search).get('show'), new URLSearchParams(location.search).get('setup'), new URLSearchParams(location.search).get('full'));
-window.__t = { hemi, sun, get jungle() { return places.jungle; }, places, dungeon, stage, act, need, typesReady, trisOf, sizeOf, clipsOf, sound, rigOf, playEvents, get page() { return page; }, get aim() { return aim; }, tabs3D, chips3D, pools, handlePick, show, world, G, drawUnits, get prog() { return prog; }, get openMatch() { return openMatch; }, openCampaign, CAMPAIGN, get camp() { return camp; }, get inCamp() { return inCamp; }, get unitsReady() { return charactersReady() && !crowdDirty && (!state || typesReady(state.units.map(u => u.type))); }, dungeon, crowd, labels, hemi, get arScale() { return arScale; }, unitMeshes, get campSel() { return campSel; }, get solo() { return solo; }, get campNode() { return campNode; }, saveTeam, loadTeam, get teams() { return teams; }, get held() { return held; }, get ready() { return ready; }, get setupSel() { return setupSel; }, get field() { return field; }, castFx, explode, V, camera, controls, fx, sun, renderer, scene, get state() { return state; }, get me() { return me; }, get code() { return code; }, get selected() { return selected; }, get lean() { return lean; } };
+window.__t = { hemi, sun, get jungle() { return places.jungle; }, places, get dungeon() { return dungeon; }, stage, act, need, typesReady, trisOf, sizeOf, clipsOf, sound, rigOf, playEvents, get page() { return page; }, get aim() { return aim; }, tabs3D, chips3D, pools, handlePick, show, world, G, drawUnits, get prog() { return prog; }, get openMatch() { return openMatch; }, openCampaign, CAMPAIGN, get camp() { return camp; }, get inCamp() { return inCamp; }, get unitsReady() { return charactersReady() && !crowdDirty && (!state || typesReady(state.units.map(u => u.type))); }, dungeon, crowd, labels, hemi, get arScale() { return arScale; }, unitMeshes, get campSel() { return campSel; }, get solo() { return solo; }, get campNode() { return campNode; }, saveTeam, loadTeam, get teams() { return teams; }, get held() { return held; }, get ready() { return ready; }, get setupSel() { return setupSel; }, get field() { return field; }, castFx, explode, V, camera, controls, fx, sun, renderer, scene, get state() { return state; }, get me() { return me; }, get code() { return code; }, get selected() { return selected; }, get lean() { return lean; } };

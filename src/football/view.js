@@ -67,7 +67,7 @@ export class View {
       const body = mergeBoxes(parts), lamp = mergeBoxes(lamps), dark = new THREE.MeshLambertMaterial({ color: 0x15171b }); this.tvLamp = new THREE.MeshBasicMaterial({ color: 0x4a4d52, fog: false });
       for (const b of this.boards.slice(1)) { const g = new THREE.Group(); g.position.copy(b.position); g.rotation.y = b.rotation.y; g.add(new THREE.Mesh(body, dark), new THREE.Mesh(lamp, this.tvLamp)); W.add(g); b.userData.frame = g; } }
   }
-  event(e, sim) { const SHOW = { td: ['TOUCHDOWN!', 4.5], first: ['FIRST DOWN', 2.4], int: ['INTERCEPTED!', 3.2], fgood: ["IT'S GOOD!", 3.2], kickoff: ['KICKOFF', 2.2], flag: ['FLAG', 2.2], timeout: ['TIMEOUT', 2.2] }[e.t]; if (SHOW) { this.tv = { text: SHOW[0], dur: SHOW[1], team: e.t === 'int' ? 1 - sim.poss : sim.poss, kind: e.t }; this.tvT = 0; }
+  event(e, sim) { const SHOW = { td: ['TOUCHDOWN!', 4.5], first: ['FIRST DOWN', 2.4], int: ['INTERCEPTED!', 3.2], fgood: ["IT'S GOOD!", 3.2], kickoff: ['KICKOFF', 2.2], flag: ['FLAG', 2.2], fumble: ['FUMBLE!', 2.6], timeout: ['TIMEOUT', 2.2] }[e.t]; if (SHOW) { this.tv = { text: SHOW[0], dur: SHOW[1], team: e.t === 'int' ? 1 - sim.poss : sim.poss, kind: e.t }; this.tvT = 0; }
     if (e.t === 'snap') { const c = sim.team(sim.poss).find(p => p.role === 'C'); this.snapFrom = c ? new THREE.Vector3(c.x, 0.35, c.z) : null; this.snapT = 0; }   // the snap is seen: the ball comes back from the center
     if (!this.fig) return; const f = e.t === 'throw' ? this.fig[sim.qb] : e.t === 'windup' ? this.fig[e.id] : null; if (!f) return; if (e.t === 'throw') { f.throw(); f.throwing = true; setTimeout(() => { f.throwing = false; }, 650); } else f.wind(); }
   // a side's colours changed: the end zones and the scoreboard are painted again

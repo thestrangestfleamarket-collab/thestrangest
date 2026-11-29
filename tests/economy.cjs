@@ -73,7 +73,7 @@ const run=async()=>{
   ok(lp(pa,'paid')&&lp(pa,'paid').cash===7&&J((await own(PA,{})).owned.inv).items.sword===1,'a sword ($15) goes in for $7, taken from the server\'s copy of the pack');
   pa.close();
   a.close(); c.close(); };
-(async()=>{ const w=spawn('npx',['wrangler','dev','--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+(async()=>{ const w=spawn('npx',['wrangler','dev','-c',((()=>{ const fs=require('fs'), p=require('path'), C=p.join(__dirname,'..','.economy-wrangler.jsonc'); fs.writeFileSync(C,fs.readFileSync(p.join(__dirname,'..','wrangler.jsonc'),'utf8').replace(/^\s*"ai"\s*:\s*\{[^}]*\},?\s*$/m,'')); process.on('exit',()=>{ try{ fs.unlinkSync(C); }catch(e){} }); return C; })()),'--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
   let log=''; w.stdout.on('data',d=>log+=d); w.stderr.on('data',d=>log+=d);
   let up=false; for(let i=0;i<120&&!up;i++){ await wait(1000); up=await fetch(BASE+'/').then(r=>r.ok).catch(()=>false); }
   if(!up){ console.log('FAIL: the worker never started\n'+log); w.kill(); process.exit(1); }

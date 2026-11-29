@@ -1,4 +1,4 @@
-// THE GOLF CHECK: node tests/golf.cjs [dist/golf.html] [folder for screenshots]. HALCYON GREENS loads its pictures, the menu shows, PLAY starts the hole, a putt rolls and stops, a putt from beside the cup holes out and the scorecard follows; no page errors.
+// THE GOLF CHECK: node tests/golf.cjs [dist/golf.html] [folder for screenshots]. HALCYON GREENS loads its pictures, the start card shows, PLAY starts the hole with its three steps, PUTT held and let go rolls the ball, the menu pauses and resumes, a putt from beside the cup holes out, the result card follows on its own and PLAY AGAIN starts over; no page errors.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=golf::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 const PAGE = path.resolve(process.argv[2] || 'dist/golf.html'), ROOT = path.dirname(PAGE), OUT = process.argv[3]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -13,24 +13,57 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   pg.on('pageerror', e => errs.push(e.message.slice(0, 300))); pg.on('requestfailed', r => miss.push(r.url().split('/').pop()));
   pg.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
   let n = 0; const shot = async name => { if (OUT) await pg.screenshot({ path: path.join(OUT, String(++n).padStart(2, '0') + '-' + name + '.png'), timeout: 120000 }); };
-  await pg.addInitScript(() => localStorage.setItem('halcyon-settings', JSON.stringify({ quality: 'low', name: 'Tester' })));
-  const t0 = Date.now(); await pg.goto(FILE); await pg.waitForFunction(() => window.__game, null, { timeout: 420000 }).catch(() => {});
+  await pg.addInitScript(() => localStorage.setItem('halcyon-settings-2', JSON.stringify({ quality: 'low', name: 'Tester' })));
+  const t0 = Date.now(); await pg.goto(FILE + '?still'); await pg.waitForFunction(() => window.__game, null, { timeout: 420000 }).catch(() => {});
   const ev = (f, a) => pg.evaluate(f, a), G = () => ev(() => { const g = __game; return { phase: g.game.phase, menu: g.game.menu, strokes: g.game.strokes, rest: g.ball.atRest, holed: g.ball.holed, z: g.ball.z, page: g.game.page }; });
   const up = await ev(() => !!window.__game); ok(up, 'the page starts with its sky, ground, wood and models loaded (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
   if (!up) { console.log('loading screen says: ' + await pg.textContent('#loading').catch(() => '?') + (errs.length ? '\npage errors: ' + errs.join(' | ') : '')); await b.close(); srv.close(); process.exit(1); }
   ok(miss.length === 0, 'every picture and model is found' + (miss.length ? ': ' + miss.join(', ') : ''));
-  ok((await G()).phase === 'menu' && (await G()).menu, 'it opens on the menu'); await shot('menu');
-  await ev(() => __game.startCourse(0)); await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
-  let s = await G(); ok(s.phase === 'play' && !s.menu && s.strokes === 0, 'PLAY puts the ball on the tee'); await shot('tee');
-  const z0 = s.z; ok(await ev(() => __game.hit(0, -1, 2)), 'a putt is taken');
-  await pg.waitForFunction(() => __game.ball.atRest && !__game.game.moving, null, { timeout: 120000 }).catch(() => {});
-  s = await G(); ok(s.strokes === 1 && z0 - s.z > 0.8 && z0 - s.z < 2.5, 'it rolls up the green and stops (' + (z0 - s.z).toFixed(2) + ' m)');
+  const vis = id => ev(i => { const e = document.getElementById(i); return !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length > 0; }, id);
+  ok((await G()).phase === 'menu' && (await G()).menu && await vis('start') && await vis('bPlay') && !(await vis('putt')), 'it opens on the start card: PLAY, graphics, how to play'); await shot('start');
+  await pg.click('#bPlay'); await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
+  let s = await G(); ok(s.phase === 'play' && !s.menu && s.strokes === 0 && !(await vis('start')), 'PLAY puts the ball on the tee'); 
+  ok(await vis('steps') && await vis('putt') && await ev(() => !document.getElementById('putt').disabled && /HOLD TO PUTT/.test(document.getElementById('putt').textContent)), 'the three steps and the PUTT button are on the screen'); await shot('tee');
+  const z0 = s.z, box = await pg.locator('#putt').boundingBox();
+  await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pg.mouse.down();
+  await pg.waitForFunction(() => __game.power > 0.3, null, { timeout: 120000 }).catch(() => {}); const pw = await ev(() => __game.power); await shot('power'); await pg.mouse.up();
+  ok(pw > 0.3 && (await G()).strokes === 1, 'holding PUTT fills the bar, letting go putts (' + pw.toFixed(2) + ')');
+  await pg.waitForFunction(() => __game.ball.atRest && !__game.game.moving, null, { timeout: 240000 }).catch(() => {});
+  s = await G(); ok(s.strokes === 1 && z0 - s.z > 0.5, 'the ball rolls up the green and stops (' + (z0 - s.z).toFixed(2) + ' m)'); ok(!(await vis('steps')), 'the steps go away after the first putt');
+  await pg.click('#bMenu'); ok((await G()).menu && await vis('pause') && !(await vis('putt')), 'Menu pauses: resume, restart, reset ball'); await shot('pause');
+  await pg.click('#bResume'); ok(!(await G()).menu && !(await vis('pause')) && await vis('putt'), 'RESUME goes back to the hole');
   await ev(() => { const g = __game, h = g.game.hole; Object.assign(g.ball, { x: h.cup.x, z: h.cup.z + 0.3, y: h.cup.y + g.ball.r + 0.002, vx: 0, vy: 0, vz: 0, atRest: false, restT: 0 }); });
   await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
   ok(await ev(() => __game.hit(0, -1, 1)), 'a short putt at the cup');
-  await pg.waitForFunction(() => __game.game.phase === 'holed', null, { timeout: 120000 }).catch(() => {});
-  s = await G(); ok(s.phase === 'holed' && s.holed && s.strokes === 2, 'it drops in for a two'); await shot('holed');
-  await ev(() => __game.nextHole()); s = await G(); ok(s.phase === 'done' && s.menu && s.page === 'score', 'the scorecard follows the last hole'); await shot('score');
+  await pg.waitForFunction(() => __game.game.phase === 'holed' || __game.game.phase === 'done', null, { timeout: 120000 }).catch(() => {});
+  s = await G(); ok(s.holed && s.strokes === 2, 'it drops in for a two'); await shot('holed');
+  await pg.waitForFunction(() => __game.game.phase === 'done', null, { timeout: 240000 }).catch(() => {});
+  s = await G(); ok(s.phase === 'done' && s.menu && await vis('result') && /Birdie/.test(await pg.textContent('#rTitle')) && /2 strokes/.test(await pg.textContent('#rLine')), 'the result card follows on its own: ' + await pg.textContent('#rTitle') + ' ' + await pg.textContent('#rLine')); await shot('result');
+  await pg.click('#bAgain'); await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
+  s = await G(); ok(s.phase === 'play' && !s.menu && s.strokes === 0 && !s.holed && Math.abs(s.z - z0) < 0.05 && await vis('putt'), 'PLAY AGAIN starts the hole over from the tee');
+  // ---- an emulated Quest 3: PLAY IN VR starts the hole with the putter in hand and the first card by the ball; B opens the board
+  { const IWER = fs.readFileSync(require.resolve('iwer/build/iwer.min.js'), 'utf8'), q = await b.newPage({ viewport: { width: 960, height: 540 } });
+    q.on('pageerror', e => errs.push('vr: ' + e.message.slice(0, 300))); q.on('console', m => { if (m.type() === 'error') errs.push('vr console: ' + m.text().slice(0, 300)); });
+    await q.addInitScript(IWER + ';window.xrDevice=new IWER.XRDevice(IWER.metaQuest3);xrDevice.installRuntime({forceInstall:true});xrDevice.position.set(0,1.6,0);');
+    await q.addInitScript(() => localStorage.setItem('halcyon-settings-2', JSON.stringify({ quality: 'low', name: 'Tester' })));
+    await q.goto(FILE + '?still'); await q.waitForFunction(() => window.__game, null, { timeout: 420000 }).catch(() => {});
+    await q.waitForFunction(() => !document.getElementById('bVR').hidden, null, { timeout: 30000 }).catch(() => {});
+    ok(await q.evaluate(() => !document.getElementById('bVR').hidden), 'a headset is offered PLAY IN VR'); await q.evaluate(() => { document.getElementById('bVR').click(); });
+    await q.waitForFunction(() => __game.renderer.xr.isPresenting && __game.game.phase === 'play' && __game.tips.mesh.visible && __game.putter.visible, null, { timeout: 180000 }).catch(() => {});
+    const v = await q.evaluate(() => { const g = __game; return { xr: g.renderer.xr.isPresenting, phase: g.game.phase, menu: g.game.menu, tips: g.tips.mesh.visible, putter: g.putter.visible, board: g.panel.mesh.visible, hud: getComputedStyle(document.getElementById('putt')).display }; });
+    ok(v.xr && v.phase === 'play' && !v.menu && v.tips && v.putter && !v.board, 'in the headset the hole starts at once: putter in hand, the first card by the ball, no menu in the way ' + JSON.stringify(v));
+    { const st = () => q.evaluate(() => ({ L: __game.putterL, tilt: __game.settings.putterTilt, twist: __game.settings.putterTwist, auto: __game.settings.autoPutter, rx: __game.putter.rotation.x, card: __game.fitCard.mesh.visible, kept: JSON.parse(localStorage.getItem('halcyon-settings-2') || '{}') })), R = 'xrDevice.controllers.right';
+      const a0 = await st(); await q.evaluate(`${R}.updateButtonValue('squeeze', 1); ${R}.updateAxes('thumbstick', 0.9, -0.9)`);
+      await q.waitForFunction(t => __game.settings.putterTilt > t + 0.15 && !__game.settings.autoPutter && __game.fitCard.mesh.visible, a0.tilt, { timeout: 120000 }).catch(() => {});
+      const a1 = await st(); ok(a1.card && !a1.auto && a1.tilt > a0.tilt + 0.15 && a1.L > a0.L && Math.abs(a1.rx - a1.tilt) < 0.4, 'grip held, the stick lengthens the club and tilts its shaft, a card says by how much (' + a0.L.toFixed(2) + ' to ' + a1.L.toFixed(2) + ' m, ' + Math.round(a1.tilt * 57.3) + ' deg)');
+      await q.evaluate(`${R}.updateButtonValue('trigger', 1); ${R}.updateAxes('thumbstick', -0.9, 0)`); await q.waitForFunction(() => __game.settings.putterTwist > 0.15, null, { timeout: 120000 }).catch(() => {});
+      await q.evaluate(`${R}.updateButtonValue('trigger', 0); ${R}.updateAxes('thumbstick', 0, 0); ${R}.updateButtonValue('squeeze', 0)`); await q.waitForFunction(() => !__game.fitCard.mesh.visible, null, { timeout: 60000 }).catch(() => {});
+      const a2 = await st(); ok(a2.twist > 0.15 && !a2.card && Math.abs((a2.kept.putterTilt || 0) - a2.tilt) < 1e-6 && a2.kept.autoPutter === false, 'with the trigger it turns the face; letting go keeps the fit (' + Math.round(a2.twist * 57.3) + ' deg)');
+      await q.evaluate(`${R}.updateButtonValue('squeeze', 1); ${R}.updateButtonValue('thumbstick', 1)`); await q.waitForFunction(() => __game.settings.autoPutter && __game.settings.putterTilt === 0, null, { timeout: 60000 }).catch(() => {});
+      await q.evaluate(`${R}.updateButtonValue('thumbstick', 0); ${R}.updateButtonValue('squeeze', 0)`); const a3 = await st(); ok(a3.auto && a3.tilt === 0 && a3.twist === 0, 'the stick pressed puts the club back'); }
+    await q.evaluate(() => xrDevice.controllers.right.updateButtonValue('b-button', 1)); await q.waitForFunction(() => __game.game.menu && __game.panel.mesh.visible, null, { timeout: 60000 }).catch(() => {});
+    ok(await q.evaluate(() => __game.game.menu && __game.panel.mesh.visible), 'B opens the board'); await q.evaluate(() => xrDevice.controllers.right.updateButtonValue('b-button', 0));
+    if (OUT) await q.screenshot({ path: path.join(OUT, 'vr-board.png'), timeout: 120000 }); await q.close(); }
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); srv.close(); if (fails.length) { console.log(fails.length + ' failed'); process.exit(1); } console.log('all ok');
 })();

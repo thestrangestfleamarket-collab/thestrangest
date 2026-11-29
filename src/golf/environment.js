@@ -171,7 +171,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
 
   const sun = new THREE.DirectionalLight(0xffcfa6, 1.65);
   sun.castShadow = quality.shadows;
-  sun.shadow.mapSize.setScalar(Math.min(4096, quality.shadowSize * 2));
+  sun.shadow.mapSize.setScalar(Math.min(4096, quality.shadowSize));
   const SB = 34; Object.assign(sun.shadow.camera, { left: -SB, right: SB, top: SB, bottom: -SB, near: 1, far: 260 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   group.add(sun, sun.target);
@@ -455,7 +455,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const glow = glowTex();
   const ridge = (() => { const dir = new V3(SUN.x, 0, SUN.z).normalize().applyAxisAngle(UP, -0.3), p = dir.multiplyScalar(300); let best = p.clone(), by = -1e9;
     for (let i = 0; i < 50; i++) { const q = p.clone().add(new V3((rnd() - 0.5) * 100, 0, (rnd() - 0.5) * 100)); const y = groundH(q.x, q.z, false); if (y > by) { by = y; best = q; } } return best.setY(by - 0.6); })();
-  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge });
+  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge, lamps: quality.lamps ?? 3 });
 
   // ---------- mist, fireflies ----------
   {
@@ -498,5 +498,6 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
     sounds: { falls: LIP.clone().addScaledVector(out, 1.4).setY(POOL.y + 1.5), brook: lower[Math.min(lower.length - 1, 16)].p.clone() },
     update(dt, t, camPos) { uTime.value = t; if (camPos) dome.position.copy(camPos); for (const u of updaters) u(dt, t); },
     dispose() { scene.remove(group); grass.dispose(); tg.dispose(); },
+    setGrass(f) { grass.userData.full ??= grass.count; grass.count = Math.max(1, Math.floor(grass.userData.full * f)); },
   };
 }

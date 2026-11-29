@@ -92,7 +92,7 @@ MK.newsrack=(x,y)=>{ SHARED.PNAME='newspaper rack'; const c=[120,122,126], P=[22
     for(let s=0;s<2;s++)for(let q=0;q<2+((k+s)&1);q++){ const u=x+.06+s*.2+hash(k,s*4+q,7)*.02, v=y+.06+hash(k,s*4+q,8)*.03;
       bs.push(Bx(u,v,u+.18,v+.26,z+1+q,z+2+q,sh(P,.94+q*.03),{foot:0,fj:()=>sh(P,.8),fi:()=>sh(P,.7),top:(a,b)=>{ const r=Math.floor((b-v)*24); return r>0&&r<2?[60,60,66]:(r&1)&&r>2&&hash(Math.floor(a*24),r,k+s)<.6?[110,110,116]:sh(P,.94+q*.03); }})); } }
   return prop(bs); };
-MK.buckets=(x,y)=>{ '@later'; SHARED.PNAME='flower buckets'; const bs=[], C=[[230,70,90],[240,210,70],[250,250,240],[240,130,60]];
+MK.buckets=(x,y)=>{ SHARED.PNAME='flower buckets'; const bs=[], C=[[230,70,90],[240,210,70],[250,250,240],[240,130,60]];
   for(let i=0;i<4;i++){ const u=x+(i%2)*.42, v=y+Math.floor(i/2)*.42, g=[60,62,66], t=.04;
     bs.push(Bx(u,v,u+.36,v+.36,0,2,g,{foot:1,top:()=>[26,27,30]}),Bx(u,v,u+.36,v+t,2,14,g),Bx(u,v+.36-t,u+.36,v+.36,2,14,g),Bx(u,v+t,u+t,v+.36-t,2,14,g),Bx(u+.36-t,v+t,u+.36,v+.36-t,2,14,g));
     for(let k=0;k<5;k++){ const a=u+.08+hash(i,k,21)*.18, b=v+.08+hash(i,k,22)*.18, h=19+Math.floor(hash(i,k,23)*8), bc=sh(C[i],.85+hash(i,k,24)*.25);

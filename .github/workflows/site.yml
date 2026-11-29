@@ -81,6 +81,7 @@ jobs:
           k sniper  'src/sniper/|data/sniper/|tools/sniper|tests/sniper\.cjs'
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
+          k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
           k laser   'src/laser/|worker/laser|tools/laser\.cjs|tests/laser\.cjs'
           k football 'src/football/|worker/football\.js|src/space/net\.js|tools/football\.cjs|tests/football\.cjs|src/jam/stadium|src/sushi/(sky|ephem|air)\.js'
           k box     'src/box/|worker/box|tools/box\.cjs|tests/box\.cjs'
@@ -343,6 +344,10 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' duel')
         run: node tests/duel.cjs dist/duel.html
+      - name: Cinderwatch (the tower defense at /cinder; the commander plays on a screen, then a tower built by a controller's ray in an emulated Quest 3, in VR and in passthrough)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' cinder')
+        run: node tests/cinder.cjs dist/cinder.html
       - name: Slowfire Duel (the dodge duel at /qzar; a round against the bot, two linked pages)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' qzar')

@@ -28,15 +28,16 @@ function paint(map, canvas = document.createElement('canvas')) {
   const rim = (px, py, x, y, same, col, wide) => { for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!same.includes(at(x + dx, y + dy) || '-')) {   // the drop at an edge where the ground changes
     const x0 = px + (dx > 0 ? PX : 0), y0 = py + (dy > 0 ? PX : 0), g = c.createLinearGradient(x0, y0, x0 - dx * wide, y0 - dy * wide); g.addColorStop(0, `rgba(${col})`); g.addColorStop(1, `rgba(${col.replace(/[\d.]+$/, '0')})`);
     c.fillStyle = g; c.fillRect(dx ? Math.min(x0, x0 - dx * wide) : px, dy ? Math.min(y0, y0 - dy * wide) : py, dx ? wide : PX, dy ? wide : PX); } };
+  const open = !!(map.look && map.look.place);   // a table in a place of its own has no board: its ground lies on the place's, its edge fading into it
   // the kerb and the slab's sides: stone, dark
   c.fillStyle = '#57514b'; c.fillRect(0, 0, W, H + 64); spread(c, 'flag', 0, 0, W, H + 64); c.fillStyle = 'rgba(20,18,17,0.66)'; c.fillRect(0, 0, W, H + 64);
-  c.fillStyle = '#211e1c'; c.fillRect(e - 3, e - 3, bw + 6, bh + 6);
+  if (!open) { c.fillStyle = '#211e1c'; c.fillRect(e - 3, e - 3, bw + 6, bh + 6); }
   // the bare ground
-  c.save(); c.beginPath(); c.rect(e, e, bw, bh); c.clip();
+  c.save(); c.beginPath(); if (open) c.rect(0, 0, W, H); else c.rect(e, e, bw, bh); c.clip();
   if (base === 'flag') { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const px = e + x * PX + 1.5, py = e + y * PX + 1.5, s = PX - 3, st = PICS.flag;   // flagstones: each tile its own piece of the stone
       if (st) c.drawImage(st, R() * (st.width - 150), R() * (st.height - 150), 150, 150, px, py, s, s); else { c.fillStyle = FLAT.flag; c.fillRect(px, py, s, s); }
       c.fillStyle = `rgba(18,16,15,${0.16 + R() * 0.14})`; c.fillRect(px, py, s, s); } }
-  else { spread(c, base, e, e, bw, bh); c.fillStyle = base === 'grass' ? 'rgba(52,96,26,0.26)' : 'rgba(6,8,12,0.62)'; c.fillRect(e, e, bw, bh); }
+  else { const x0 = open ? 0 : e, w0 = open ? W : bw, h0 = open ? H : bh; spread(c, base, x0, x0, w0, h0); c.fillStyle = base === 'grass' ? 'rgba(52,96,26,0.26)' : base === 'forest' ? 'rgba(8,16,6,0.3)' : 'rgba(6,8,12,0.46)'; c.fillRect(x0, x0, w0, h0); }
   // each ground over it, its edges soft and uneven
   const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const m = mc.getContext('2d'), Q = rnd(31);
   const lay = (cells, k, soft) => { if (!cells.length) return; m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, W, H); m.filter = `blur(${soft}px)`; m.fillStyle = '#000';
@@ -76,6 +77,8 @@ function paint(map, canvas = document.createElement('canvas')) {
   { const g = c.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.75); g.addColorStop(0, 'rgba(10,8,8,0)'); g.addColorStop(1, 'rgba(10,8,8,0.22)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   { const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(8,8,12,0.1)'); g.addColorStop(1, 'rgba(255,236,210,0.05)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   { const g = c.createLinearGradient(0, H, 0, H + 64); g.addColorStop(0, hall ? 'rgba(255,110,40,0.12)' : 'rgba(20,26,22,0.1)'); g.addColorStop(1, hall ? 'rgba(255,110,40,0.5)' : 'rgba(10,14,12,0.6)'); c.fillStyle = g; c.fillRect(0, H, W, 64); }   // the slab's sides, lit from the lava below
+  if (open) { const fc = document.createElement('canvas'); fc.width = W; fc.height = H; const f = fc.getContext('2d'); f.filter = 'blur(9px)'; f.fillRect(e - 13, e - 13, bw + 26, bh + 26);   // the edge fades out into the place's own ground
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); c.globalCompositeOperation = 'destination-in'; c.drawImage(fc, 0, 0); c.restore(); }
   c.fillStyle = '#fff'; c.fillRect(W - 24, H + 36, 20, 20);
   ['rock', 'wall', 'grass'].forEach((k, i) => { spread(c, k, i * SW, H + 64, SW, SW, SW); if (k === 'grass') { c.fillStyle = 'rgba(14,34,10,0.45)'; c.fillRect(i * SW, H + 64, SW, SW); } });   // the swatches: rock, masonry, leaf
   return { canvas, W, H };
@@ -93,7 +96,8 @@ export function makeBoard(map, { id, renderer }) {
   const { cols, rows } = map, group = new THREE.Group(), w = cols + 2 * EDGE, d = rows + 2 * EDGE;
   const { canvas, W, H } = paint(map), tex = picture(canvas, renderer), TH = H + 64 + SW;
   const parts = [part(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), v => [(v.x + w / 2) / w, 1 - (v.z + d / 2) / d * H / TH], () => WHITE)];
-  for (const [len, ry, x, z] of [[w, 0, 0, d / 2], [w, Math.PI, 0, -d / 2], [d, Math.PI / 2, w / 2, 0], [d, -Math.PI / 2, -w / 2, 0]])
+  const open = !!(map.look && map.look.place);
+  if (!open) for (const [len, ry, x, z] of [[w, 0, 0, d / 2], [w, Math.PI, 0, -d / 2], [d, Math.PI / 2, w / 2, 0], [d, -Math.PI / 2, -w / 2, 0]])
     parts.push(part(new THREE.PlaneGeometry(len, DEEP).rotateY(ry).translate(x, -DEEP / 2, z), (v, n, U, i) => [0.02 + U.getX(i) * 0.9, 1 - (H + 2 + (1 - U.getY(i)) * 60) / TH], () => WHITE));
   // what stands on the board, as on a printed table: rocks, lengths of wall, broken pillars and low brush, all in the one mesh, each cut from its swatch and shaded here (nothing taller than a piece's waist)
   if (map.tiles) { const Q = rnd(53), L = new THREE.Vector3(0.5, 0.75, 0.35).normalize(), dark = (map.look && map.look.shade) || 1;
@@ -128,7 +132,7 @@ export function makeBoard(map, { id, renderer }) {
     fires.push(new THREE.Vector3(x, 0.5, z));
     glow.push(new THREE.PlaneGeometry(0.95, 0.95).translate(x, 0.5, z), new THREE.PlaneGeometry(0.95, 0.95).rotateY(Math.PI / 2).translate(x, 0.5, z), new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2).translate(x, 0.3, z));
   }
-  const slab = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
+  const slab = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: open, alphaTest: open ? 0.02 : 0, polygonOffset: open, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   slab.raycast = () => {}; slab.matrixAutoUpdate = false;
   // the embers' glow: soft still light in the air above each bowl, one mesh
   const gc = document.createElement('canvas'); gc.width = gc.height = 64; glowDot(gc.getContext('2d'), 32, 32, 32, '255,255,255', 1);

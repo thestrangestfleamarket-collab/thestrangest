@@ -224,6 +224,11 @@ function walkSim(from, dx, dz) {
 function navNode(p) { const k = cellKey(p); let i = nav.cells.get(k); if (i === undefined && nav.nodes.length < 1400) { i = nav.nodes.length; nav.nodes.push({ p: p.clone(), adj: [], via: [] }); nav.cells.set(k, i); return [i, true]; } return [i, false]; }
 async function buildNav() {
   nav.nodes.length = 0; nav.cells.clear(); nav.ready = false; const queue = [];
+  const baked = Q.has('bake') ? null : await fetch(BASE + 'nav/' + mapId + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  if (baked) {
+    baked.p.forEach((a, i) => { const n = { p: new V3(a[0], a[1], a[2]), adj: baked.adj[i], via: baked.via[i].map(v => v && new V3(v[0], v[1], v[2])) }; nav.nodes.push(n); nav.cells.set(cellKey(n.p), i); });
+    for (const it of items) it.node = nearestNode(it.pos); nav.ready = true; return;
+  }
   for (const s of [...spawns, ...items, ...teles]) { const [i, fresh] = navNode(s.pos); if (fresh) queue.push(i); }
   let t0 = performance.now();
   while (queue.length) {
@@ -445,7 +450,7 @@ function thinkBot(e, dt) {
 }
 function showBot(e, dt) {
   const m = e.model;
-  if (e.alive) { m.root.position.copy(e.pos); m.root.rotation.y = e.yaw; m.play(e.onGround ? (Math.hypot(e.vel.x, e.vel.z) > 1 ? 'run' : 'idle') : 'jump', e.fireT > 0 ? 'attack' : 'stand');
+  if (e.alive) { m.root.position.copy(e.pos); m.root.rotation.y = e.yaw; m.play(e.onGround ? (Math.hypot(e.vel.x, e.vel.z) > 1 ? 'run' : 'idle') : 'jump', e.fireT > 0 ? m.fireAnim : 'stand');
     if (e.shown !== e.weapon) { for (let i = 0; i < e.guns.length; i++) e.guns[i].visible = i === e.weapon; e.shown = e.weapon; } }
   if (m.root.visible) m.update(dt);
 }
@@ -608,7 +613,7 @@ renderer.setAnimationLoop(() => {
   if (!paused) update(dt);
   renderer.render(scene, camera);
 });
-window.__ionfall = { calm() { hurt = hitMark = 0; feed.length = 0; hudKey = ''; drawHud(); }, ents, player, items, shots, pushes, teles, spawns, nav, W, FRAGLIMIT, THREE, renderer, scene, camera, rig, pickMap, simulate(sec) { for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); },
+window.__ionfall = { navDump() { const r = v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; return { p: nav.nodes.map(n => r(n.p)), adj: nav.nodes.map(n => n.adj), via: nav.nodes.map(n => n.via.map(v => v ? r(v) : 0)) }; }, calm() { hurt = hitMark = 0; feed.length = 0; hudKey = ''; drawHud(); }, ents, player, items, shots, pushes, teles, spawns, nav, W, FRAGLIMIT, THREE, renderer, scene, camera, rig, pickMap, simulate(sec) { for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); },
   get world() { return world; }, get map() { return mapId; }, get ready() { return ready; }, get started() { return started; }, get inVR() { return inVR; }, get over() { return matchOver; } };
 const first = INDEX.maps.find(m => m.id === Q.get('map')) || INDEX.maps[0];
 pickMap(first.id);

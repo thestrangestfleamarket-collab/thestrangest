@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const BASE = '/sniper-assets/p/', BODIES = ['Male_Adult_08', 'Male_Adult_05'], MOVES = ['run', 'walk', 'idle', 'crouch'], FACE = /Bip01_[LRM][A-Z][a-z]|Eye|Jaw|Tongue|Finger/, TALL = 1.86, RUNV = 3.6, WALKV = 1.35;
 // each side's kit: jersey, pants, socks, helmet, the helmet's stripe, the numbers
 export const KIT = [{ name: 'HOME', css: '#17409a', jersey: 0x17409a, pants: 0xe9e9e4, sock: 0x17409a, helmet: 0xe9e9e4, stripe: 0x17409a, num: '#ffffff' }, { name: 'AWAY', css: '#a31621', jersey: 0xecece6, pants: 0xa31621, sock: 0xa31621, helmet: 0xa31621, stripe: 0xecece6, num: '#a31621' }];
-const A = { body: [], clip: {}, ok: false }, lin = (hex) => new THREE.Color(hex);
+const UPPER = { throw: 1, stiff: 1, block: 1 }, A = { body: [], clip: {}, move: {}, ok: false }, lin = (hex) => new THREE.Color(hex);
 
 function zoneOf(name) { return /Spine|Clavicle|UpperArm|Neck/.test(name) ? 1 : /Pelvis|Thigh/.test(name) ? 2 : /Forearm/.test(name) ? 3 : /Calf/.test(name) ? 4 : /Foot|Toe/.test(name) ? 5 : 0; }
 // the body's cloth, recoloured: the photograph's folds and shade are kept, its colour is the kit's
@@ -57,6 +57,12 @@ export async function loadPlayers() {
   for (const c of MOVES) jobs.push(gl.loadAsync(BASE + 'a_m_' + c + '.glb').then((g) => { const clip = g.animations[0], keep = [];
     for (const t of clip.tracks) { if (FACE.test(t.name)) continue; if (t.name.endsWith('.quaternion')) keep.push(t); else if (/Pelvis\.position$/.test(t.name)) { const v = t.values, n = v.length / 3; for (let a = 0; a < 3; a++) { const d = v[(n - 1) * 3 + a] - v[a]; if (Math.abs(d) > 8) for (let i = 0; i < n; i++) v[i * 3 + a] = v[a] + (v[i * 3 + a] - v[a] - d * i / (n - 1)); } keep.push(t); } }
     clip.tracks = keep; clip.name = c; A.clip[c] = clip; }));
+  // the recorded moves (tools/football-moves.mjs): Quaternius' clips on these bodies' own bones; those in UPPER are also kept as the trunk and arms alone, to play over the legs' own run
+  jobs.push(fetch('/football-assets/moves.json').then(r => r.ok ? r.json() : null).then((M) => { if (!M) return; const raw = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
+    for (const name in M.clips) { const c = M.clips[name], q = raw(c.q), nb = M.bones.length, times = Float32Array.from({ length: c.n }, (_, i) => i * c.dur / (c.n - 1)), tracks = [], up = [];
+      M.bones.forEach((bn, bi) => { const v = new Float32Array(c.n * 4); for (let f = 0; f < c.n; f++) for (let k = 0; k < 4; k++) v[f * 4 + k] = q[(f * nb + bi) * 4 + k] / 32767; const t = new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v); tracks.push(t); if (/Spine1|Spine2|Neck|Head|Clavicle|UpperArm|Forearm|Hand/.test(bn)) up.push(t); });
+      tracks.push(new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', times, Float32Array.from(c.p)));
+      A.move[name] = { clip: new THREE.AnimationClip(name, c.dur, UPPER[name] ? up : tracks), loop: !!c.loop, dur: c.dur, upper: !!UPPER[name] }; } }).catch(() => {}));
   await Promise.all(jobs);
   A.kit = KIT.map(k => ({ k, num: numbers(k), helm: helmetGeo(k), helmFar: helmetFar(k), mats: new Map() })); for (const t of A.kit) t.gear = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.num });
   // which part of the kit each point of each body is: by the bone that holds it most
@@ -77,7 +83,9 @@ export function makePlayer(side, number, o = {}) {
     const put = (bone, geo, x, y, z) => { const m = new THREE.Mesh(geo, T.gear); m.position.set(x, y, z); m.scale.setScalar(s); m.frustumCulled = false; m.updateMatrixWorld(true); bone.attach(m); return m; };
     parts.push([put(head, T.helm, hp.x, src.top - 0.118 * s, hp.z + 0.018 * s), T.helm, T.helmFar]); put(neck.parent, torsoGeo(T.k, number), np.x, np.y - 0.03 * s, np.z - 0.012 * s); }
   body.scale.multiplyScalar(src.fit / 0.9144); g.add(body);
-  const mixer = new THREE.AnimationMixer(body), acts = {}; for (const c of MOVES) { acts[c] = mixer.clipAction(A.clip[c]); acts[c].play(); acts[c].setEffectiveWeight(0); } let cur = 'idle'; acts.idle.setEffectiveWeight(1); mixer.update(Math.random() * 2);
+  const rh = body.getObjectByName('Bip01_R_Hand');
+  const mixer = new THREE.AnimationMixer(body), acts = {}, wt = {}; for (const c of MOVES) { acts[c] = mixer.clipAction(A.clip[c]); acts[c].play(); acts[c].setEffectiveWeight(0); wt[c] = 0; } let cur = 'idle', one = '', oneT = 0; acts.idle.setEffectiveWeight(1); wt.idle = 1; mixer.update(Math.random() * 2);
+  const act = (n) => { if (acts[n]) return acts[n]; const m = A.move[n]; if (!m) return null; const a = acts[n] = mixer.clipAction(m.clip); a.setLoop(m.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.play(); a.setEffectiveWeight(0); wt[n] = 0; return a; };
   // the throw, made on his own bones: the arm cocked by the ear, whipped through, across the body; each bone turned to point where that moment wants it, over whatever the motion left
   const arm = o.coach ? null : ['Bip01_R_UpperArm', 'Bip01_R_Forearm', 'Bip01_R_Hand', 'Bip01_Spine1'].map(n => body.getObjectByName(n)); let thr = null, far = false;
   const KEY = [[[-0.72, 0.38, -0.58], [-0.12, 0.96, -0.24], 0.5], [[-0.4, 0.62, 0.68], [-0.15, 0.72, 0.68], -0.35], [[0.3, -0.25, 0.92], [0.42, -0.5, 0.76], -0.6]], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Quaternion(), _p = new THREE.Quaternion(), mixv = (i, k, u, out) => out.set(...KEY[i][k]).lerp(_b.set(...KEY[i + 1][k]), u).normalize();
@@ -91,9 +99,12 @@ export function makePlayer(side, number, o = {}) {
     lod(on) { if (on === far) return; far = on; for (const [m, hi, lo] of parts) m.geometry = on ? lo : hi; },
     // hold: the arm cocked and kept there; then throw() whips it through
     wind() { if (!thr || !thr.hold) thr = { t: 0, hold: true }; }, throw() { thr = { t: 0, hold: false }; }, relax() { if (thr && thr.hold) thr = null; },
-    // how he moves: v in yards a second; set: crouched at the line
-    update(dt, v, set, still) { const mps = v * 0.9144, want = still ? cur : set && mps < 0.5 ? 'crouch' : mps > 2.4 ? 'run' : mps > 0.45 ? 'walk' : 'idle';
-      if (want !== cur) { acts[want].reset().setEffectiveWeight(1).crossFadeFrom(acts[cur], 0.18, false); cur = want; }
-      acts.run.timeScale = Math.min(2.1, Math.max(0.7, mps / RUNV)); acts.walk.timeScale = Math.min(1.8, Math.max(0.6, mps / WALKV)); if (!still) mixer.update(dt); if (thr) { thr.t += dt; if (!thr.hold && thr.t > 0.3) thr = null; else pose(); } } };
+    // how he moves: v in yards a second; set: crouched at the line; move: a recorded move played now (o.at: seconds into it, o.rate: its speed), over the whole body or, for those in UPPER, the trunk and arms
+    update(dt, v, set, still, move = '', o = {}) { const mps = v * 0.9144, fast = mps > 6.2 && act('sprint'), want = still ? cur : set && mps < 0.5 ? 'crouch' : fast ? 'sprint' : mps > 2.4 ? 'run' : mps > 0.45 ? 'walk' : 'idle';
+      if (want !== cur) { if (wt[want] < 0.02) acts[want].time = 0; cur = want; }
+      if (move && !act(move)) move = ''; if (move !== one) { one = move; oneT = 0; if (move) { const a = acts[move]; a.reset(); a.time = Math.min(o.at || 0, A.move[move].dur - 0.01); a.play(); } } if (one) { acts[one].timeScale = o.rate || 1; oneT += dt; }
+      const whole = one && !A.move[one].upper, k = Math.min(1, dt * (whole ? 16 : 9)); for (const n in wt) { const to = n === one ? (whole ? 1 : 9) : n === cur ? (whole ? 0 : 1) : 0; wt[n] += (to - wt[n]) * k; if (wt[n] < 0.004 && to === 0) wt[n] = 0; acts[n].setEffectiveWeight(wt[n]); }
+      acts.run.timeScale = Math.min(2.1, Math.max(0.7, mps / RUNV)); acts.walk.timeScale = Math.min(1.8, Math.max(0.6, mps / WALKV)); if (acts.sprint) acts.sprint.timeScale = Math.min(1.5, Math.max(0.8, mps / 7.2)); if (!still) mixer.update(dt); if (thr) { thr.t += dt; if (!thr.hold && thr.t > 0.3) thr = null; else pose(); } },
+    get moving() { return one; }, hand(v) { return rh ? rh.getWorldPosition(v) : null; }, has: (n) => A.move[n] ? A.move[n].dur : 0 };
 }
 export const playersReady = () => A.ok;

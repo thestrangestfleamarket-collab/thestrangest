@@ -154,14 +154,20 @@ let slowMs = 0, slowT = 0;
 function govern(dt) { const ses = renderer.xr.isPresenting && renderer.xr.getSession(); if (!ses || G.slow > 1) return; const hz = ses.frameRate || 72; slowMs += (dt * 1000 - slowMs) * 0.05; slowT = slowMs > 1150 / hz ? slowT + dt : 0; if (slowT < 2) return; slowT = 0;
   if (!G.slow && hz > 72 && ses.updateTargetFrameRate) { G.slow = 1; ses.updateTargetFrameRate(72).catch(() => {}); } else G.slow = 2; }
 let acc = 0, last = 0; const FRUST = new THREE.Frustum(), EYE = new THREE.Vector3(), COST = { n: 0, ms: 0 };
-function advance(dt) { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { sim.step(1 / 60); acc -= 1 / 60; events(); } if (n > 5) acc = 0; }
+// the game steps 60 times a second and a headset draws 72 or 90: each frame is drawn between the last two steps, so nothing judders
+const PRV = new Float32Array(91), NOWS = new Float32Array(91), keep = (a) => { for (const p of sim.P) { const i = p.id * 4; a[i] = p.x; a[i + 1] = p.y; a[i + 2] = p.z; a[i + 3] = p.face; } const b = sim.ball; a[88] = b.x; a[89] = b.y; a[90] = b.z; };
+function blend(u) { keep(NOWS); for (const p of sim.P) { const i = p.id * 4; if (Math.abs(p.x - PRV[i]) + Math.abs(p.z - PRV[i + 2]) > 3) continue; p.x = PRV[i] + (p.x - PRV[i]) * u; p.y = PRV[i + 1] + (p.y - PRV[i + 1]) * u; p.z = PRV[i + 2] + (p.z - PRV[i + 2]) * u; let d = p.face - PRV[i + 3]; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; p.face = PRV[i + 3] + d * u; }
+  const b = sim.ball; if (Math.abs(b.x - PRV[88]) + Math.abs(b.z - PRV[90]) < 4) { b.x = PRV[88] + (b.x - PRV[88]) * u; b.y = PRV[89] + (b.y - PRV[89]) * u; b.z = PRV[90] + (b.z - PRV[90]) * u; } }
+function unblend() { for (const p of sim.P) { const i = p.id * 4; p.x = NOWS[i]; p.y = NOWS[i + 1]; p.z = NOWS[i + 2]; p.face = NOWS[i + 3]; } const b = sim.ball; b.x = NOWS[88]; b.y = NOWS[89]; b.z = NOWS[90]; }
+function advance(dt) { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { keep(PRV); sim.step(1 / 60); acc -= 1 / 60; events(); } if (n > 5) acc = 0; }
 function frame(ms) {
   const last0 = last, dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; G.t += dt; govern((ms - last0) / 1000 || 0); if (!G.started) { place(); renderer.render(scene, camera); return; }
-  const t0 = performance.now(); place(); readInput(); if (sim.phase === 'call') tabFix(); controls(dt); advance(dt); versus(dt); place();
+  const t0 = performance.now(); place(); readInput(); if (sim.phase === 'call') tabFix(); controls(dt); advance(dt); versus(dt); blend(Math.min(1, acc * 60)); place();
   const first = G.mode === 'first', mine = sim.P[G.body]; if (first) { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.updateMatrixWorld(); m1.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); FRUST.setFromProjectionMatrix(m1); }
   const hold = first && G.xr && mine && mine.id === sim.carrier ? handAt() : null;
-  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, thin: G.slow > 1, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
+  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, thin: G.slow > 1, half: G.slow > 0, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
   { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, !G.room, G.mode === 'table', mine || sim.ball); }
+  unblend();
   panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });
   if ($('hint')) $('hint').textContent = hint();
   COST.ms += performance.now() - t0; COST.n++; renderer.render(scene, camera);

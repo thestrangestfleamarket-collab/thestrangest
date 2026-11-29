@@ -4,6 +4,7 @@ import { FIELD } from './sim.js';
 import { KIT, loadPlayers, makePlayer } from './players.js';
 
 const TEAM = KIT, NUMS = [55, 66, 67, 72, 76, 12, 81, 84, 88, 44, 23], LINEMEN = /^(C|LG|RG|LT|RT|DE|DT)$/;
+const NOW = {}, FAST = { rate: 1.8 }, QUICK = { rate: 1.3 }, JUMP = { at: 0.25, rate: 1.4 }, STIFF = { at: 0.2, rate: 1.4 }, THROW = { at: 0.3, rate: 1.3 }, AX = new THREE.Vector3(), X1 = new THREE.Vector3(1, 0, 0);
 const M = new THREE.Matrix4(), B = new THREE.Matrix4(), T1 = new THREE.Matrix4(), R1 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3(), SP = new THREE.Sphere(), C = new THREE.Color();
 
 function fieldTexture() {
@@ -34,6 +35,7 @@ export class View {
     const strip = (col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, FIELD.W * 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; W.add(m); return m; };
     this.los = strip(0x3aa0ff); this.gain = strip(0xffe030);
     const ring = (col, a, b) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.visible = false; W.add(m); return m; };
+    this.rBall = ring(0xff7a18, 1.15, 1.5); this.mBall = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xff7a18 })); this.mBall.visible = false; W.add(this.mBall);   // who has the ball: a ring at his feet, a mark over his head
     this.rCtl = ring(0xffe030, 0.75, 1.0); this.rSel = ring(0xffffff, 0.85, 1.05); this.rHov = ring(0x40e0ff, 0.95, 1.1); this.rLand = ring(0xff5030, 0.8, 1.2); this.rSpot = ring(0xffffff, 0.2, 0.5);
     // the players: torso, helmet, legs, arms
     const lam = () => new THREE.MeshLambertMaterial(), im = (geo, n) => { const m = new THREE.InstancedMesh(geo, lam(), n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); W.add(m); return m; };
@@ -54,7 +56,7 @@ export class View {
     const sc = this.sc = document.createElement('canvas'); sc.width = 1024; sc.height = 384; this.scTex = new THREE.CanvasTexture(sc); this.scTex.colorSpace = THREE.SRGBColorSpace; const sm = new THREE.MeshBasicMaterial({ map: this.scTex, fog: false });
     this.boards = [[0, 15, -34, 0, 30], [100, 30, 0, -Math.PI / 2, 44], [-100, 30, 0, Math.PI / 2, 44]].map(([x, y, z, ry, w]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.375), sm); m.position.set(x, y, z); m.rotation.y = ry; W.add(m); return m; }); this.scKey = '';
   }
-  event(e, sim) { if (!this.fig) return; const f = e.t === 'throw' ? this.fig[sim.qb] : e.t === 'windup' ? this.fig[e.id] : null; if (!f) return; if (e.t === 'throw') { f.throw(); f.throwing = true; setTimeout(() => { f.throwing = false; }, 400); } else f.wind(); }
+  event(e, sim) { if (!this.fig) return; const f = e.t === 'throw' ? this.fig[sim.qb] : e.t === 'windup' ? this.fig[e.id] : null; if (!f) return; if (e.t === 'throw') { f.throw(); f.throwing = true; setTimeout(() => { f.throwing = false; }, 650); } else f.wind(); }
   // the players' bodies: until they arrive, and if they never do, the players are drawn as blocks
   async people() {
     try { await loadPlayers(); } catch (e) { return false; }
@@ -79,9 +81,13 @@ export class View {
     for (const p of sim.P) {
       // life size, a player out of sight is neither posed nor drawn; on the table each body is posed every other frame, half of them a frame
       if (this.fig) { const f = this.fig[p.id], sp = Math.hypot(p.vx, p.vz), down = p.st === 'down', g = f.g; g.visible = o.hide !== p.id; g.position.set(p.x, p.y + (down ? 0.25 : 0), p.z); g.scale.setScalar(big);
-        g.rotation.y = Math.atan2(Math.cos(p.face), Math.sin(p.face)) - (p.mv === 'spin' ? (0.45 - p.mvT) * 14 : 0); const want = down ? 1.45 : p.mv === 'dive' || p.mv === 'hit' ? 1.15 : Math.min(0.2, sp * 0.02); g.rotation.x += (want - g.rotation.x) * Math.min(1, dt * 12);
+        const rec = f.has('knock'); let mv = '', mo = NOW;   // the recorded move for what he is doing; without the recordings the body is tipped as before
+        if (rec) { if (down) { mv = p.id === sim.downed ? 'knock' : 'slide'; mo = p.id === sim.downed ? NOW : FAST; } else if (p.mv === 'dive') { mv = 'slide'; mo = FAST; } else if (p.mv === 'hit') { mv = 'lunge'; mo = QUICK; } else if (p.mv === 'jump' || p.mv === 'hurdle') { mv = 'jump'; mo = JUMP; } else if (p.mv === 'stiff') { mv = 'stiff'; mo = STIFF; }
+          else if (f.throwing) { mv = 'throw'; mo = THROW; } else if (sim.phase === 'dead' && sim.result && sim.result.k === 'td' && sim.downed >= 0 && sim.P[sim.downed].team === p.team) mv = 'cheer'; else if (sim.phase === 'live' && p.job === 'block' && sp < 4) mv = 'block'; else if (sim.phase === 'pre' && !sim.isKO && sp < 0.5 && p.id !== sim.qb && !LINEMEN.test(p.role)) mv = 'ready'; }
+        if (down && rec) g.position.y = p.y;
+        g.rotation.y = Math.atan2(Math.cos(p.face), Math.sin(p.face)) - (p.mv === 'spin' ? (0.45 - p.mvT) * 14 : 0); const want = rec ? (down || mv === 'slide' || mv === 'lunge' ? 0 : Math.min(0.2, sp * 0.02)) : down ? 1.45 : p.mv === 'dive' || p.mv === 'hit' ? 1.15 : Math.min(0.2, sp * 0.02); g.rotation.x += (want - g.rotation.x) * Math.min(1, dt * 12);
         if (g.visible && o.frustum) { SP.center.set(p.x, 1, p.z).applyMatrix4(this.W.matrixWorld); SP.radius = 1.6; g.visible = o.frustum.intersectsSphere(SP); } if (g.visible && o.eye) { SP.center.set(p.x, 1, p.z).applyMatrix4(this.W.matrixWorld); f.lod(o.thin || this.W.scale.x * big * 2 / Math.max(0.01, SP.center.distanceTo(o.eye)) < 0.085); }
-        const aim = o.wind === p.id; if (aim) f.wind(); else f.relax(); if (g.visible && (!this.table || aim || f.throwing || ((this.tick + p.id) & 1))) f.update(this.table && !aim && !f.throwing ? dt * 2 : dt, down ? 0 : sp, sim.phase === 'pre' && !sim.isKO && LINEMEN.test(p.role), down); M.makeTranslation(p.x, 0.04, p.z); if (!g.visible) M.scale(V.set(0, 0, 0)); this.shade.setMatrixAt(n++, M); continue; }
+        const aim = o.wind === p.id; if (aim) f.wind(); else f.relax(); const half = this.table && o.half && !aim && !f.throwing; if (g.visible && (!half || ((this.tick + p.id) & 1))) f.update(half ? dt * 2 : dt, down ? 0 : sp, sim.phase === 'pre' && !sim.isKO && LINEMEN.test(p.role), down && !rec, mv, mo); M.makeTranslation(p.x, 0.04, p.z); if (!g.visible) M.scale(V.set(0, 0, 0)); this.shade.setMatrixAt(n++, M); continue; }
       const i = p.id, sp = Math.hypot(p.vx, p.vz), down = p.st === 'down', hide = o.hide === i; this.phase[i] += dt * sp * 1.9; const sw = down ? 0.3 : Math.sin(this.phase[i]) * Math.min(1, sp / 5) * 0.9;
       let tilt = down ? -1.45 : p.mv === 'dive' || p.mv === 'hit' ? -1.15 : -Math.min(0.3, sp * 0.03), spin = p.mv === 'spin' ? (0.45 - p.mvT) * 14 : 0;
       E.set(0, -p.face - spin, tilt, 'YZX'); Q.setFromEuler(E); V.set(p.x, (down ? 0.25 : 0) + p.y, p.z); B.compose(V, Q, hide ? SC.set(0, 0, 0) : SC.set(big, big, big));
@@ -93,8 +99,12 @@ export class View {
     }
     const b = sim.ball, bs = this.table ? 1.5 : 1; M.makeTranslation(b.x, 0.045, b.z); M.scale(V.set(0.5, 1, 0.5)); this.shade.setMatrixAt(22, M);
     for (const m of [this.torso, this.helm, this.legs, this.arms, this.shade]) m.instanceMatrix.needsUpdate = true;
-    if (o.ballAt) this.ball.position.copy(o.ballAt); else this.ball.position.set(b.x, Math.max(0.1, b.y), b.z); this.ball.scale.setScalar(bs);
-    if (b.st === 'air' || b.st === 'kick') { this.ball.rotation.set(0, Math.atan2(-b.vz, b.vx), Math.atan2(b.vy, Math.hypot(b.vx, b.vz))); this.ball.rotateX(performance.now() * 0.02); } else this.ball.rotation.set(0, 0, 0);
+    // the ball: in the hand of whoever holds it, turned as the game says it flies (its long axis and its spin), else along its flight
+    const holder = b.st === 'held' && b.by >= 0 && this.fig && b.by !== o.hide ? this.fig[b.by] : null, hp = holder && holder.g.visible && sim.P[b.by].st !== 'down' ? holder.hand(V) : null;
+    if (o.ballAt) this.ball.position.copy(o.ballAt); else if (hp) { this.W.worldToLocal(hp); this.ball.position.set(hp.x, hp.y - 0.08, hp.z); } else this.ball.position.set(b.x, Math.max(0.1, b.y), b.z); this.ball.scale.setScalar(bs);
+    if (b.ax !== undefined && b.st !== 'held' && b.st !== 'dead') { this.ball.quaternion.setFromUnitVectors(X1, AX.set(b.ax, b.ay, b.az).normalize()); this.ball.rotateX(b.roll || 0); }
+    else if (b.st === 'air' || b.st === 'kick') { this.spin = (this.spin || 0) + dt * (b.st === 'kick' ? 9 : 60); this.ball.rotation.set(0, Math.atan2(-b.vz, b.vx), Math.atan2(b.vy, Math.hypot(b.vx, b.vz))); if (b.st === 'kick') this.ball.rotateZ(this.spin); else this.ball.rotateX(this.spin); } else if (hp) this.ball.rotation.set(0, holder.g.rotation.y + Math.PI / 2, 0.5); else this.ball.rotation.set(0, 0, 0);
+    { const c = sim.phase === 'live' && sim.carrier >= 0 && sim.carrier !== o.hide ? sim.P[sim.carrier] : null; this.rBall.visible = this.mBall.visible = !!c; if (c) { this.rBall.position.x = this.mBall.position.x = c.x; this.rBall.position.z = this.mBall.position.z = c.z; const far = o.far ? Math.hypot(c.x - o.far.x, c.z - o.far.z) : 0; this.mBall.position.y = 3.9 * big + far * 0.04; this.mBall.scale.setScalar(o.far ? 0.7 + far * 0.03 : 1.5); this.rBall.scale.setScalar(this.table ? 1.5 : 1); } }
     const live = sim.phase === 'pre' || sim.phase === 'live' || sim.phase === 'call'; this.los.visible = this.gain.visible = live && !sim.past; this.los.position.x = sim.los; this.gain.position.x = sim.first; this.gain.visible &&= Math.abs(sim.first) < 50;
     const at = (r, id) => { r.visible = id >= 0 && id !== o.hide; if (r.visible) { r.position.x = sim.P[id].x; r.position.z = sim.P[id].z; } };
     at(this.rCtl, sim.ctl); at(this.rSel, o.sel ?? -1); at(this.rHov, o.hover ?? -1);

@@ -54,6 +54,7 @@ let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c)bad++; };
   { const r=await fetch(BASE+'/plane',{redirect:'manual'}); ok(r.status===302&&r.headers.get('location')==='https://claude.ai/artifact/8MkBS3cu92B3GZ5sxAoJ48','/plane leads to the owner\'s artifact'); }
   { const r=await fetch(BASE+'/cinder'); ok(r.status===200&&/<title>Cinderwatch/.test(await r.text()),'/cinder (CINDERWATCH) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/qzar'); ok(r.status===200&&/Slowfire Duel/.test(await r.text()),'/qzar (SLOWFIRE DUEL) is handed to anyone, no login'); }
+  { const r=await fetch(BASE+'/ionfall'); ok(r.status===200&&/Ionfall Arena/.test(await r.text()),'/ionfall (IONFALL ARENA) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/drive',{redirect:'manual'}); ok(r.status===200&&/Savano Lane Night Drive/.test(await r.text()),'/drive is the driving game itself'); }
   { const r=await fetch(BASE+'/grass',{redirect:'manual'}); ok(r.status===302&&r.headers.get('location')==='https://claude.ai/artifact/DgtShGVpUWjCPRxaqLofZE','/grass leads to the owner\'s artifact'); }
   { const m=await fetch(BASE+'/app.webmanifest'), j=m.ok?await m.json().catch(()=>null):null, ic=j&&j.icons?await Promise.all(j.icons.map(i=>fetch(BASE+i.src).then(r=>r.ok&&/image\/png/.test(r.headers.get('content-type')||'')))):[];

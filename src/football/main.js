@@ -49,7 +49,7 @@ function setMode(m) {
     if (G.xr) headPose(G.anchor, G.fwd); else { G.anchor.set(0, 0, 0); G.fwd.set(0, 0, -1); G.look.x = G.look.y = 0; } G.anchor.y = 0; const d = sim.dir(sim.P[mine].team); G.yaw = Math.atan2(-G.fwd.z * d, G.fwd.x * d); }
   G.mode = m; view.table = m === 'table'; place();
 }
-function env() { const shown = !G.room; scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
+function env() { const shown = !G.room; world.noSky = !!G.ar; scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
 const BACK = new THREE.Color(0x0b0e14);
 function sky(kind, hour) { world.set(kind, hour); env(); }
 // a stick's push, as a direction on the field: forward is the way you face

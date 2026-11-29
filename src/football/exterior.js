@@ -45,7 +45,7 @@ export function buildExterior(S, sides, o = {}) {
   // night: the windows that are lit, the lamps' heads and their pools on the ground
   X.set = (night) => { for (const m of X.lit) { m.emissiveIntensity = night * 0.5; m.color.setScalar(1 - 0.82 * night); } for (const m of dimmed) m.color.copy(m.userData.c).multiplyScalar(1 - 0.85 * night);   // the floodlights are the stadium's: by night the district keeps only its own lamps and windows
     };
-  X.update = (dt, time, vis, wind) => { X.towers.forEach(t => { t.visible = vis[t.userData.s[0]] && vis[t.userData.s[1]]; }); for (const f of X.flags) f.rotation.y = Math.sin(time * 2.4 + f.parent.position.x) * 0.3 * (0.3 + wind) + 0.5;
+  X.update = (dt, time, vis, wind, wdir = 0) => { X.towers.forEach(t => { t.visible = vis[t.userData.s[0]] && vis[t.userData.s[1]]; }); for (const f of X.flags) f.rotation.y = -wdir + Math.sin(time * (1.7 + 2 * wind) + f.parent.position.x) * 0.25 * (0.3 + wind);
   };
   return X;
 }

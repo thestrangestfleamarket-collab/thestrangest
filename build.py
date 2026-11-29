@@ -126,6 +126,7 @@ subprocess.run(['node', 'tools/crumbs.cjs'], check=True)   # MIDNIGHT CRUMBS (sr
 subprocess.run(['node', 'tools/ball.cjs'], check=True)   # JUNGLE COURT (src/ball/): its own page, dist/ball.html, and its surfaces, dist/ball-assets/
 subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): its own page, dist/duel.html, and its pictures, dist/duel-assets/
 subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
+subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html
 subprocess.run(['node', 'tools/football.cjs'], check=True)   # FOURTH & LONG (src/football/): its own page, dist/football.html

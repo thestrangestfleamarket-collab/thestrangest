@@ -83,6 +83,7 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k cwar    'src/cinderwar/|src/cinder/|tools/cinderwar\.cjs|tests/cinderwar\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
@@ -366,6 +367,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Cinderwar (the strategy game at /cinderwar; the land, the mouse's orders, a whole war between two computer commanders)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' cwar')
+        run: node tests/cinderwar.cjs dist/cinderwar.html
       - name: Slowfire Duel (the dodge duel at /qzar; a round against the bot, two linked pages)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' qzar')

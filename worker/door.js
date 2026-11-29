@@ -199,6 +199,9 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // CINDERWAR (src/cinderwar/): its own page at /cinderwar, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/cinderwar") return page(env, url, "/cinderwar", request, "no-cache");
+    if (p === "/cinderwar/") return Response.redirect(url.origin + "/cinderwar" + url.search, 301);
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);

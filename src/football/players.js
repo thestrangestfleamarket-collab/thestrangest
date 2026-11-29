@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const BASE = '/sniper-assets/p/', BODIES = ['Male_Adult_08', 'Male_Adult_05'], MOVES = ['run', 'walk', 'idle', 'crouch'], FACE = /Bip01_[LRM][A-Z][a-z]|Eye|Jaw|Tongue|Finger/, TALL = 1.86, RUNV = 3.6, WALKV = 1.35;
 // each side's kit: jersey, pants, socks, helmet, the helmet's stripe, the numbers
 export const KIT = [{ name: 'HOME', css: '#17409a', jersey: 0x17409a, pants: 0xe9e9e4, sock: 0x17409a, helmet: 0xe9e9e4, stripe: 0x17409a, num: '#ffffff' }, { name: 'AWAY', css: '#a31621', jersey: 0xecece6, pants: 0xa31621, sock: 0xa31621, helmet: 0xa31621, stripe: 0xecece6, num: '#a31621' }];
-const UPPER = { throw: 1, stiff: 1, block: 1 }, A = { body: [], clip: {}, move: {}, ok: false }, lin = (hex) => new THREE.Color(hex);
+const UPPER = { stiff: 1 }, A = { body: [], clip: {}, move: {}, ok: false }, lin = (hex) => new THREE.Color(hex);
 
 function zoneOf(name) { return /Spine|Clavicle|UpperArm|Neck/.test(name) ? 1 : /Pelvis|Thigh/.test(name) ? 2 : /Forearm/.test(name) ? 3 : /Calf/.test(name) ? 4 : /Foot|Toe/.test(name) ? 5 : 0; }
 // the body's cloth, recoloured: the photograph's folds and shade are kept, its colour is the kit's

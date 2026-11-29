@@ -9,8 +9,7 @@ import { execFileSync } from 'child_process';
 
 const MIRROR = 'https://media.githubusercontent.com/media/series-ai/jam-ready-assets/main/', LIBS = ['quaternius-universal-animation-library/3D/characters/UAL1_Standard.glb', 'quaternius-universal-animation-library-2/3D/characters/UAL2_Standard.glb'];
 // ours: [the library's clip, loops, from second, to second, how much of the hips' travel over the ground is kept (the game moves the man itself)]
-const CLIPS = { sprint: ['Sprint_Loop', 1], jog: ['Jog_Fwd_Loop', 1], fall: ['Death01', 0, 0, 0, 0.4], knock: ['Hit_Knockback', 0, 0, 0, 0.35], hitc: ['Hit_Chest', 0], lunge: ['Shield_Dash', 0, 0, 0, 0.3], dive: ['Roll', 0], slide: ['Slide_Start', 0, 0, 0, 0.3], jump: ['Jump_Start', 0], land: ['Jump_Land', 0], air: ['Jump_Loop', 1],
-  throw: ['OverhandThrow', 0], block: ['Push_Loop', 1], stiff: ['Punch_Cross', 0], getup: ['LayToIdle', 0], cheer: ['Dance_Loop', 1], ready: ['Crouch_Idle_Loop', 1], creep: ['Crouch_Fwd_Loop', 1], carry: ['Walk_Carry_Loop', 1] };
+const CLIPS = { sprint: ['Sprint_Loop', 1], knock: ['Hit_Knockback', 0, 0, 0, 0.35], lunge: ['Shield_Dash', 0, 0, 0, 0.3], slide: ['Slide_Start', 0, 0, 0, 0.3], jump: ['Jump_Start', 0], block: ['Push_Loop', 1], stiff: ['Punch_Cross', 0], cheer: ['Dance_Loop', 1], ready: ['Crouch_Idle_Loop', 1] };
 const MAP = { pelvis: 'Bip01 Pelvis', spine_01: 'Bip01 Spine', spine_02: 'Bip01 Spine1', spine_03: 'Bip01 Spine2', neck_01: 'Bip01 Neck', Head: 'Bip01 Head' };
 for (const [s, S] of [['l', 'L'], ['r', 'R']]) Object.assign(MAP, { ['clavicle_' + s]: `Bip01 ${S} Clavicle`, ['upperarm_' + s]: `Bip01 ${S} UpperArm`, ['lowerarm_' + s]: `Bip01 ${S} Forearm`, ['hand_' + s]: `Bip01 ${S} Hand`, ['thigh_' + s]: `Bip01 ${S} Thigh`, ['calf_' + s]: `Bip01 ${S} Calf`, ['foot_' + s]: `Bip01 ${S} Foot`, ['ball_' + s]: `Bip01 ${S} Toe0` });
 // the bone each limb points at (source names); a bone not here keeps the body's facing only

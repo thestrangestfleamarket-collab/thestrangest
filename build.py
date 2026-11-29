@@ -128,6 +128,7 @@ subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): 
 subprocess.run(['node', 'tools/giant.cjs'], check=True)   # GIANT (src/giant/): its own page, dist/giant.html
 subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html
+subprocess.run(['node', 'tools/race.cjs'], check=True)   # LIVING ROOM GRAND PRIX (src/race/): its own page, dist/race.html, and its cars and sounds, dist/race-assets/
 subprocess.run(['node', 'tools/ionfall.cjs'], check=True)   # IONFALL ARENA (src/ionfall/): its own page, dist/ionfall.html, and dist/ionfall-assets/
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html
 subprocess.run(['node', 'tools/football.cjs'], check=True)   # FOURTH & LONG (src/football/): its own page, dist/football.html

@@ -82,6 +82,7 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
           k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
           k laser   'src/laser/|worker/laser|tools/laser\.cjs|tests/laser\.cjs'
@@ -363,6 +364,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' ionfall')
         run: node tests/ionfall.cjs dist/ionfall.html
+      - name: Living Room Grand Prix (the toy-car race at /race; a whole race on a screen, then an emulated Quest 3 in passthrough)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' race')
+        run: node tests/race.cjs dist/race.html
       - name: Laser Tag (Super Charge 25 at /laser; the pack's rules, two linked packs tagging and covering, an emulated Quest 3 lining up)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' laser')

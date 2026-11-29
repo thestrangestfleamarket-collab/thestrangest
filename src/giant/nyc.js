@@ -23,7 +23,7 @@ export const PARKS = [['CENTRAL PARK', 59, 110, -835, 0, 1], ['BRYANT PARK', 40,
 export const WATERS = [[86, 96, -600, -180], [72, 78, -640, -330], [106, 110, -260, -60]];   // in Central Park: the reservoir, the lake, the meer
 export const parkAt = (n, x) => { for (const p of PARKS) if (n >= p[1] && n < p[2] && x >= p[3] && x < p[4]) return p; return null; };
 
-const T = { brick: [[.55, .33, .27], [.6, .4, .32], [.5, .3, .26], [.66, .5, .4], [.45, .3, .28]], stone: [[.78, .74, .66], [.72, .7, .64], [.82, .78, .7], [.66, .62, .56]], grey: [[.62, .63, .65], [.5, .52, .55], [.7, .7, .7], [.44, .46, .5]], glass: [[.4, .52, .62], [.34, .46, .56], [.46, .56, .6], [.3, .38, .46], [.5, .6, .66]] };
+const T = { brick: [[.55, .33, .27], [.6, .4, .32], [.5, .3, .26], [.66, .5, .4], [.45, .3, .28]], stone: [[.78, .74, .66], [.72, .7, .64], [.82, .78, .7], [.66, .62, .56]], grey: [[.62, .63, .65], [.5, .52, .55], [.7, .7, .7], [.44, .46, .5]], glass: [[.4, .52, .62], [.34, .46, .56], [.46, .56, .6], [.3, .38, .46], [.5, .6, .66], [.2, .22, .26], [.56, .5, .42], [.64, .7, .72], [.28, .42, .4], [.36, .4, .5], [.7, .72, .7]] };
 // a neighbourhood by street number and x: [name, lowest and highest roof in metres, the chance of a tower and how tall, what it is built of, how much of it is glass]
 export function hood(n, x) {
   if (n < -19) return ['FINANCIAL DISTRICT', 45, 150, .28, 260, 'stone', .45];

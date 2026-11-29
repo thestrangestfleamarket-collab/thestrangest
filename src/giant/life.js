@@ -12,9 +12,9 @@ export function leaf(r, month) {
 }
 
 export function buildLife(c) {
-  const { scene, NY, head, headV, G, inside, shoreDist, trees, rnd, LOOK, spawn } = c, month = c.month, bare = month >= 11 || month <= 2;
+  const { scene, NY, head, headV, G, inside, shoreDist, trees, rnd, LOOK, spawn, puff } = c, month = c.month, bare = month >= 11 || month <= 2;
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color(), _a = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  const L = { t: 0, kx: 1e9, kz: 1e9, snd: {}, loops: {}, hornT: 8, ready: false, near: [], gone: new Set(), felled: 0 };
+  const L = { steamT: 0, t: 0, kx: 1e9, kz: 1e9, snd: {}, loops: {}, hornT: 8, ready: false, near: [], gone: new Set(), felled: 0 };
   const hh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // THE MARKET's trees: each kind its leaf clumps [x, y, z, r] and limbs, in units of its own height
@@ -94,6 +94,7 @@ export function buildLife(c) {
     L.hornT -= dt; if (L.hornT < 0) { L.hornT = 5 + Math.random() * 12; if (land && !park) play('horn.ogg', .05 + Math.random() * .08, .8 + Math.random() * .4); } }
 
   L.kinds = KINDS.length; L.stand = stand; L.streetTrees = ST;
-  L.update = (dt) => { L.t -= dt; if (L.t <= 0 || Math.hypot(head.x - L.sx, head.z - L.sz) > 40) { L.t = 1; L.sx = head.x; L.sz = head.z; stand(); } if (Math.hypot(head.x - L.kx, head.z - L.kz) > 70) { L.kx = head.x; L.kz = head.z; plant(head.x, head.z); } walk(G.clock); flock(G.clock); sail(dt, G.clock); fly(dt, G.clock); hear(dt); };
+  L.update = (dt) => { L.t -= dt; if (L.t <= 0 || Math.hypot(head.x - L.sx, head.z - L.sz) > 40) { L.t = 1; L.sx = head.x; L.sz = head.z; stand(); } if (Math.hypot(head.x - L.kx, head.z - L.kz) > 70) { L.kx = head.x; L.kz = head.z; plant(head.x, head.z); } L.steamT -= dt; if (L.steamT <= 0) { L.steamT = .22; const s0 = Math.round(NY.streetOf(head.z)); for (let k = 0; k < 3; k++) { const j = Math.floor(rnd() * 14), sn = s0 + (j % 7) - 3; let ax = NY.AVES[0]; for (const a of NY.AVES) if (Math.abs(a - head.x + ((j * 97) % 500) - 250) < Math.abs(ax - head.x + ((j * 97) % 500) - 250)) ax = a; const x = ax + 6, z = NY.zOf(sn) + 5; if (inside(x, z) && !NY.parkAt(sn, x) && hh(ax, sn) > .55) puff(x + rnd() * 2, 1 + rnd() * 3, z + rnd() * 2); } }
+    walk(G.clock); flock(G.clock); sail(dt, G.clock); fly(dt, G.clock); hear(dt); };
   return L;
 }

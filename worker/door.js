@@ -5,6 +5,7 @@ import { JAM } from "./jam.js";
 import { DRIVE } from "./drive.js";
 import { LASER } from "./laser.js";
 import { TAG } from "./tag.js";
+import { BOX } from "./box.js";
 import { BALL } from "./ball.js";
 import { FOOT } from "./football.js";
 import { TANK } from "./tank.js";
@@ -164,6 +165,9 @@ export default {
     // FOURTH & LONG (src/football/): eleven-a-side football against the computer in a headset or on a screen, its own page at /football, to anyone with the link; its bodies, surfaces and sounds are COLD BORE's, BALL's and SKIRMISH TABLE's own files
     if ((request.method === "GET" || request.method === "HEAD") && p === "/football") return page(env, url, "/football", request, "no-cache");
     if (p === "/football/") return Response.redirect(url.origin + "/football" + url.search, 301);
+    // RING FIGHTER (src/box/): its own page at /box, to anyone with the link; a ring is the Box Durable Object, the public one or one by a name
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/box") return page(env, url, "/box", request, "no-cache");
+    if (p === "/box/") return Response.redirect(url.origin + "/box" + url.search, 301);
     // SENSOR TAG (src/tag/): its own page at /tag, to anyone with the link; its one public room is the Tag Durable Object
     if ((request.method === "GET" || request.method === "HEAD") && p === "/tag") return page(env, url, "/tag", request, "no-cache");
     if (p === "/tag/") return Response.redirect(url.origin + "/tag" + url.search, 301);
@@ -174,6 +178,9 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && p === "/duel") return page(env, url, "/duel", request, "no-cache");
     if (p === "/duel/") return Response.redirect(url.origin + "/duel" + url.search, 301);
     if ((request.method === "GET" || request.method === "HEAD") && (p === "/plane" || p === "/plane/")) return Response.redirect("https://claude.ai/artifact/8MkBS3cu92B3GZ5sxAoJ48", 302);   // owner, 20 Nov 2026: /plane leads to his artifact
+    // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
+    if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);
@@ -285,9 +292,10 @@ export default {
       return skyFeed(sky[1], request); }
     if (p.startsWith("/parties/")) return (await routePartykitRequest(request, env, {
       onBeforeConnect: async (req, { party, name }) => {
-        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
+        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
         if (!room || (request.headers.get("Origin") !== url.origin && !dev)) return new Response("not found", { status: 404 });
         if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
+        if (party === "box") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // RING FIGHTER's rings: to anyone with the link, like its page
         if (party === "crumbs") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // MIDNIGHT CRUMBS' houses: to anyone with the link, like its page
         if (party === "drive") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // the drive's rooms: to anyone with the link, like its page
         if (party === "jam") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // STADIUM JAM's rooms: to anyone with the link, like its page
@@ -1171,6 +1179,18 @@ export class Laser extends Server {
     out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
   onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
   onError(c) { this.onClose(c); }
+}
+// RING FIGHTER's ring: two fighters and spectators; the health, each hit, the knockout and the next round are judged here (worker/box.js)
+export class Box extends Server {
+  static options = { hibernate: false };
+  ring = new BOX.Ring((m, to, not) => { const s = JSON.stringify(m); if (to) { const c = this.getConnection(to); if (c) c.send(s); } else this.broadcast(s, not ? [not] : []); });
+  onConnect(c) { this.ring.join(c.id, this.name); }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 1024) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 120) return;
+    this.ring.message(c.id, m); }
+  onClose(c) { this.ring.leave(c.id); }
+  onError(c) { this.ring.leave(c.id); }
 }
 // SKIRMISH TABLE's match: one room by its four-letter code, two seats and spectators; every move is judged here by the game's rules and the state sent to all (worker/chess.js), kept so a seat can come back
 export class Chess extends DurableObject {

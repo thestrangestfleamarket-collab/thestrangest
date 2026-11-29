@@ -33,35 +33,35 @@ const inside = (x, z) => { let c = false; for (let i = 0, j = SHN - 1; i < SHN; 
 const shoreDist = (x, z) => { let d = 1e9; for (let i = 0, j = SHN - 1; i < SHN; j = i++) { const a = SH[i], b = SH[j], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez), 0, 1); d = Math.min(d, Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t)); } return d; };
 const OUT = SH.map((p, i) => { const a = SH[(i + SHN - 1) % SHN], b = SH[(i + 1) % SHN]; let nx = b[1] - a[1], nz = -(b[0] - a[0]); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const s = inside(p[0] + nx * 5, p[1] + nz * 5) ? -1 : 1, w = NY.SHORE[i][2]; return [p[0] + nx * s * w, p[1] + nz * s * w]; });
 const insideP = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const CU = { uNight: { value: 0 }, uSkyC: { value: new THREE.Color(0x9ec4e8) }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0) }, uT: { value: 0 } };
 const NOISE = 'float cwH(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat cwN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cwH(i), cwH(i + vec2(1.0, 0.0)), f.x), mix(cwH(i + vec2(0.0, 1.0)), cwH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat cwB(vec2 f, vec2 a, vec2 b){ return step(a.x, f.x) * step(f.x, b.x) * step(a.y, f.y) * step(f.y, b.y); }';
 // the roadway: worn asphalt, lane lines down the streets and avenues, crossings at every corner
-const roadMat = () => { const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = sh => { sh.uniforms.uAve = { value: NY.AVES };
+const roadMat = () => { const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = sh => { sh.uniforms.uAve = { value: NY.AVES }; sh.uniforms.uNight = CU.uNight;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uAve[' + NY.AVES.length + '];\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uNight; uniform float uAve[' + NY.AVES.length + '];\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 c = vec3(0.105, 0.108, 0.115) * (0.8 + 0.4 * cwN(vW.xz * 0.3)) * (0.9 + 0.2 * cwN(vW.xz * 2.1)); float dz = abs(fract(vW.z / ${NY.PITCH.toFixed(1)} + 0.5) - 0.5) * ${NY.PITCH.toFixed(1)}, da = 1e5; for (int i = 0; i < ${NY.AVES.length}; i++) da = min(da, abs(vW.x - uAve[i]));
     float lf = clamp(1.0 - (fwidth(vW.x) + fwidth(vW.z)) * 0.8, 0.0, 1.0), on = step(da, 11.0) + step(dz, 8.0);
     float st = step(dz, 0.13) * step(0.45, fract(vW.x / 7.0)) * step(15.0, da), al = (step(abs(da - 3.6), 0.13) + step(abs(da - 7.2), 0.13)) * step(0.45, fract(vW.z / 7.0)) * step(12.0, dz);
     float cw = step(da, 10.6) * step(8.5, dz) * step(dz, 11.3) * step(0.5, fract(vW.x / 1.3)) + step(11.6, da) * step(da, 14.4) * step(dz, 7.6) * step(0.5, fract(vW.z / 1.3));
     c *= 1.0 - 0.25 * lf * min(on, 1.0) * step(0.62, cwN(vec2(vW.x * 0.9, vW.z * 0.07) + cwN(vW.xz * 0.05) * 3.0)); c *= 0.86 + 0.28 * step(0.5, cwH(floor(vW.xz / vec2(9.0, 31.0)))) * lf; { vec2 mh = fract(vW.xz / 23.0) - 0.5; c = mix(c, vec3(0.05), lf * step(length(mh) * 23.0, 0.5) * step(0.4, cwH(floor(vW.xz / 23.0)))); }
     c = mix(c, vec3(0.34, 0.1, 0.08), 0.55 * lf * step(abs(da - 9.0), 1.7) * step(12.0, dz) * step(0.5, cwH(vec2(floor(vW.x / 400.0), 7.0))));
-    diffuseColor.rgb = mix(c, vec3(0.74, 0.73, 0.68), min(1.0, st + al + cw) * lf * 0.85 * min(on, 1.0)); }`); }; return m; };
+    diffuseColor.rgb = mix(c, vec3(0.74, 0.73, 0.68), min(1.0, st + al + cw) * lf * 0.85 * min(on, 1.0)); }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * 0.9 * uNight;'); }; return m; };
 // the blocks' own ground: paving with its joints and kerb; a park's turf, worn paths and rock; water
-const slabMat = () => { const m = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.onBeforeCompile = sh => {
+const slabMat = () => { const m = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.onBeforeCompile = sh => { sh.uniforms.uNight = CU.uNight;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vSu, vSs;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSu = uv;\n#ifdef USE_INSTANCING\nvSs = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)); vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vSu, vSs;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vSu, vSs; uniform float uNight; float cwPk = 0.0;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 b = diffuseColor.rgb; float park = step(b.r * 1.15, b.g), wet = step(b.g * 1.1, b.b), lf = clamp(1.0 - fwidth(vW.x) * 0.9, 0.0, 1.0); vec2 e2 = min(vSu, 1.0 - vSu) * vSs; float e = min(e2.x, e2.y);
     vec3 pv = b * (0.9 + 0.2 * cwN(vW.xz * 0.7)); pv *= 1.0 - 0.14 * lf * max(step(0.93, fract(vW.x / 1.6)), step(0.93, fract(vW.z / 1.6))); pv = mix(pv, b * 1.2, step(e, 0.45)); pv *= 1.0 - 0.3 * lf * step(0.9, cwN(vW.xz * 0.9)); pv *= mix(1.0, 0.62, smoothstep(1.6, 3.3, e)); pv = mix(pv, vec3(0.16, 0.13, 0.1), lf * step(abs(e - 1.2), 0.5) * step(0.62, cwH(floor(vW.xz / 7.5))) * cwB(fract(vW.xz / 7.5), vec2(0.4), vec2(0.6)));
     float g1 = cwN(vW.xz * 0.045), g2 = cwN(vW.xz * 0.55), pth = min(abs(cwN(vW.xz * 0.011 + 5.0) - 0.5), abs(cwN(vW.xz * 0.017 + 31.0) - 0.5));
     vec3 pk = b * (0.7 + 0.6 * g1) * (0.88 + 0.24 * g2); pk = mix(pk, pk * vec3(0.8, 0.86, 0.7), smoothstep(0.55, 0.7, cwN(vW.xz * 0.021 + 77.0)));
     pk = mix(pk, vec3(0.45, 0.41, 0.33) * (0.9 + 0.2 * g2), 1.0 - smoothstep(0.004, 0.009, pth)); pk = mix(pk, vec3(0.34, 0.34, 0.33) * (0.75 + 0.5 * g2), smoothstep(0.83, 0.87, cwN(vW.xz * 0.028 + 9.0)));
-    diffuseColor.rgb = mix(mix(pv, pk, park), b * (0.85 + 0.3 * cwN(vW.xz * 0.15)), wet); }`); }; return m; };
+    diffuseColor.rgb = mix(mix(pv, pk, park), b * (0.85 + 0.3 * cwN(vW.xz * 0.15)), wet); cwPk = max(park, wet); }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.4) * mix(0.75, 0.12, cwPk) * uNight;'); }; return m; };
 const flat = (geo, col, y, o = {}) => { const m = new THREE.Mesh(geo, o.road ? roadMat() : new THREE.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
 const water = flat(new THREE.PlaneGeometry(60000, 60000), 0x2a4254, -3);
 { const s = new THREE.Shape(); SH.forEach((p, i) => i ? s.lineTo(p[0], -p[1]) : s.moveTo(p[0], -p[1])); flat(new THREE.ShapeGeometry(s), 0x3a3b3e, 0, { road: 1 });
   const o = new THREE.Shape(); o.moveTo(-16000, -14000); o.lineTo(16000, -14000); o.lineTo(16000, 22000); o.lineTo(-16000, 22000); const h = new THREE.Path(); OUT.forEach((p, i) => i ? h.lineTo(p[0], -p[1]) : h.moveTo(p[0], -p[1])); o.holes.push(h); flat(new THREE.ShapeGeometry(o), 0x55584e, -.5); }
 
 // the buildings' surface: floors and windows worked out from where a point is on its building, the same on a block and on a far shape; lit at night
-const CU = { uNight: { value: 0 }, uSkyC: { value: new THREE.Color(0x9ec4e8) }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0) }, uT: { value: 0 } };
 // kinds: 0 masonry, 1 glass, 2 plain (no windows), 3 glass hung with lit signs
 const cityMat = () => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, CU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHome; attribute float aKind; attribute vec4 aLot; varying vec3 vBP; varying vec3 vBN; varying float vKind; varying vec4 vLot;')
@@ -102,7 +102,7 @@ const cityMat = () => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCom
     // lit signs hung on the lower fronts (Times Square): big panels, each its own colour, changing
     vec2 sc = vec2(a / 11.0, vBP.y / 7.0), sf = fract(sc), si = floor(sc) + bk; float sh2 = cwH(si), sgn = signs * side * step(5.0, vBP.y) * step(vBP.y, 46.0) * step(0.42, sh2) * cwB(sf, vec2(0.06), vec2(0.94));
     vec3 sgc = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + sh2 * 3.0 + floor(uT * (0.15 + sh2 * 0.3) + sh2 * 9.0) * 0.37)); sgc *= 0.55 + 0.45 * cwN(sf * vec2(5.0, 3.0) + floor(uT * 0.6 + sh2 * 5.0));
-    col = mix(col, sgc, sgn * 0.9); cwGlow = sgc * sgn * (0.35 + 0.9 * uNight);
+    col = mix(col, sgc, sgn * 0.9); cwGlow = sgc * sgn * (0.35 + 0.9 * uNight); cwGlow += wall * vec3(1.0, 0.7, 0.4) * 0.5 * uNight * side * smoothstep(20.0, 2.0, vBP.y) * (1.0 - w);
     // the roof: its own covering, a parapet, plant and skylights
     vec2 lp = abs(vBP.xz - vLot.xy), rf = fract(vBP.xz / 3.6); float edge = min(vLot.z * 0.5 - lp.x, vLot.w * 0.5 - lp.y), rh = cwH(floor(vBP.xz / 3.6) + bk), rfd = clamp(1.0 - (fwidth(vBP.x / 3.6) - 0.3) * 2.0, 0.0, 1.0);
     vec3 cover = b2 > 0.72 ? vec3(0.5, 0.51, 0.52) : b3 > 0.93 ? vec3(0.2, 0.33, 0.17) : b1 > 0.6 ? vec3(0.3, 0.27, 0.23) : vec3(0.12, 0.12, 0.13);
@@ -112,7 +112,7 @@ const cityMat = () => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCom
     col = mix(col, roofC, top * (1.0 - plain)); col *= mix(1.0, 0.5, uNight * (1.0 - plain * 0.5)); diffuseColor.rgb = mix(col, base * mix(1.0, 0.6, uNight), plain);
     // lit windows: each its own near to, whole floors and blocks of floors from far off
     float far2 = step(0.72, cwH(floor(cell / vec2(2.0, 1.0)) + bk + 3.0)) * (0.35 + 0.65 * cwH(floor(cell / vec2(7.0, 2.0)) + bk)) * mix(0.25, 1.0, step(0.35, cwH(vec2(floor(cell.y / 3.0), 5.0) + bk)));
-    cwWin = w + sgl * 0.6; cwLit = (w * mix(far2 * 0.42, step(0.66, h) * (0.5 + 0.5 * fract(h * 7.3)), fade) + sgl * 0.9) * uNight; }`)
+    cwWin = w + sgl * 0.6; cwLit = (w * mix(far2 * 0.42, step(0.66, h) * (0.5 + 0.5 * fract(h * 7.3)), fade) + sgl * 0.9) * uNight; cwLit *= mix(1.0, (0.4 + 0.6 * smoothstep(0.3, 0.85, f.y)) * (0.7 + 0.6 * cwH(id + floor(f * vec2(2.0, 1.0)) * 3.0)) * (1.0 - 0.5 * step(0.8, cwH(id + 9.0)) * step(f.y, 0.6)), fade * (1.0 - sgl)); }`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += mix(vec3(1.0, 0.76, 0.44), vec3(0.8, 0.9, 1.0), step(0.86, fract(vLot.x * 0.173))) * cwLit * 0.7 + cwGlow;
   { vec3 cwL = normalize((viewMatrix * vec4(uSunW, 0.0)).xyz); totalEmissiveRadiance += uSunC * cwWin * pow(max(dot(reflect(-cwL, normalize(normal)), normalize(vViewPosition)), 0.0), 36.0) * 1.4; }`); }; return m; };

@@ -199,6 +199,12 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
+    if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);
+    // TABLETOP FRONTLINE (src/frontline/): its own page at /frontline, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/frontline") return page(env, url, "/frontline", request, "no-cache");
+    if (p === "/frontline/") return Response.redirect(url.origin + "/frontline" + url.search, 301);
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);

@@ -10,6 +10,8 @@ import { realCrowd } from './crowd.js';
 import { buildSky } from '../sushi/sky.js';
 import * as EPH from '../sushi/ephem.js';
 
+// how much farther from the field the stands sit than they first did (yards): room for the benches, the cameras and a walk round
+export const GAP = 8;
 export const WEATHER = { CLEAR: { cloud: 0.12, rain: 0, snow: 0, mist: 0.04, wind: 0.15 }, OVERCAST: { cloud: 0.82, rain: 0, snow: 0, mist: 0.18, wind: 0.35 }, RAIN: { cloud: 0.94, rain: 0.75, snow: 0, mist: 0.3, wind: 0.5 }, FOG: { cloud: 0.6, rain: 0, snow: 0, mist: 1, wind: 0.05 }, SNOW: { cloud: 0.9, rain: 0, snow: 0.8, mist: 0.35, wind: 0.3 } };
 // where the sun stands and what it gives: [its direction, its colour, its strength, the air's colour, how much the towers' lamps are needed]
 export const HOURS = { DAY: [[0.35, 0.85, 0.3], 0xfff4e4, 3.1, 0x6fa8e8, 0], DUSK: [[0.9, 0.17, 0.32], 0xffa860, 2.2, 0xd8845a, 0.45], NIGHT: [[-0.5, 0.35, -0.6], 0x8fa6d8, 0.22, 0x1a2c58, 1] };
@@ -40,11 +42,11 @@ export function buildWorld(scene, W, o = {}) {
   const conc = new THREE.MeshLambertMaterial({ color: 0x9a9c9e }); new THREE.TextureLoader().load('/ball-assets/concrete_d.jpg', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; conc.map = t; conc.color.set(0xc8c8c8); conc.needsUpdate = true; });
   const dark = new THREE.MeshLambertMaterial({ color: 0x23262c }), steel = new THREE.MeshLambertMaterial({ color: 0x70757c }), box = (w, h, d, m, x, y, z, p = S) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); p.add(b); return b; };
   // the ground round the field, the wall with its boards
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(216, 1.2, 164), new THREE.MeshLambertMaterial({ color: 0x2a6a2e })); apron.position.y = -0.66; S.add(apron);   // the ground the stadium stands on: one slab, floating with the field
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(216 + GAP * 2, 1.2, 164 + GAP * 2), new THREE.MeshLambertMaterial({ color: 0x2a6a2e })); apron.position.y = -0.66; S.add(apron);   // the ground the stadium stands on: one slab, floating with the field
   const adTex = canvasTex(2048, 64, (g, w, h) => { g.fillStyle = '#10141c'; g.fillRect(0, 0, w, h); g.font = '800 34px system-ui, sans-serif'; g.textBaseline = 'middle'; let x = 20; ADS.forEach((a, i) => { g.fillStyle = ['#ffe030', '#ffffff', '#40c8ff', '#ff7a30'][i % 4]; g.fillText(a, x, h / 2 + 2); x += g.measureText(a).width + 60; }); }); adTex.wrapS = THREE.RepeatWrapping;
   const adM = new THREE.MeshBasicMaterial({ map: adTex });
   // the four banks: [turn about y, how far its first row is from the middle, its length]; each a lower and an upper tier, the crowd sat on every row
-  const people = [], BANKS = [[0, FIELD.W + 9, 132], [Math.PI, FIELD.W + 9, 132], [Math.PI / 2, 71, 84], [-Math.PI / 2, 71, 84]], sp = lean ? 1.25 : 0.86;
+  const people = [], BANKS = [[0, FIELD.W + 9 + GAP, 132], [Math.PI, FIELD.W + 9 + GAP, 132], [Math.PI / 2, 71 + GAP, 84 + GAP * 2], [-Math.PI / 2, 71 + GAP, 84 + GAP * 2]], sp = lean ? 1.25 : 0.86;
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   BANKS.forEach(([ry, off, len], bi) => { const g = new THREE.Group(); g.rotation.y = ry; S.add(g); sides.push(g); g.userData.n = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
     const tiers = [[off, 1.4, bi < 2 ? 22 : 18, 0.95, 0.55], [off + (bi < 2 ? 22 : 18) * 0.95 + 2.5, (bi < 2 ? 22 : 18) * 0.55 + 4.5, bi < 2 ? 14 : 8, 0.95, 0.72]];
@@ -58,13 +60,13 @@ export function buildWorld(scene, W, o = {}) {
     people.sort((a, b) => a[4] - b[4]); people.forEach(([g, x, y, z, bi], i) => { d.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y); d.rotation.y = g.rotation.y + Math.PI + (R() - 0.5) * 0.3; const s = (0.9 + R() * 0.2) * 1.094; d.scale.set(s, s * 0.74, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
       const fan = R(); mesh.setColorAt(i, fan < 0.34 ? c.set(KIT[0].jersey) : fan < 0.6 ? c.set(KIT[1].pants) : c.set(CLOTHES[Math.floor(R() * CLOTHES.length)])); rand[i * 3] = R(); rand[i * 3 + 1] = R(); rand[i * 3 + 2] = R(); by[bi].push(i); });
     mesh.frustumCulled = false; S.add(mesh); out.crowd = mesh; out.count = n; out.seatM = mesh.instanceMatrix.array.slice(); out.spans = by.map(a => [a[0] ?? 0, a.length]); }
-  const ext = out.ext = buildExterior(S, sides, { lean });
+  const ext = out.ext = buildExterior(S, sides, { lean, gap: GAP });
   // the sidelines: benches, players and a coach standing by, pylons, the sticks, the light towers
   out.bench = []; for (const s of [-1, 1]) { box(26, 0.5, 0.6, steel, 0, 0.45, s * (FIELD.W + 5)); box(26, 0.1, 0.5, new THREE.MeshLambertMaterial({ color: 0xc8ccd2 }), 0, 0.75, s * (FIELD.W + 5));
     box(3, 1.1, 1.4, new THREE.MeshLambertMaterial({ color: 0xe86a10 }), 16, 0.55, s * (FIELD.W + 5)); box(8, 2.6, 0.2, new THREE.MeshBasicMaterial({ color: s < 0 ? KIT[0].jersey : KIT[1].pants }), -18, 1.3, s * (FIELD.W + 7.2)); }
   const pyl = new THREE.MeshBasicMaterial({ color: 0xff6a10 }); for (const x of [-60, -50, 50, 60]) for (const z of [-FIELD.W, FIELD.W]) box(0.35, 0.55, 0.35, pyl, x, 0.27, z);
   out.sticks = [0, 1].map(i => { const g = new THREE.Group(); box(0.08, 2.6, 0.08, pyl, 0, 1.3, 0, g); box(0.5, 0.7, 0.06, i ? pyl : new THREE.MeshBasicMaterial({ color: 0x1a1a1a }), 0, 2.3, 0, g); g.position.z = -FIELD.W - 1.6; S.add(g); return g; });
-  const lampM = new THREE.MeshBasicMaterial({ color: 0x555860 }); out.lampM = lampM; const gp = [], go = [], gi = [], masts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.Group(); g.position.set(sx * 108, 0, sz * 84); g.lookAt(0, 0, 0); S.add(g); box(1.2, 46, 1.2, steel, 0, 23, 0, g); box(13, 6, 0.6, dark, 0, 47, 0.2, g); for (let i = 0; i < 15; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), lampM); l.position.set((i % 5 - 2) * 2.4, 45.2 + Math.floor(i / 5) * 1.9, 0.52); g.add(l); }
+  const lampM = new THREE.MeshBasicMaterial({ color: 0x555860 }); out.lampM = lampM; const gp = [], go = [], gi = [], masts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.Group(); g.position.set(sx * (108 + GAP), 0, sz * (84 + GAP)); g.lookAt(0, 0, 0); S.add(g); box(1.2, 46, 1.2, steel, 0, 23, 0, g); box(13, 6, 0.6, dark, 0, 47, 0.2, g); for (let i = 0; i < 15; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), lampM); l.position.set((i % 5 - 2) * 2.4, 45.2 + Math.floor(i / 5) * 1.9, 0.52); g.add(l); }
     g.updateMatrix(); const c = new THREE.Vector3(0, 47.1, 0.7).applyMatrix4(g.matrix), k = gp.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { gp.push(c.x, c.y, c.z); go.push(u, v); } gi.push(k, k + 1, k + 2, k, k + 2, k + 3); masts.push(g); }
   // everything still is one mesh a surface, within each bank, tower and mast (each is hidden on its own); what moves is left alone
   for (const f of [...out.flags, ...ext.flags]) f.userData.dyn = true; for (const g of [...sides, ...ext.towers, ...masts, ...out.sticks]) g.userData.dyn = true; for (const g of [...sides, ...ext.towers, ...masts]) mergeStatic(g); mergeStatic(S);
@@ -119,7 +121,7 @@ export function buildWorld(scene, W, o = {}) {
   out.update = (dt, cam, shown, table, centre) => { time += dt; U.uTime.value = time; out.energy += (0.08 - out.energy) * Math.min(1, dt * 0.35); U.uEnergy.value = out.energy; S.visible = shown;
     camL.copy(cam); W.worldToLocal(camL); for (const g of sides) { g.visible = !table || camL.y > 150 || camL.dot(g.userData.n) < 30; } hideSpan(out.crowd, sides.map(g => g.visible), out.spans);
     // the people nearest the eye are real ones (crowd.js), fetched the first time the stands are shown
-    if (shown && !out.real && !out.realWait) { out.realWait = true; const bank = new Uint8Array(out.count); out.spans.forEach(([a, n], b) => bank.fill(b, a, a + n)); out.seatOk = (i) => sides[bank[i]].visible; realCrowd(out.crowd, U, { lean, max: lean ? 60 : 200, fine: lean ? 26 : 34, renderer: out.renderer, matrices: out.seatM }).then((r) => { out.real = r; S.add(r.group); }).catch(() => {}); }
+    if (shown && !out.real && !out.realWait) { out.realWait = true; const bank = new Uint8Array(out.count); out.spans.forEach(([a, n], b) => bank.fill(b, a, a + n)); out.seatOk = (i) => sides[bank[i]].visible; realCrowd(out.crowd, U, { lean, max: lean ? 60 : 200, fine: lean ? 20 : 26, renderer: out.renderer, matrices: out.seatM }).then((r) => { out.real = r; S.add(r.group); }).catch(() => {}); }
     if (shown && out.real) out.real.update(dt, camL, out.seatOk, sides.map(g => +g.visible).join(''), Math.min(1.1, Math.max(0.1, (hemi.intensity + 0.45 * sun.intensity + 0.45 * flood.intensity) / 2.3)));
     ext.update(dt, time, sides.map(g => g.visible), out.wx.wind, out.wx.wdir || 0);
     const wdir = out.wx.wdir || 0, blow = 0.3 + out.wx.wind; for (const f of out.flags) f.rotation.y = -wdir - f.parent.rotation.y + Math.sin(time * (1.6 + 2 * out.wx.wind) + f.position.x) * 0.22 * blow;

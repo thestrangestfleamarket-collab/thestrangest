@@ -51,8 +51,11 @@ const IWER = fs.readFileSync(require.resolve('iwer/build/iwer.min.js'), 'utf8');
   const open = 100 - await hp(A); ok(open >= 8, 'an open punch takes at least 8 (' + open + ')');
   if (OUT) { await A.bringToFront(); await A.evaluate(() => { document.getElementById('ui').style.display = 'none'; __box.place(-0.9, -0.2, -0.45); }); await tick(500); await A.bringToFront(); await A.screenshot({ path: path.join(OUT, '01-ring.png') }); await A.evaluate(() => { document.getElementById('ui').style.display = ''; __box.place(-0.3, -0.95, 0); }); await tick(500); }
   // RED guards: gloves up in front of the chest, and stands square to the punch
-  await B.evaluate(() => __box.guard(true)); await A.evaluate(() => __box.place(-0.13, -0.95, 0)); await tick(900);
-  const h1 = await hp(A); await swing(); ok(await until(async () => (await hp(A)) < h1, 20) && h1 - (await hp(A)) <= 6 && /BLOCKED/.test(await A.evaluate(() => __box.banner)), 'RED guards: the punch is blocked and takes little (' + (h1 - await hp(A)) + ')');
+  // (BLUE a step back, so the glove only reaches RED's body beside the raised gloves, whatever the frame rate)
+  await B.evaluate(() => __box.guard(true)); await A.evaluate(() => __box.place(-0.13, -0.75, 0));
+  await until(() => A.evaluate(() => __box.opponent.leftGlove.position.y > 1.57 && __box.opponent.rightGlove.position.y > 1.57), 40);
+  const h1 = await hp(A); for (let i = 0; i < 8 && (await hp(A)) === h1; i++) { await swing(); await tick(300); }
+  ok((await hp(A)) < h1 && h1 - (await hp(A)) <= 6 && /BLOCKED/.test(await A.evaluate(() => __box.banner)), 'RED guards: the punch is blocked and takes little (' + (h1 - await hp(A)) + ')');
   await B.evaluate(() => __box.guard(false)); await A.evaluate(() => __box.place(-0.3, -0.95, 0)); await tick(900);
   let ko = false; for (let i = 0; i < 40 && !ko; i++) { await swing(); ko = /KNOCKOUT/.test(await A.evaluate(() => __box.banner)); }
   ok(ko && /YOU WIN/.test(await A.evaluate(() => __box.banner)) && await until(() => B.evaluate(() => /YOU LOSE/.test(__box.banner)), 10) && (await hp(B)) === 0, 'RED\'s health runs out: a knockout, BLUE wins on both pages');

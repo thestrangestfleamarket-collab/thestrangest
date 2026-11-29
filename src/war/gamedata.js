@@ -187,9 +187,10 @@ export function isPlainMix(bytes) {
 /**
  * @param sources array of { name, size, read(offset, length) -> Promise<Uint8Array> }
  * @param log     optional progress callback
+ * @param skip    names not worth fetching (the music, when the disc is read over the network)
  * @returns Map of engine path ("CONQUER.MIX", "gdi/GENERAL.MIX", ...) to Uint8Array
  */
-export async function collectGameData(sources, log = () => {}) {
+export async function collectGameData(sources, log = () => {}, skip = []) {
   const common = new Map();
   const discs = { gdi: new Map(), nod: new Map(), any: new Map() };
 
@@ -222,7 +223,7 @@ export async function collectGameData(sources, log = () => {}) {
       log(`Reading disc "${iso.label || src.name}"`);
       for (const name of [...DISC_COMMON, ...DISC_SPECIFIC]) {
         const f = iso.files.get(name);
-        if (!f) continue;
+        if (!f || skip.includes(name)) continue;
         if (common.has(name)) continue;
         log(`Copying ${name}`);
         accept(name, await src.read(f.offset, f.size), disc);

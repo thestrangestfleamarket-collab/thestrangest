@@ -89,6 +89,7 @@ jobs:
           k tag     'src/tag/|src/laser/audio|worker/tag|tools/tag\.cjs|tests/tag\.cjs'
           k chess   'src/chess/|data/chess/|worker/chess|tools/chess\.cjs|tests/chess\.cjs'
           k fleet   'src/space/|data/space/|worker/space|tools/space|tests/fleet\.cjs'
+          k dogfight 'src/dogfight/|worker/dogfight\.js|src/space/(cosmos|net)|data/space/|tools/dogfight\.cjs|tests/dogfight\.cjs'
           k turret  'src/turret/|src/space/(cosmos|post)|data/space/|data/tank/|tools/turret\.cjs|tests/turret\.cjs'
           k vrbody  'src/162c|src/111b|vrbody\.cjs'
           k riders  'src/117a|src/009c|riders\.cjs'
@@ -381,6 +382,10 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' fleet')
         run: node tests/fleet.cjs dist/space.html
+      - name: Space Aces (the dogfight at /dogfight; the fight's rules, the page on a screen, two linked pages, an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' dogfight')
+        run: node tests/dogfight.cjs dist/dogfight.html
       - name: Swivel (the gunship's turret at /turret; the fight's rules, the page on a screen, an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' turret')

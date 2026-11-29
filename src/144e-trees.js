@@ -35,7 +35,7 @@ const TREES={h:null,want:null}; window.TREES=TREES;
     const n=h.face.normal; let nx=n.x, ny=n.y, nz=n.z; if(nx*ux+nz*uz<0){ nx=-nx; ny=-ny; nz=-nz; } return {x:h.point.x,y:h.point.y,z:h.point.z,nx,ny,nz}; };
   const hold=(it,lx,ly)=>{ const c=Math.cos(SHARED.heading), s=Math.sin(SHARED.heading), x=pos.x+lx*c/kx(), z=pos.z-lx*s/kx(), dx=x-it.x, dz=z-it.z, l=Math.hypot(dx,dz)||1, y=SHARED.py+ly/ky();
     return cast(it,dx/l,dz/l,y)||{x:it.x+dx/l*rT(it),y,z:it.z+dz/l*rT(it),nx:dx/l,ny:0,nz:dz/l}; };
-  const grip=(it,dt)=>{ '@later'; RIG.climbHolds(st,dt,(lx,ly)=>hold(it,lx,ly)); };   // when each limb reaches and how high: the recorded climb's (RIG.CLIMB)
+  const grip=(it,dt)=>{ RIG.climbHolds(st,dt,(lx,ly)=>hold(it,lx,ly)); };   // when each limb reaches and how high: the recorded climb's (RIG.CLIMB)
   // an elm or the cherry is climbed only to where its trunk forks, into the open middle of its crown; any other tree to just under its top
   const forkCap=it=>Math.min(it.top-it.y-.8*T,/^G[EK]/.test(it.k)&&it.fork?Math.max(2*T,it.fork-.6*T):1e9);
   const tell=()=>{ if(C.told)return; C.told=1; say('YOU CANNOT CLIMB ANY HIGHER YET. YOUR CLIMBING SKILL IS '+SKL().toFixed(1)+'.','#c8a090'); };

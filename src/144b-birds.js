@@ -151,7 +151,7 @@ import {GARDEN} from './144a-garden.js';
   const ACT={pickup:b=>{ '@later'; if(b.k===HAWK)return say('A HAWK WILL NOT BE PICKED UP.','#c8a090'); if(Math.hypot(b.x-pos.x,b.z-pos.z)>1.3*T)return say('GET CLOSER, SLOWLY.','#c8a090'); const d=DIFF(b.k)+20;
       if(use('bird',d-25,d+25)){ if(!S.seen[b.k])log(b); feather(b.k,.3); makePet(b.k,b); say('IT SITS CALM IN YOUR HANDS.','#9fe07f'); } else { say('IT STARTLES AND FLIES OFF.','#c8a090'); flush(b); } },
     watch:b=>{ '@later'; const sd=seedAt(), bonus=sd&&Math.hypot(b.x-sd.x,b.z-sd.z)<2*T?10:0, d=DIFF(b.k); if(use('bird',d-25,d+25,bonus)){ log(b); feather(b.k,.1); WS={b,t:0,d,bonus}; say('YOU SETTLE IN TO WATCH IT. STAY CLOSE.','#9fe07f'); } else { say('IT FLIES OFF BEFORE YOU GET A GOOD LOOK.','#c8a090'); flush(b); } },
-    tame:b=>{ '@later'; if(!S.seen[b.k])log(b); TAMING.go({bird:b}); },   // by TAMING (146zjd): it joins your pets; birdseed helps
+    tame:b=>{ if(!S.seen[b.k])log(b); TAMING.go({bird:b}); },   // by TAMING (146zjd): it joins your pets; birdseed helps
     catch:b=>{ '@later'; if(!FORAGE.has('bnet'))return say('YOU NEED A BIRD NET (THE FOREST RANGER AT THE BIRD STALL HAS THEM).','#c8a090'); if(b.k===HAWK)return say('A HAWK IS FAR TOO BIG FOR YOUR NET.','#c8a090');
       if(!FORAGE.has('cage'))return say('YOU NEED AN EMPTY CAGE TO PUT IT IN.','#c8a090'); const d=DIFF(b.k)+10; SFX.play('step',{vol:.4});
       if(use('bird',d-25,d+25)){ FORAGE.take('cage',1); FORAGE.give('bd_'+b.k,1); if(!S.seen[b.k])log(b); feather(b.k,.5); say(`YOU NET THE ${K[b.k][0]} AND CAGE IT.`,'#b8f0a0'); drop(b); } else { say('YOUR NET SWISHES THROUGH EMPTY AIR.','#c8a090'); flush(b); } },

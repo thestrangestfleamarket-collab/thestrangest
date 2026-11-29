@@ -70,7 +70,7 @@ MK.flag=(x,y,z)=>{ '@later'; SHARED.PNAME='flag'; const bs=[WF(x-.1,x+.1,y),Bw(x
   return p; };
 MK.windowstuff=(x0,x1,y,z)=>{ '@later'; SHARED.PNAME='window display'; const bs=[WF(x0,x1,y)], C=[[220,60,60],[240,200,60],[60,160,80],[80,120,220],[240,240,230],[230,140,50]];
   for(let i=0;i<6;i++){ const u=x0+.08+i*(x1-x0-.16)/6, w=(x1-x0-.16)/6-.04, h=8+hash(i,8,3)*10; bs.push(Bw(u,u+w,y,-.1,.08,z,z+h,C[i%6],{foot:0,fj:(a,zz)=>Math.abs(zz-z-h/2)<1.5?sh(C[i%6],.6):C[i%6]})); } return prop(bs); };
-MK.produce=(x,y,w,flip)=>{ '@later'; SHARED.PNAME='produce stand'; const bs=[], F=[[220,60,50],[240,170,40],[90,170,60],[240,220,80],[160,60,120],[230,120,60],[70,140,70],[250,90,40]], wd=[150,110,70], L=.06;
+MK.produce=(x,y,w,flip)=>{ SHARED.PNAME='produce stand'; const bs=[], F=[[220,60,50],[240,170,40],[90,170,60],[240,220,80],[160,60,120],[230,120,60],[70,140,70],[250,90,40]], wd=[150,110,70], L=.06;
   for(const [v0,h] of [[0,41],[.44,20],[.84,10]])for(const u of [x,x+w-L])bs.push(Bx(u,y+v0,u+L,y+v0+L,0,h,sh(wd,.8),{foot:1}));
   const crate=(u0,u1,v0,v1,z0,row,i)=>{ const c=F[(i+row*3)%F.length], cw=sh(wd,1.08), t=.04;
     bs.push(Bx(u0,v0,u1,v1,z0,z0+1,sh(wd,.7),{foot:0}),
@@ -92,7 +92,7 @@ MK.newsrack=(x,y)=>{ SHARED.PNAME='newspaper rack'; const c=[120,122,126], P=[22
     for(let s=0;s<2;s++)for(let q=0;q<2+((k+s)&1);q++){ const u=x+.06+s*.2+hash(k,s*4+q,7)*.02, v=y+.06+hash(k,s*4+q,8)*.03;
       bs.push(Bx(u,v,u+.18,v+.26,z+1+q,z+2+q,sh(P,.94+q*.03),{foot:0,fj:()=>sh(P,.8),fi:()=>sh(P,.7),top:(a,b)=>{ const r=Math.floor((b-v)*24); return r>0&&r<2?[60,60,66]:(r&1)&&r>2&&hash(Math.floor(a*24),r,k+s)<.6?[110,110,116]:sh(P,.94+q*.03); }})); } }
   return prop(bs); };
-MK.buckets=(x,y)=>{ '@later'; SHARED.PNAME='flower buckets'; const bs=[], C=[[230,70,90],[240,210,70],[250,250,240],[240,130,60]];
+MK.buckets=(x,y)=>{ SHARED.PNAME='flower buckets'; const bs=[], C=[[230,70,90],[240,210,70],[250,250,240],[240,130,60]];
   for(let i=0;i<4;i++){ const u=x+(i%2)*.42, v=y+Math.floor(i/2)*.42, g=[60,62,66], t=.04;
     bs.push(Bx(u,v,u+.36,v+.36,0,2,g,{foot:1,top:()=>[26,27,30]}),Bx(u,v,u+.36,v+t,2,14,g),Bx(u,v+.36-t,u+.36,v+.36,2,14,g),Bx(u,v+t,u+t,v+.36-t,2,14,g),Bx(u+.36-t,v+t,u+.36,v+.36-t,2,14,g));
     for(let k=0;k<5;k++){ const a=u+.08+hash(i,k,21)*.18, b=v+.08+hash(i,k,22)*.18, h=19+Math.floor(hash(i,k,23)*8), bc=sh(C[i],.85+hash(i,k,24)*.25);

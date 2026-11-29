@@ -70,7 +70,7 @@ MK.flag=(x,y,z)=>{ '@later'; SHARED.PNAME='flag'; const bs=[WF(x-.1,x+.1,y),Bw(x
   return p; };
 MK.windowstuff=(x0,x1,y,z)=>{ '@later'; SHARED.PNAME='window display'; const bs=[WF(x0,x1,y)], C=[[220,60,60],[240,200,60],[60,160,80],[80,120,220],[240,240,230],[230,140,50]];
   for(let i=0;i<6;i++){ const u=x0+.08+i*(x1-x0-.16)/6, w=(x1-x0-.16)/6-.04, h=8+hash(i,8,3)*10; bs.push(Bw(u,u+w,y,-.1,.08,z,z+h,C[i%6],{foot:0,fj:(a,zz)=>Math.abs(zz-z-h/2)<1.5?sh(C[i%6],.6):C[i%6]})); } return prop(bs); };
-MK.produce=(x,y,w,flip)=>{ '@later'; SHARED.PNAME='produce stand'; const bs=[], F=[[220,60,50],[240,170,40],[90,170,60],[240,220,80],[160,60,120],[230,120,60],[70,140,70],[250,90,40]], wd=[150,110,70], L=.06;
+MK.produce=(x,y,w,flip)=>{ SHARED.PNAME='produce stand'; const bs=[], F=[[220,60,50],[240,170,40],[90,170,60],[240,220,80],[160,60,120],[230,120,60],[70,140,70],[250,90,40]], wd=[150,110,70], L=.06;
   for(const [v0,h] of [[0,41],[.44,20],[.84,10]])for(const u of [x,x+w-L])bs.push(Bx(u,y+v0,u+L,y+v0+L,0,h,sh(wd,.8),{foot:1}));
   const crate=(u0,u1,v0,v1,z0,row,i)=>{ const c=F[(i+row*3)%F.length], cw=sh(wd,1.08), t=.04;
     bs.push(Bx(u0,v0,u1,v1,z0,z0+1,sh(wd,.7),{foot:0}),

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>The Market in Miniature</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #26303c 0, #0b0e13 70%); color: #eef1f6; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.xr { background: transparent; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #top { position: fixed; left: 0; right: 0; top: 0; padding: 14px 16px; display: flex; gap: 12px; align-items: center; pointer-events: none; z-index: 5; }
+  h1 { font-size: 17px; letter-spacing: 2px; margin: 0; flex: 1; text-shadow: 0 1px 6px #000; }
+  h1 small { display: block; font-size: 11px; letter-spacing: 1px; color: #a7b0c0; font-weight: 500; margin-top: 2px; }
+  button { pointer-events: auto; padding: 11px 16px; font-size: 14px; font-weight: 800; border: 0; border-radius: 10px; background: #f2b33d; color: #17120a; cursor: pointer; }
+  button.q { background: #232a35; color: #eef1f6; min-width: 44px; }
+  button:disabled { background: #2a2f3a; color: #8892a4; cursor: default; }
+  #side { position: fixed; right: 14px; bottom: 54px; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; font-size: 12px; color: #a7b0c0; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; z-index: 5; }
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #a7b0c0; letter-spacing: 2px; font-size: 13px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="load">SETTING OUT THE MARKET...</div>
+<div id="top">
+  <h1>THE MARKET IN MINIATURE<small>THE STRANGEST FLEA MARKET</small></h1>
+  <button id="ar" disabled>CHECKING...</button>
+</div>
+<div id="side">
+  <button class="q" id="zin" aria-label="zoom in">+</button>
+  <button class="q" id="zout" aria-label="zoom out">&minus;</button>
+  <button class="q" id="names" aria-label="names">Aa</button>
+  <button class="q" id="reset" aria-label="the whole map">&#9635;</button>
+</div>
+<div id="hint"></div>
+<script type="module">__MINI__</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// CINDERWAR: the land drawn with CINDERWATCH's builder and materials: ground in chunks, the board's cut sides, rivers, lakes, falls, a forest of instanced trees, ruins and loose rock
+// CINDERWAR: the land drawn with CINDERWATCH's builder and materials: ground in chunks, the sea round the island, rivers, lakes, falls, a forest of instanced trees, ruins and loose rock
 function buildLandMesh(L) {
   const H = L.H, CH = 8, NC = 11, bio = L.bio, sd = L.sd, NV = L.NV, HG = L.HG, rng = makeRng(L.seed * 131 + 5); soupRng = makeRng(L.seed * 131 + 7);
   const group = new THREE.Group(), chunks = [];
@@ -12,6 +12,7 @@ function buildLandMesh(L) {
     if (ny < .8) { let c = mixC(COL.stoneD, COL.stone, n1 * .9 + .1); return [mulC(c, .82 + .32 * n2), L_ROCK, .96]; }
     const w = L.waterAt(x, z), glow = bio.bankGlow && w > -90 ? smooth(.9, .1, h - w) : 0;
     if (w > -90 && h < w + .32) return [mixC(mulC(mixC(COL.mud, COL.earthD, n1), .6 + .25 * n2), [.42, .09, .02], glow * .16), L_DIRT, glow ? .9 : .5, glow * .012];
+    const cd = L.coast(x, z); if (cd < 11 && h < L.SEA + 1.6) return [mulC(mixC(COL.sand, COL.earth, smooth(L.SEA + .5, L.SEA + 1.6, h) * .7), (.8 + .3 * n2) * (h < L.SEA ? .55 : 1)), L_DIRT, h < L.SEA + .3 ? .45 : .95];
     const dr = L.dfRoad.at(x, z), k = L.kind[L.cell(x, z)];
     let c = mixC(COL.earth, COL.grass, smooth(.4, .62, n1));
     if (k === K_FOREST) c = mixC(c, COL.earthD, .55);
@@ -30,29 +31,12 @@ function buildLandMesh(L) {
     }
   }
 
-  const SC = bio.strata.map(h => C(h)), LV = []; { let y = 12, i = 0; while (y > -9) { LV.push(y); y -= .6 + 1.0 * h2(i++, 9, sd + 47); } LV.push(-9.5); }
-  const side = (ax, az, ay, bx, bz, by, ox, oz) => {
-    const S = chunkAt((ax + bx) / 2 - ox * .1, (az + bz) / 2 - oz * .1).soup; let ya = ay, yb = by, k = 0; while (LV[k] > Math.min(ay, by) - .3) k++;
-    for (; k < LV.length; k++) {
-      const lo = LV[k], col = mulC(k ? SC[(k * 3 + Math.floor(h2(k, 7, sd + 40) * 3)) % SC.length] : COL.earthD, (.8 + .35 * h2(k, 3, sd + 41)) * (lo < -5 ? .6 : 1)), inn = (k & 1) * .12 + Math.max(0, -3 - lo) * .12;
-      const a1 = [ax - ox * inn, ya, az - oz * inn], a2 = [ax - ox * inn, lo, az - oz * inn], b2 = [bx - ox * inn, lo, bz - oz * inn], b1 = [bx - ox * inn, yb, bz - oz * inn];
-      _sa.set(a2[0] - a1[0], a2[1] - a1[1], a2[2] - a1[2]); _sb.set(b2[0] - a1[0], b2[1] - a1[1], b2[2] - a1[2]); _sn.crossVectors(_sa, _sb);
-      if (_sn.x * ox + _sn.z * oz >= 0) S.quad(a1, a2, b2, b1, col, L_ROCK, .97); else S.quad(a1, b1, b2, a2, col, L_ROCK, .97);
-      ya = yb = lo;
-    }
-  };
-  for (let i = 0; i < NV - 1; i += 2) {
-    const e = NV - 1, x0 = -H + i * .5, x1 = x0 + 1;
-    side(x0, -H, HG[i], x1, -H, HG[i + 2], 0, -1); side(x0, H, HG[e * NV + i], x1, H, HG[e * NV + i + 2], 0, 1);
-    side(-H, x0, HG[i * NV], -H, x1, HG[(i + 2) * NV], -1, 0); side(H, x0, HG[i * NV + e], H, x1, HG[(i + 2) * NV + e], 1, 0);
-  }
-
   const waterV = (S, x, y, z, u, w, flow, rough) => S.v(x, y, z, 0, 1, 0, 1, 1, 1, u, w, 0, rough, flow, 0);
   for (let s = 0; s < 2; s++) {
     const sv = [];
     for (let k = 0; k < L.nA; k++) {
       const i = s * L.nA + k, p = L.RP[i], a = L.RP[s * L.nA + Math.max(0, k - 1)], b = L.RP[s * L.nA + Math.min(L.nA - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, w = 2.0 + .25 * Math.sin(k * .35);
-      if (Math.abs(p[0]) > H + .6 || Math.abs(p[1]) > H + .6) break;
+      if (Math.abs(p[0]) > H + .6 || Math.abs(p[1]) > H + .6 || (L.WL[i] <= L.SEA + .01 && L.heightAt(clamp(p[0], -H, H), clamp(p[1], -H, H)) < L.SEA - .6)) break;
       sv.push([clamp(p[0], -H, H), L.WL[i], clamp(p[1], -H, H), -dz / l * w, dx / l * w, k * .5, w]);
     }
     for (let u = 0; u < sv.length - 1; u++) {
@@ -61,6 +45,9 @@ function buildLandMesh(L) {
       for (const k of [0, 1, 2, 0, 2, 3]) waterV(S, q[k][0], q[k][1], q[k][2], q[k][3], q[k][4], fl, .24);
     }
   }
+  const seaS = new Soup();
+  for (let j = -15; j < 15; j++) for (let i = -15; i < 15; i++) { const x0 = i * 8, z0 = j * 8; if (x0 >= -H + 12 && x0 + 8 <= H - 12 && z0 >= -H + 12 && z0 + 8 <= H - 12) continue; for (const [dx, dz] of [[0, 0], [0, 8], [8, 8], [0, 0], [8, 8], [8, 0]]) waterV(seaS, x0 + dx, L.SEA, z0 + dz, (x0 + dx) * .6, (z0 + dz) * .6, .12, .2); }
+  { const sm = new THREE.Mesh(seaS.build(), MAT.water); sm.receiveShadow = true; sm.frustumCulled = false; group.add(sm); }
   for (const q of L.lakes) {
     const R = q.r + 1.6, S = chunkAt(q.x, q.z).water;
     for (let k = 0; k < 20; k++) { const a = k / 20 * TAU, b = (k + 1) / 20 * TAU; waterV(S, q.x, q.y, q.z, q.x * .8, q.z * .8, .02, .14); waterV(S, q.x + Math.cos(b) * R, q.y, q.z + Math.sin(b) * R, (q.x + Math.cos(b) * R) * .8, (q.z + Math.sin(b) * R) * .8, .02, .14); waterV(S, q.x + Math.cos(a) * R, q.y, q.z + Math.sin(a) * R, (q.x + Math.cos(a) * R) * .8, (q.z + Math.sin(a) * R) * .8, .02, .14); }

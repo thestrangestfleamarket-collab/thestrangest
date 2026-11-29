@@ -25,3 +25,5 @@ data/full/rocketbox/
 data/full/sushi/src/
 data/full/ionfall/
 !data/ionfall/**/*.png
+.dunmobs-server-wrangler.jsonc
+.economy-wrangler.jsonc

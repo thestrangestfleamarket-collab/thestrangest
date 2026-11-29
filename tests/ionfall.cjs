@@ -14,6 +14,8 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   const pg = await open('?map=aggressor'), R = (f, a) => pg.evaluate(f, a);
   ok(await until(pg, () => window.__ionfall && __ionfall.ready, null, 180000), 'the page loads a map and the bots\' routes are found');
   ok(await R(() => { const g = __ionfall, n = g.nav.nodes; return document.querySelectorAll('#maps button').length === 3 && n.length > 100 && g.items.length > 15 && g.items.every(i => i.node >= 0) && g.spawns.length >= 4 && g.teles.length === 4; }), 'three arenas to pick; this one has its items, spawns, teleporters and a walked map of routes');
+  ok(await R(() => __ionfall.ents.filter(e => e.isBot).every(e => { const m = e.model, t = m.torso.userData.md3.tags.tag_weapon, V = __ionfall.THREE.Vector3, at = f => new V().setFromMatrixPosition(t[f]), a = m.anims[m.fireAnim], s = at(m.anims.stand.first); for (let i = 0; i < a.n; i++) if (at(a.first + i).distanceTo(s) > 0.3) return false; return true; })), 'every bot keeps its weapon in its hands while it fires');
+  ok(await R(() => performance.getEntriesByType('resource').some(r => /nav\/aggressor\.json/.test(r.name))) && await R(() => __ionfall.nav.nodes.every(n => n.adj.length === n.via.length)), 'the routes come ready made, not worked out at the start');
   await R(() => document.querySelector('#btnDesk').click());
   ok(await until(pg, () => __ionfall.started && __ionfall.player.alive), 'PLAY ON A SCREEN starts a round and you spawn');
   await R(() => { const g = __ionfall; g.player.health = 1e6; g.simulate(90); });

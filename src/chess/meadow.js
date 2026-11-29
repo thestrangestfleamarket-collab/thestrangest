@@ -17,7 +17,7 @@ export function makeMeadow(renderer, map) {
   const at = (x, y, z, ry = 0, s = 1, rx = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), new THREE.Vector3(s, s, s));
   // the river's line across the meadow (straight through the field), and the ground: level under the field, rolling beyond, up to hills far off, cut by the river's bed
   const bend = x => Math.sin(x * 0.11) * 2.2 * Math.min(1, Math.max(0, (Math.abs(x) - 5) / 7));
-  const floorAt = (x, z) => { const out = Math.max(0, Math.hypot(x / 7.5, z / 8.5) - 1), d = Math.hypot(x, z), bed = river ? Math.max(0, 1 - Math.abs(z - bend(x)) / 2.4) * Math.min(1, Math.max(0, (Math.abs(x) - 4.6) / 1.5)) : 0;
+  const floorAt = (x, z) => { const out = Math.max(0, Math.hypot(x / 7.5, z / 8.5) - 1), d = Math.hypot(x, z), bed = river ? Math.max(0, 1 - Math.abs(z - bend(x)) / 2.1) * Math.min(1, Math.max(0, (Math.abs(x) - 4.5) / 0.6)) : 0;
     return GROUND + Math.min(1, out * 0.5) * (fbm(x * 0.09 + 4, z * 0.09) - 0.45) * 2.6 + Math.max(0, d - 38) ** 1.6 * 0.09 - bed * bed * (3 - 2 * bed) * 0.9; };
   const v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
   const bake = (geo, m, tint, { uv = 0, low = 0, top = 1, keep = ['position', 'normal', 'uv'] } = {}) => {
@@ -32,10 +32,10 @@ export function makeMeadow(renderer, map) {
   { const g = new THREE.RingGeometry(0.01, 75, 64, 26).rotateX(-Math.PI / 2), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1, k = 75 * (r / 75) ** 1.6 / r; P.setXYZ(i, x * k, floorAt(x * k, z * k), z * k); } g.computeVertexNormals();
     still(new THREE.Mesh(bake(g, null, [0.7, 0.86, 0.56], { uv: 2.67 }), new THREE.MeshBasicMaterial({ map: pic('board/grass.jpg', true), vertexColors: true }))); }
-  if (river) { const gs = []; for (const s of [-1, 1]) { const g = new THREE.PlaneGeometry(60, 5.4, 40, 1).rotateX(-Math.PI / 2), P = g.attributes.position;   // the water, either side of the field
+  if (river) { const gs = []; for (const s of [-1, 1]) { const g = new THREE.PlaneGeometry(60, 3.6, 40, 1).rotateX(-Math.PI / 2), P = g.attributes.position;   // the water, either side of the field
         for (let i = 0; i < P.count; i++) { const x = s * (4.4 + (P.getX(i) + 30)); P.setXYZ(i, x, GROUND - 0.3, P.getZ(i) + bend(x)); } gs.push(g); }
     still(new THREE.Mesh(mergeGeometries(gs), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec3 vP, vCam; void main() { vP = position; vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vP, vCam; void main() { vec3 V = normalize(vCam - vP); float f = pow(1.0 - max(V.y, 0.0), 3.0); vec3 c = mix(vec3(0.07, 0.17, 0.2), vec3(0.3, 0.42, 0.48), f); c = mix(c, vec3(${haze.r.toFixed(3)}, ${haze.g.toFixed(3)}, ${haze.b.toFixed(3)}), clamp((length(vP.xz) - 14.0) / 50.0, 0.0, 0.85)); gl_FragColor = vec4(c, 0.86);
+      fragmentShader: `varying vec3 vP, vCam; void main() { vec3 V = normalize(vCam - vP); float f = pow(1.0 - max(V.y, 0.0), 3.0); vec3 c = mix(vec3(0.06, 0.14, 0.16), vec3(0.16, 0.26, 0.3), f); c = mix(c, vec3(${haze.r.toFixed(3)}, ${haze.g.toFixed(3)}, ${haze.b.toFixed(3)}), clamp((length(vP.xz) - 24.0) / 50.0, 0.0, 0.8)); gl_FragColor = vec4(c, 0.86);
         #include <colorspace_fragment>
       }` }))); }
 

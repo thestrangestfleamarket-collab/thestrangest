@@ -167,6 +167,9 @@ export default {
     // SENSOR TAG (src/tag/): its own page at /tag, to anyone with the link; its one public room is the Tag Durable Object
     if ((request.method === "GET" || request.method === "HEAD") && p === "/tag") return page(env, url, "/tag", request, "no-cache");
     if (p === "/tag/") return Response.redirect(url.origin + "/tag" + url.search, 301);
+    // THE MARKET IN MINIATURE (src/mini/): the section as a small model on a table, in passthrough or on a screen, its own page at /mini, to anyone with the link; its model under /mini-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mini") return page(env, url, "/mini", request, "no-cache");
+    if (p === "/mini/") return Response.redirect(url.origin + "/mini" + url.search, 301);
     // BALL (src/ball/): its own page at /ball, to anyone with the link; its surfaces under /ball-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ball") return page(env, url, "/ball", request, "no-cache");
     if (p === "/ball/") return Response.redirect(url.origin + "/ball" + url.search, 301);

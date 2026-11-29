@@ -84,6 +84,8 @@ jobs:
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
           k cwar    'src/cinderwar/|src/cinder/|tools/cinderwar\.cjs|tests/cinderwar\.cjs'
+          k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
+          k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
@@ -371,6 +373,14 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' cwar')
         run: node tests/cinderwar.cjs dist/cinderwar.html
+      - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' sodium')
+        run: node tests/sodium.cjs dist/sodium.html
+      - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' frontline')
+        run: node tests/frontline.cjs dist/frontline.html
       - name: Slowfire Duel (the dodge duel at /qzar; a round against the bot, two linked pages)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' qzar')

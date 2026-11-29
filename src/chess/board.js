@@ -34,7 +34,10 @@ function paint(map, canvas = document.createElement('canvas')) {
   if (!open) { c.fillStyle = '#211e1c'; c.fillRect(e - 3, e - 3, bw + 6, bh + 6); }
   // the bare ground
   c.save(); c.beginPath(); if (open) c.rect(0, 0, W, H); else c.rect(e, e, bw, bh); c.clip();
-  if (base === 'flag') { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const px = e + x * PX + 1.5, py = e + y * PX + 1.5, s = PX - 3, st = PICS.flag;   // flagstones: each tile its own piece of the stone
+  const under = open && { jungle: ['forest', 'rgba(8,16,6,0.3)'], meadow: ['grass', 'rgba(52,96,26,0.26)'], cavern: ['cave', 'rgba(6,8,12,0.46)'] }[map.look.place];   // the place's own ground, under a paved field and round it
+  if (base === 'flag' && under) { spread(c, under[0], 0, 0, W, H); c.fillStyle = under[1]; c.fillRect(0, 0, W, H); }
+  if (base === 'flag') { const G = rnd(19); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { if (under && (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) && tiles[y][x] === '.' && G() < 0.34) continue;   // a paved field in a place is a ruin's floor: stones gone from its edge
+      const px = e + x * PX + 1.5, py = e + y * PX + 1.5, s = PX - 3, st = PICS.flag;   // flagstones: each tile its own piece of the stone
       if (st) c.drawImage(st, R() * (st.width - 150), R() * (st.height - 150), 150, 150, px, py, s, s); else { c.fillStyle = FLAT.flag; c.fillRect(px, py, s, s); }
       c.fillStyle = `rgba(18,16,15,${0.16 + R() * 0.14})`; c.fillRect(px, py, s, s); } }
   else { const x0 = open ? 0 : e, w0 = open ? W : bw, h0 = open ? H : bh; spread(c, base, x0, x0, w0, h0); c.fillStyle = base === 'grass' ? 'rgba(52,96,26,0.26)' : base === 'forest' ? 'rgba(8,16,6,0.3)' : 'rgba(6,8,12,0.46)'; c.fillRect(x0, x0, w0, h0); }
@@ -49,7 +52,7 @@ function paint(map, canvas = document.createElement('canvas')) {
   c.restore();
   // what is painted on a tile
   each('j', (px, py) => { glowDot(c, px + PX / 2, py + PX / 2, 0.75 * PX, '8,26,6', 0.55); });
-  each('kv', (px, py) => { c.fillStyle = 'rgba(22,13,9,0.5)'; c.fillRect(px, py, PX, PX); });
+  each('kv', (px, py) => { c.fillStyle = map.look && map.look.shade ? 'rgba(12,8,6,0.86)' : 'rgba(22,13,9,0.5)'; c.fillRect(px, py, PX, PX); });
   each('v', (px, py) => { const cx = px + PX / 2, cy = py + PX / 2, r = 0.2 * PX;
     c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fillStyle = '#0c0a09'; c.fill(); c.clip(); c.strokeStyle = 'rgba(96,90,84,0.95)'; c.lineWidth = 3;
     for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(cx + i * 8, cy - r); c.lineTo(cx + i * 8, cy + r); c.stroke(); } c.restore();

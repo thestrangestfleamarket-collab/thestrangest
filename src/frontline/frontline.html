@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tabletop Frontline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: full-bleed game canvas; a single briefing card floats over it until play starts. Single dark look by choice. */
+:root{
+  color-scheme:dark;
+  --ink:#0b1016; --slab:#141c26; --line:#2a3644; --text:#e8eef4; --dim:#93a3b3;
+  --cobalt:#3d8bff; --ember:#ff6a3d; --amber:#f2b632;
+  --display:"Chakra Petch","Trebuchet MS",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--ink);color:var(--text);font-family:var(--body);overflow:hidden;position:relative}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:rgba(8,12,17,.72);overflow:auto}
+.card{width:min(560px,100%);background:var(--slab);border:1px solid var(--line);border-radius:6px;padding:28px;display:flex;flex-direction:column;gap:18px;margin:auto}
+.eyebrow{font-family:var(--display);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,7vw,44px);line-height:1;margin:0;text-wrap:balance}
+h1 span{color:var(--cobalt)}
+p{margin:0;line-height:1.55;color:var(--dim);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.04em;padding:12px 16px;border-radius:4px;border:1px solid var(--line);background:#1c2733;color:var(--text);cursor:pointer;flex:1 1 150px}
+button.primary{background:var(--cobalt);border-color:var(--cobalt);color:#04101f}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}
+dt{font-family:var(--display);color:var(--text);white-space:nowrap}
+dd{margin:0;color:var(--dim);min-width:0}
+#note{font-size:12.5px;color:var(--amber)}
+#hud{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));flex:none;padding:8px 12px;font-size:13px}
+</style>
+
+<canvas id="c"></canvas>
+<button id="hud" hidden>Menu</button>
+<div id="menu">
+  <div class="card">
+    <div class="eyebrow">Mixed-reality tabletop strategy</div>
+    <h1>Tabletop <span>Frontline</span></h1>
+    <p>A living battlefield diorama on your table. Haul supplies, power your base, raise an army of troopers, armour and gunships, and break the Ember Legion before their assault waves break you.</p>
+    <div class="btns">
+      <button id="bAR" class="primary" disabled>Enter mixed reality</button>
+      <button id="bVR" disabled>Enter VR</button>
+      <button id="bFlat">Play on this screen</button>
+    </div>
+    <div id="note"></div>
+    <dl>
+      <dt>Trigger / pinch</dt><dd>Tap a unit to select. Sweep across the ground to circle-select. Tap ground to move, tap an enemy to attack.</dd>
+      <dt>Grip</dt><dd>Grab the table to move and turn it. Grab with both hands to resize it.</dd>
+      <dt>Thumbstick</dt><dd>Left/right turns the table, up/down resizes.</dd>
+      <dt>Mouse</dt><dd>Left click and drag as above. Right-drag orbits, wheel zooms, Esc deselects.</dd>
+    </dl>
+  </div>
+</div>
+
+<script type="module">__FRONTLINE__</script>

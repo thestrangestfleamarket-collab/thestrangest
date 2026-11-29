@@ -65,7 +65,7 @@ function place() {
 { const el = renderer.domElement; let at = null; el.style.touchAction = 'none';
   el.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }); el.addEventListener('pointerup', () => { at = null; }); el.addEventListener('pointercancel', () => { at = null; });
   el.addEventListener('pointermove', e => { if (!at || G.xr) return; G.tyaw += (e.clientX - at[0]) * 0.006; G.el = THREE.MathUtils.clamp(G.el + (e.clientY - at[1]) * 0.005, 0.05, 1.45); at = [e.clientX, e.clientY]; });
-  el.addEventListener('wheel', e => { e.preventDefault(); if (!G.xr) G.tscale = THREE.MathUtils.clamp(G.tscale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), ZMIN, ZMAX); }, { passive: false }); }
+  el.addEventListener('wheel', e => { e.preventDefault(); if (!G.xr) G.tscale = THREE.MathUtils.clamp(G.tscale * Math.exp(-THREE.MathUtils.clamp(e.deltaY, -600, 600) * 0.0012), ZMIN, ZMAX); }, { passive: false }); }
 function controls() {
   const me = mine(), P = I.p;
   if (P.next) { G.cls = NAMES[(NAMES.indexOf(G.cls) + 1) % 3]; if (me && VS.host) me.next = G.cls; say('NEXT SHIP: ' + CLASS[G.cls].name, 2.5); snd.play('ui_click', 0.5); }

@@ -6,27 +6,33 @@ import { TYPE } from './engine.js';
 
 // file: the model (in war-assets/m/). size: its longest side on the ground, in map pixels. yaw: turns the model so its front points north.
 // parts: 'tank' = nodes hull, turret, gun (the turret and gun turn with the turret's facing). tint: how much of its side's colour it takes.
-const TANK = { parts: 'tank', tint: 0.3 };
+const TANK = { parts: 'tank', tint: 0.3, yaw: Math.PI }, Q = Math.PI / 2;
 const KINDS = {
   // vehicles
   MTNK: { file: 'ally', size: 30, ...TANK }, HTNK: { file: 'ally', size: 40, ...TANK }, LTNK: { file: 'foe', size: 28, ...TANK },
-  FTNK: { file: 'foe', size: 28, ...TANK }, STNK: { file: 'foe', size: 26, ...TANK }, ARTY: { file: 'foe', size: 26, ...TANK },
-  MCV: { file: 'truck', size: 40, tint: 0.35 }, HARV: { file: 'tractor', size: 34, tint: 0.35 }, APC: { file: 'van', size: 26, tint: 0.45 },
-  JEEP: { file: 'lada', size: 20, tint: 0.45 }, BGGY: { file: 'lada', size: 19, tint: 0.45 }, MLRS: { file: 'truck', size: 30, tint: 0.35 }, MSAM: { file: 'truck', size: 30, tint: 0.35 },
+  FTNK: { file: 'ftnk', size: 28, tint: 0.2, yaw: -Q }, STNK: { file: 'stnk', size: 26, tint: 0.15 }, ARTY: { file: 'arty', size: 30, tint: 0.3, yaw: Math.PI },
+  MCV: { file: 'truck', size: 40, tint: 0.35 }, HARV: { file: 'harv', size: 38, tint: 0.3 }, APC: { file: 'apc', size: 28, tint: 0.35 },
+  JEEP: { file: 'jeep', size: 22, tint: 0.35, yaw: Q }, BGGY: { file: 'bggy', size: 20, tint: 0.4 }, MLRS: { file: 'truck', size: 30, tint: 0.35 }, MSAM: { file: 'truck', size: 30, tint: 0.35 },
   // aircraft
-  HELI: { file: 'chopper', size: 30, tint: 0.3, air: true }, ORCA: { file: 'chopper', size: 30, tint: 0.3, air: true }, TRAN: { file: 'chopper', size: 40, tint: 0.3, air: true },
-  // buildings: still, facing the south as the game draws them
-  FACT: { file: 'works', size: 70, tint: 0.2, still: true }, WEAP: { file: 'works', size: 68, tint: 0.2, still: true }, PROC: { file: 'silos', size: 60, tint: 0.2, still: true },
-  NUKE: { file: 'stacks', size: 44, tint: 0.2, still: true }, NUK2: { file: 'stacks', size: 46, tint: 0.2, still: true }, SILO: { file: 'silos', size: 40, tint: 0.2, still: true },
-  PYLE: { file: 'barn', size: 44, tint: 0.2, still: true }, HAND: { file: 'barn', size: 44, tint: 0.2, still: true }, HQ: { file: 'mast', size: 26, tint: 0.2, still: true, tall: 70 },
-  GTWR: { file: 'watertower', size: 16, tint: 0.2, still: true, tall: 34 }, ATWR: { file: 'watertower', size: 18, tint: 0.2, still: true, tall: 44 },
-  FIX: { file: 'works', size: 56, tint: 0.2, still: true }, AFLD: { file: 'works', size: 80, tint: 0.2, still: true }, HPAD: { file: 'works', size: 44, tint: 0.2, still: true },
+  HELI: { file: 'heli', size: 30, tint: 0.2, air: true }, ORCA: { file: 'orca', size: 30, tint: 0.2, air: true }, TRAN: { file: 'tran', size: 40, tint: 0.3, air: true },
+  A10: { file: 'a10', size: 36, air: true, yaw: Math.PI }, C17: { file: 'c17', size: 60, air: true },
+  // buildings: still, as the game draws them; a gun or a missile site turns to where it aims
+  FACT: { file: 'fact', size: 70, tint: 0.2, still: true }, WEAP: { file: 'weap', size: 68, tint: 0.2, still: true }, PROC: { file: 'proc', size: 60, tint: 0.2, still: true },
+  NUKE: { file: 'nuke', size: 40, tint: 0.2, still: true, smoke: true }, NUK2: { file: 'stacks', size: 46, tint: 0.2, still: true, tall: 44, smoke: true }, SILO: { file: 'silo', size: 30, tint: 0.2, still: true },
+  PYLE: { file: 'pyle', size: 44, tint: 0.25, still: true }, HAND: { file: 'hand', size: 44, tint: 0.3, still: true }, HQ: { file: 'mast', size: 26, tint: 0.2, still: true, tall: 70 }, EYE: { file: 'mast', size: 26, tint: 0.2, still: true, tall: 70 },
+  GTWR: { file: 'gtwr', size: 18, tint: 0.2, still: true, tall: 34 }, ATWR: { file: 'atwr', size: 18, tint: 0.2, still: true, tall: 44 },
+  GUN: { file: 'gun', size: 22, tint: 0.3, aims: true, yaw: -Q }, SAM: { file: 'sam', size: 30, tint: 0.3, aims: true }, TMPL: { file: 'tmpl', size: 68, tint: 0.2, still: true },
+  FIX: { file: 'fix', size: 56, tint: 0.2, still: true }, AFLD: { file: 'weap', size: 80, tint: 0.2, still: true }, HPAD: { file: 'hpad', size: 44, still: true },
   V01: { file: 'church', size: 44, still: true }, V02: { file: 'villa', size: 40, still: true }, V03: { file: 'cottage', size: 36, still: true }, V04: { file: 'cottage', size: 30, still: true },
   V05: { file: 'h6', size: 34, still: true }, V06: { file: 'h9', size: 34, still: true }, V07: { file: 'shop', size: 36, still: true }, V08: { file: 'cottage', size: 26, still: true },
   V09: { file: 'cottage', size: 26, still: true }, V10: { file: 'villa', size: 30, still: true }, V11: { file: 'barn', size: 34, still: true },
 };
-// trees: every tree of the map is one of these, picked by where it stands
-const TREES = ['tree_fir_lo', 'tree_pine_lo', 'tree_spruce_lo', 'tree_birch_lo', 'tree_beech_lo', 'tree_oak_lo'];
+// things lying on the ground that the game lists apart from its units: walls a cell long, and the green crystal
+const OVER = {
+  SBAG: { file: 'sbag', size: 24 }, CYCL: { file: 'cycl', size: 24, tall: 14 }, BRIK: { file: 'brik', size: 24 }, BARB: { file: 'cycl', size: 24, tall: 9 }, WOOD: { file: 'cycl', size: 24, tall: 9 },
+};
+// trees: conifers stand together in some parts of a map and broadleaves in others; willows by water
+const CONIFER = ['tree_fir_lo', 'tree_pine_lo', 'tree_spruce_lo'], BROAD = ['tree_birch_lo', 'tree_beech_lo', 'tree_oak_lo'];
 const SIDE = { 0: 0xd9b23a, 1: 0xc8322b };   // the two sides' colours (the first house is GDI's gold, the second Nod's red); others stay as they are
 const DEATH = 22;                              // infantry's "doing" from here on is a way of dying
 
@@ -85,6 +91,7 @@ export class Bodies {
     this.max = 48;                // most animated bodies at once; the rest stay cards
     this.clock = performance.now();
     this.debris = [];
+    this.smoke = [];
     this.gone = new Map();
   }
 
@@ -155,8 +162,11 @@ export class Bodies {
       return 13;
     }
     if (o.type === TYPE.TERRAIN) {
-      const n = /^TC/.test(o.name) ? 3 : 1, f = [];
-      for (let i = 0; i < n; i++) { const fl = this.flock(TREES[(o.cellX * 7 + o.cellY * 13 + i * 5) % TREES.length], 22 + ((o.cellX * 3 + o.cellY + i) % 3) * 4, null, 44); if (!fl) return 0; f.push(fl); }
+      const n = /^TC/.test(o.name) ? 3 : 1, f = [], wood = Math.sin(o.cellX * 0.31) + Math.cos(o.cellY * 0.27 + o.cellX * 0.11) > 0 ? CONIFER : BROAD;
+      for (let i = 0; i < n; i++) {
+        const r = (o.cellX * 7 + o.cellY * 13 + i * 5), name = wood[r % wood.length];
+        const fl = this.flock(name, 20 + (r % 5) * 3, null, 30 + (r % 4) * 6); if (!fl) return 0; f.push(fl);
+      }
       // the picture's corner is the top left of its cell; the trunk stands in the cell's lower middle
       f.forEach((fl, i) => fl.add(x + 14 + i * 20, h, y + o.h - 12 - (i % 2) * 14, (o.cellX * 1.7 + i) % 6.28, 0, 0, _col.setHex(0xffffff)));
       return -1;
@@ -166,10 +176,31 @@ export class Bodies {
     const fl = this.flock(k.file, k.size, k.parts, k.tall);
     if (!fl) return 0;
     // the models' fronts point south as they are stored; the game's facing 0 is north and turns clockwise
-    const yaw = k.still ? (k.yaw || 0) : Math.PI - o.facing / 256 * Math.PI * 2 + (k.yaw || 0), turret = o.turret >= 0 && !k.air ? Math.PI - o.turret / 256 * Math.PI * 2 + (k.yaw || 0) : yaw;
+    const yaw = k.still ? (k.yaw || 0) : Math.PI - o.facing / 256 * Math.PI * 2 + (k.yaw || 0), turret = o.turret >= 0 && !k.air && !k.aims ? Math.PI - o.turret / 256 * Math.PI * 2 + (k.yaw || 0) : yaw;
     const up = k.air ? Math.max(0, o.turret) * 0.9 : 0, building = /MAKE$/.test(o.asset);
     fl.add(x, h + up, y, yaw, turret, k.air ? this.spin : 0, sideColor(o.owner, k.tint || 0, _col), building ? 0.25 + 0.75 * Math.min(1, o.frame / 20) : 1);
+    if (k.smoke && !building) this.puff(x, h + fl.height, y);
     return fl.height + up;
+  }
+
+  /** A wall piece or a patch of crystal from the game's list of ground things. True if it was drawn as a body. */
+  over(d, x, y, h) {
+    const tib = /^TI\d/.test(d.asset), k = tib ? { file: 'tib', size: 6 + Math.min(11, d.frame) * 0.6 } : OVER[d.asset];
+    if (!k) return false;
+    const fl = this.flock(k.file, k.size, null, k.tall);
+    if (!fl) return false;
+    if (tib) { const r = d.cellX * 5 + d.cellY * 3; for (let i = 0; i < 3; i++) fl.add(x + 12 + Math.sin(r + i * 2.1) * 7, h, y + 12 + Math.cos(r + i * 2.1) * 7, r + i, 0, 0, _col.setRGB(0.3, 1.0, 0.28)); }
+    // a wall's frame says which neighbours it joins: bit 0 north, 1 east, 2 south, 3 west
+    else fl.add(x + 12, h, y + 12, (d.frame & 5) && !(d.frame & 10) ? Q : 0, 0, 0, _col.setHex(0xffffff));
+    return true;
+  }
+
+  /** Smoke from a working chimney: grey puffs that rise, drift and thin out. */
+  puff(x, y, z) {
+    if (Math.random() > this.dt * 5) return;
+    const mesh = new THREE.Mesh(_ball, new THREE.MeshBasicMaterial({ color: 0x9a9a96, transparent: true, opacity: 0.4, depthWrite: false, clippingPlanes: this.clip }));
+    mesh.position.set(x, y, z); mesh.scale.setScalar(2);
+    this.scene.add(mesh); this.smoke.push({ mesh, life: 4 });
   }
 
   kindOf(o) { return KINDS[o.name] || null; }
@@ -198,9 +229,13 @@ export class Bodies {
       d.life -= dt;
       if (d.life <= 0) { this.scene.remove(d.mesh); d.mesh.material.dispose(); this.debris.splice(i, 1); }
     }
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const p = this.smoke[i]; p.life -= dt; p.mesh.position.y += 9 * dt; p.mesh.position.x += 4 * dt; p.mesh.scale.multiplyScalar(1 + 0.5 * dt); p.mesh.material.opacity = 0.4 * Math.max(0, p.life / 4);
+      if (p.life <= 0) { this.scene.remove(p.mesh); p.mesh.material.dispose(); this.smoke.splice(i, 1); }
+    }
   }
 
-  reset() { for (const [, m] of this.men) this.scene.remove(m.holder); this.men.clear(); for (const d of this.debris) this.scene.remove(d.mesh); this.debris.length = 0; }
+  reset() { for (const [, m] of this.men) this.scene.remove(m.holder); this.men.clear(); for (const d of this.debris) this.scene.remove(d.mesh); this.debris.length = 0; for (const p of this.smoke) this.scene.remove(p.mesh); this.smoke.length = 0; }
 }
-const _box = new THREE.BoxGeometry(1, 1, 1);
+const _box = new THREE.BoxGeometry(1, 1, 1), _ball = new THREE.SphereGeometry(1, 8, 6);
 export { KINDS };

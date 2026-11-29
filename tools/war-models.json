@@ -1,0 +1,249 @@
+{
+ "harv": {
+  "title": "Truck Mid (no optimize)",
+  "by": "yakovenko.v.n.0707",
+  "user": "yakovenko.v.n.0707",
+  "licence": "CC BY 4.0",
+  "id": "0031ba19d3e042c4bcf79eba40ccc812",
+  "path": "glbs/000-004/0031ba19d3e042c4bcf79eba40ccc812.glb"
+ },
+ "apc": {
+  "title": "BTR-80A APC",
+  "by": "kuwalol93",
+  "user": "kuwalol93",
+  "licence": "CC BY 4.0",
+  "id": "6ad051e986b24831af5eed4bcb319637",
+  "path": "glbs/000-102/6ad051e986b24831af5eed4bcb319637.glb"
+ },
+ "jeep": {
+  "title": "Low Poly Humvee FREE",
+  "by": "MadTrollStudio",
+  "user": "madtrollstudio",
+  "licence": "CC BY 4.0",
+  "id": "c0e2ddcc4ccf4d49a9303303a6307bcf",
+  "path": "glbs/000-157/c0e2ddcc4ccf4d49a9303303a6307bcf.glb"
+ },
+ "bggy": {
+  "title": "Dune Buggy \"jump\"",
+  "by": "XP_Frost",
+  "user": "XP_Frost",
+  "licence": "CC BY 4.0",
+  "id": "c9838cac69904010923d5024168b0893",
+  "path": "glbs/000-092/c9838cac69904010923d5024168b0893.glb",
+  "tex": 256
+ },
+ "arty": {
+  "title": "G6 Howitzer",
+  "by": "DesertFox",
+  "user": "desertfox2",
+  "licence": "CC BY 4.0",
+  "id": "57477e790a354b07bbb319588992f06d",
+  "path": "glbs/000-079/57477e790a354b07bbb319588992f06d.glb",
+  "tex": 256
+ },
+ "ftnk": {
+  "title": "Wolverine main battle tank drone",
+  "by": "tjc997",
+  "user": "tjc997",
+  "licence": "CC BY 4.0",
+  "id": "81b3d9dc9fb64e5293cc120d1682b5df",
+  "path": "glbs/000-033/81b3d9dc9fb64e5293cc120d1682b5df.glb"
+ },
+ "stnk": {
+  "title": "Sci-Fi Tank",
+  "by": "Wawann",
+  "user": "Wawann",
+  "licence": "CC BY 4.0",
+  "id": "f846f2d3fbf640d9bd79be9c17bd67b6",
+  "path": "glbs/000-025/f846f2d3fbf640d9bd79be9c17bd67b6.glb"
+ },
+ "orca": {
+  "title": "Heavy VTOL gunship",
+  "by": "Kai Xiang",
+  "user": "kirikom9000",
+  "licence": "CC BY 4.0",
+  "id": "86d336e0fa6f40329de8cda4a71d8a17",
+  "path": "glbs/000-055/86d336e0fa6f40329de8cda4a71d8a17.glb",
+  "tex": 256
+ },
+ "heli": {
+  "title": "Low Poly Apache Gunship",
+  "by": "Duane's Mind",
+  "user": "duanesmind",
+  "licence": "CC BY 4.0",
+  "id": "035ed0b967f848cfa9e0ff0ade53c3dd",
+  "path": "glbs/000-127/035ed0b967f848cfa9e0ff0ade53c3dd.glb"
+ },
+ "tran": {
+  "title": "Helicopter Low Poly - Chinook CH-47",
+  "by": "Machine Meza",
+  "user": "maurib98",
+  "licence": "CC BY 4.0",
+  "id": "72b5123bda964e9aa5343384734977e2",
+  "path": "glbs/000-086/72b5123bda964e9aa5343384734977e2.glb"
+ },
+ "c17": {
+  "title": "C130",
+  "by": "manilov.ap",
+  "user": "manilov.ap",
+  "licence": "CC BY 4.0",
+  "id": "ce61f8750c9346a8b2e4e4160bd6c845",
+  "path": "glbs/000-098/ce61f8750c9346a8b2e4e4160bd6c845.glb",
+  "tex": 256
+ },
+ "a10": {
+  "title": "A-10 Thunderbolt",
+  "by": "sudreyskr",
+  "user": "sudreyskr",
+  "licence": "CC BY 4.0",
+  "id": "a949d2af3fb64b49ac68f68897acbf96",
+  "path": "glbs/000-076/a949d2af3fb64b49ac68f68897acbf96.glb"
+ },
+ "gun": {
+  "title": "Sentry Turret - 'Darwin' Auto Cannon",
+  "by": "seangorman",
+  "user": "seangorman",
+  "licence": "CC BY 4.0",
+  "id": "17840b0ce9754d78b0610e525a7a7ef5",
+  "path": "glbs/000-010/17840b0ce9754d78b0610e525a7a7ef5.glb"
+ },
+ "sam": {
+  "title": "Mk-4B Launcher \"Arbiter\"",
+  "by": "Pippa",
+  "user": "Planetrix23",
+  "licence": "CC BY 4.0",
+  "id": "10723ffce403434ea41a28378288ae93",
+  "path": "glbs/000-080/10723ffce403434ea41a28378288ae93.glb",
+  "tex": 256
+ },
+ "gtwr": {
+  "title": "Watch tower",
+  "by": "_SeF_",
+  "user": "_SeF_",
+  "licence": "CC BY 4.0",
+  "id": "042f327a0f4c4fc9bf458903666bb257",
+  "path": "glbs/000-015/042f327a0f4c4fc9bf458903666bb257.glb"
+ },
+ "atwr": {
+  "title": "AramonWatchTower",
+  "by": "fouqad",
+  "user": "fouqad",
+  "licence": "CC BY 4.0",
+  "id": "80367ada65664b68b4971dd1cd8e7535",
+  "path": "glbs/000-139/80367ada65664b68b4971dd1cd8e7535.glb"
+ },
+ "proc": {
+  "title": "old oil tank .1",
+  "by": "Kwon_Hyuk",
+  "user": "Kwon_Hyuk",
+  "licence": "CC BY 4.0",
+  "id": "2771d6fa8d2d4582b3d8d551fd83dbcc",
+  "path": "glbs/000-011/2771d6fa8d2d4582b3d8d551fd83dbcc.glb"
+ },
+ "silo": {
+  "title": "Rusted Tank storage",
+  "by": "Mkc",
+  "user": "ixMkc1",
+  "licence": "CC BY 4.0",
+  "id": "57be2eaf4d6b4d2980bcee4ccb35f780",
+  "path": "glbs/000-150/57be2eaf4d6b4d2980bcee4ccb35f780.glb"
+ },
+ "nuke": {
+  "title": "Simple Sci-fi power battery",
+  "by": "model_R",
+  "user": "model_R",
+  "licence": "CC BY 4.0",
+  "id": "4663e0ac1b0c4df48c05f6b0a2c5477e",
+  "path": "glbs/000-103/4663e0ac1b0c4df48c05f6b0a2c5477e.glb"
+ },
+ "pyle": {
+  "title": "Small Barracks",
+  "by": "creationwasteland",
+  "user": "creationwasteland",
+  "licence": "CC BY 4.0",
+  "id": "6bf1d1cb834d433bb3cd169695d87bc2",
+  "path": "glbs/000-108/6bf1d1cb834d433bb3cd169695d87bc2.glb",
+  "tex": 256
+ },
+ "hand": {
+  "title": "Barracks",
+  "by": "Oakioats",
+  "user": "Oakioats",
+  "licence": "CC BY 4.0",
+  "id": "eab5bdb2d4784118834e72b25404632a",
+  "path": "glbs/000-148/eab5bdb2d4784118834e72b25404632a.glb"
+ },
+ "weap": {
+  "title": "j type hanger",
+  "by": "ElectricL",
+  "user": "ElectricLeo",
+  "licence": "CC BY 4.0",
+  "id": "d86713d61b4941378a6ad21569e0cbac",
+  "path": "glbs/000-123/d86713d61b4941378a6ad21569e0cbac.glb"
+ },
+ "fact": {
+  "title": "Armory",
+  "by": "R-LAB",
+  "user": "rakshaan",
+  "licence": "CC BY 4.0",
+  "id": "207b3acf92174ff599a51c3d44eceac0",
+  "path": "glbs/000-037/207b3acf92174ff599a51c3d44eceac0.glb"
+ },
+ "fix": {
+  "title": "Old Garage Building",
+  "by": "jimbogies",
+  "user": "jimbogies",
+  "licence": "CC BY 4.0",
+  "id": "8283335b6f50430a9fec4bd665bc695b",
+  "path": "glbs/000-147/8283335b6f50430a9fec4bd665bc695b.glb"
+ },
+ "hpad": {
+  "title": "Helipad",
+  "by": "srockzv",
+  "user": "srockzv",
+  "licence": "CC BY 4.0",
+  "id": "c76632cbfbbc4b4fa236e1a0155ed89a",
+  "path": "glbs/000-111/c76632cbfbbc4b4fa236e1a0155ed89a.glb"
+ },
+ "tmpl": {
+  "title": "Sci-fi Bunker",
+  "by": "gregwagner",
+  "user": "gregwagner",
+  "licence": "CC BY 4.0",
+  "id": "2567a460d6cc475fa679e877c78f05d3",
+  "path": "glbs/000-146/2567a460d6cc475fa679e877c78f05d3.glb",
+  "tex": 256
+ },
+ "sbag": {
+  "title": "Sandbag Wall 04",
+  "by": "Pypunk",
+  "user": "PieterSnauwaert",
+  "licence": "CC BY 4.0",
+  "id": "a5ea125e9d534b54a3185f349da6aabd",
+  "path": "glbs/000-121/a5ea125e9d534b54a3185f349da6aabd.glb"
+ },
+ "cycl": {
+  "title": "Chainlink Fence - Low Poly",
+  "by": "Gamedirection",
+  "user": "Gamedirection",
+  "licence": "CC BY 4.0",
+  "id": "50901b0cc91b4e04a18ecd13bc379a90",
+  "path": "glbs/000-114/50901b0cc91b4e04a18ecd13bc379a90.glb"
+ },
+ "brik": {
+  "title": "Jersey Barrier",
+  "by": "emran.bayati",
+  "user": "emran.bayati",
+  "licence": "CC BY 4.0",
+  "id": "b52246c9611a42a99a03b425535a0237",
+  "path": "glbs/000-083/b52246c9611a42a99a03b425535a0237.glb"
+ },
+ "tib": {
+  "title": "Mineral Cluster - Now Free to download!",
+  "by": "Sylvia Atienza",
+  "user": "sylviatienza93",
+  "licence": "CC BY 4.0",
+  "id": "e1b2ae7ce5c8411f8d129cc06d42f4ee",
+  "path": "glbs/000-053/e1b2ae7ce5c8411f8d129cc06d42f4ee.glb"
+ }
+}

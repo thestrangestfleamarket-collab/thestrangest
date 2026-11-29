@@ -62,17 +62,21 @@ export class Land {
     const mat = new THREE.MeshStandardMaterial({ map: tex('grass'), roughness: 0.95, metalness: 0, vertexColors: true, clippingPlanes: clip });
     // the one photographed grass is turned to the map's climate: desert (0), temperate, winter (3)
     const tint = theater === 0 ? [1.25, 1.05, 0.72] : theater === 3 ? [1.55, 1.7, 1.9] : [0.62, 0.92, 0.45];
-    mat.userData.uniforms = { tDirt: { value: tex('soil') }, tRock: { value: tex('rock') }, uGrass: { value: new THREE.Vector3(...tint) } };
-    mat.userData.head = 'uniform sampler2D tDirt, tRock; uniform vec3 uGrass;';
+    mat.userData.uniforms = { tDirt: { value: tex('soil') }, tRock: { value: tex('rock') }, tGrass2: { value: tex('grass2') }, uGrass: { value: new THREE.Vector3(...tint) } };
+    mat.userData.head = 'uniform sampler2D tDirt, tRock, tGrass2; uniform vec3 uGrass;\nfloat patchy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }';
     // the vertex colour is not a colour here but how much grass, soil and rock there is at the vertex
-    mat.userData.map = 'vec3 gw = vColor.rgb / max(vColor.r + vColor.g + vColor.b, 0.001);\n diffuseColor.rgb = min(texture2D(map, vMapUv).rgb * uGrass, vec3(1.0)) * gw.r + texture2D(tDirt, vMapUv * 1.3).rgb * gw.g + texture2D(tRock, vMapUv * 0.8).rgb * gw.b;';
+    mat.userData.map = 'vec3 gw = vColor.rgb / max(vColor.r + vColor.g + vColor.b, 0.001);\n float pt = smoothstep(0.35, 0.65, patchy(vMapUv * 1.7) * 0.6 + patchy(vMapUv * 5.3) * 0.4);\n vec3 turf = mix(texture2D(map, vMapUv).rgb, texture2D(tGrass2, vMapUv * 1.4).rgb * vec3(1.9, 1.7, 1.3), pt * 0.55) * uGrass * (0.82 + 0.3 * patchy(vMapUv * 0.6));\n diffuseColor.rgb = min(turf, vec3(1.0)) * gw.r + texture2D(tDirt, vMapUv * 1.3).rgb * gw.g + texture2D(tRock, vMapUv * 0.8).rgb * gw.b;';
     shrouded(mat, shared);
     mat.onBeforeCompile = ((inner) => (sh) => { inner(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); })(mat.onBeforeCompile);
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
 
     if (this.cells.includes(LAND.WATER)) {
-      const wm = shrouded(new THREE.MeshStandardMaterial({ color: 0x2f5f78, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.82, clippingPlanes: clip }), shared);
+      const wsrc = new THREE.MeshStandardMaterial({ color: 0x2f5f78, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.82, clippingPlanes: clip });
+      wsrc.userData.head = 'uniform float uTime;';
+      // small waves: the surface's own colour and tilt move with time
+      wsrc.userData.map = '{ vec3 mp0 = vMapPos * 60.0; float wv = sin(mp0.x * 1.3 + uTime * 1.6) * sin(mp0.z * 1.7 - uTime * 1.2) + 0.5 * sin(mp0.x * 3.1 - mp0.z * 2.3 + uTime * 2.4); diffuseColor.rgb *= 0.9 + 0.12 * wv; }';
+      const wm = shrouded(wsrc, shared);
       this.water = new THREE.Mesh(new THREE.PlaneGeometry(this.w * CELL, this.h * CELL).rotateX(-Math.PI / 2).translate(this.w * CELL / 2, WATER * 0.45, this.h * CELL / 2), wm);
       this.water.receiveShadow = true; this.water.frustumCulled = false; this.water.renderOrder = 1;
       this.group.add(this.water);

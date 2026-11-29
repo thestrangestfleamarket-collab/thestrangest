@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TYPE, DRAW, CELL } from './engine.js';
 import { Land } from './land.js';
 import { Bodies } from './bodies.js';
+import { Scenery } from './scenery.js';
 
 const PAGE = 2048;
 const ROLE = { FLAT: 0, CARD: 1 };
@@ -168,7 +169,7 @@ export class Table {
     this.assets = assets;
     renderer.localClippingEnabled = true;
     this.clip = [0, 1, 2, 3].map(() => new THREE.Plane());      // the table top's four edges, in the room: nothing lit is drawn past them
-    this.shared = { shroud: { value: null }, uShroudSize: { value: new THREE.Vector2(1, 1) }, uToMap: { value: new THREE.Matrix4() } };
+    this.shared = { shroud: { value: null }, uShroudSize: { value: new THREE.Vector2(1, 1) }, uToMap: { value: new THREE.Matrix4() }, uTime: { value: 0 } };
     this.textures = new Map();
     this.width = width; this.depth = depth;
     this.scale = 0.0016;            // metres to a map pixel
@@ -223,6 +224,8 @@ export class Table {
     this.land = new Land(land, (n) => this.texture(n), this.shared, this.clip, this.map.theater);
     this.root.add(this.land.group);
     this.bodies.reset();
+    if (this.scenery) this.scenery.dispose(this.group);
+    this.scenery = new Scenery(land, this.bodies, this.group, this.clip);
     this.size = new THREE.Vector2(g.w, g.h);
     this.center.set(g.w / 2, g.h / 2);
     this.scale = 0.0032;
@@ -367,6 +370,7 @@ export class Table {
       let x = d.x, y = d.y;
       if (d.flags & DRAW.CENTER) { x -= s.w >> 1; y -= s.h >> 1; }
       const gh = this.height(x + s.w / 2, y + s.h / 2) + 0.8;
+      if (this.bodies.over(d, Math.floor((x + 2) / CELL) * CELL, Math.floor((y + 2) / CELL) * CELL, gh - 0.8)) continue;
       if (s.shade) this.batch(s.shade.page, ROLE.FLAT).push(x, y, gh, 0, -s.h, s.w, 0, s.shade, false, 0, 0, 0, 1, 0, 0);
       if (s.body) this.batch(s.body.page, ROLE.FLAT).push(x, y, gh + 0.1, 0, -s.h, s.w, 0, s.body, false, 1, 1, 1, 1, 0, 0);
     }
@@ -429,6 +433,8 @@ export class Table {
     }
     for (const m of this.fills || []) this.batch(white.page, ROLE.FLAT).push(m.x, m.y, this.height(m.x + m.w / 2, m.y + m.h / 2) + 1.2, 0, -m.h, m.w, 0, white, false, m.color[0], m.color[1], m.color[2], m.alpha, 0, 0);
 
+    this.scenery.draw(this, this.bodies.dt);
+    this.shared.uTime.value += this.bodies.dt;
     this.bodies.end((x, y) => this.height(x, y));
     for (const b of this.batches) b.flush();
     this.lines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.linePos, 3));

@@ -5,8 +5,9 @@ const html = fs.readFileSync('src/war/war.html', 'utf8').replace('__WAR__', () =
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/war.html', html);
 fs.rmSync('dist/war-assets', { recursive: true, force: true }); fs.cpSync('data/war', 'dist/war-assets', { recursive: true });
 // what stands on the table is other games' own: HULL DOWN's tanks, soldier, trees and buildings, COLD BORE's helicopter and rock (credits in docs/tank-credits.md, docs/sniper-credits.md)
-const src = fs.readFileSync('src/war/bodies.js', 'utf8'), files = new Set(['soldier', ...[...src.matchAll(/file: '([a-z0-9_]+)'/g)].map(m => m[1]), ...[...src.matchAll(/'(tree_[a-z_]+)'/g)].map(m => m[1])]);
+const src = fs.readFileSync('src/war/bodies.js', 'utf8'), files = new Set(['soldier', ...[...src.matchAll(/file: '([a-z0-9_]+)'/g)].map(m => m[1]), ...[...src.matchAll(/'(tree_[a-z_]+)'/g)].map(m => m[1]), ...[...fs.readFileSync('src/war/scenery.js', 'utf8').matchAll(/file: '([a-z0-9_]+)'/g)].map(m => m[1])]);
 fs.mkdirSync('dist/war-assets/m', { recursive: true }); fs.mkdirSync('dist/war-assets/tex', { recursive: true });
-for (const f of files) fs.copyFileSync(fs.existsSync(`data/tank/m/${f}.glb`) ? `data/tank/m/${f}.glb` : `data/sniper/m/${f}.glb`, `dist/war-assets/m/${f}.glb`);
-for (const [to, from] of [['grass', 'data/tank/tex/leafy_grass_d.jpg'], ['soil', 'data/tank/tex/farm_soil_d.jpg'], ['rock', 'data/sniper/tex/aerial_rocks_02_d.jpg']]) fs.copyFileSync(from, `dist/war-assets/tex/${to}.jpg`);
+for (const f of files) { if (!fs.existsSync(`data/war/m/${f}.glb`)) fs.copyFileSync(fs.existsSync(`data/tank/m/${f}.glb`) ? `data/tank/m/${f}.glb` : `data/sniper/m/${f}.glb`, `dist/war-assets/m/${f}.glb`); }
+for (const f of fs.readdirSync('dist/war-assets/m')) if (!files.has(f.replace('.glb', ''))) fs.rmSync('dist/war-assets/m/' + f);   // a fetched model no row uses is not shipped
+for (const [to, from] of [['grass', 'data/tank/tex/leafy_grass_d.jpg'], ['grass2', 'data/tank/tex/sparse_grass_d.jpg'], ['soil', 'data/tank/tex/farm_soil_d.jpg'], ['rock', 'data/sniper/tex/aerial_rocks_02_d.jpg']]) fs.copyFileSync(from, `dist/war-assets/tex/${to}.jpg`);
 console.log('dist/war.html', html.length, 'bytes, dist/war-assets/ copied');

@@ -5,7 +5,7 @@ const XR = (() => {
     scale: 1 / 45, yaw: 0, pos: new THREE.Vector3(0, .85, -.9),
     ray: { has: false, o: new THREE.Vector3(), d: new THREE.Vector3() },
     ctrl: [], active: 0, panel: null, tex: null, bars: null, can: { vr: false, ar: false },
-    W: 800, H: 450, PW: 1.2, PH: .675,
+    W: 1600, H: 900, PW: 1.2, PH: .675,
   };
   const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3(), _q = new THREE.Quaternion(), _inv = new THREE.Matrix4();
   const _head = new THREE.Vector3(), _hr = new THREE.Vector3(), _hu = new THREE.Vector3();
@@ -60,10 +60,10 @@ const XR = (() => {
     navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking'] }).then(s => {
       const r = R.renderer;
       X.session = s; X.ar = mode === 'immersive-ar'; X.placed = false;
-      r.xr.setReferenceSpaceType('local-floor'); r.xr.setFramebufferScaleFactor(+(HASH.xrs || .85)); r.xr.setFoveation(1);
+      r.xr.setReferenceSpaceType('local-floor'); r.xr.setFramebufferScaleFactor(+(HASH.xrs || 1)); r.xr.setFoveation(1);
       s.addEventListener('end', leave);
       return r.xr.setSession(s).then(() => {
-        X.on = true; R.dw = X.W; R.dh = X.H; R.dpr = 1; R.cssW = X.W; R.cssH = X.H; R.safe = [0, 0, 0, 0];
+        X.on = true; R.dw = X.W; R.dh = X.H; R.dpr = 2; R.cssW = X.W / 2; R.cssH = X.H / 2; R.safe = [0, 0, 0, 0];
         const hud = document.getElementById('hud'); hud.width = X.W; hud.height = X.H; hud.style.visibility = 'hidden'; document.getElementById('xr').hidden = true; UI.ctx.imageSmoothingEnabled = false;
         r.toneMapping = THREE.CustomToneMapping; r.getClearColor(_c); r.setClearColor(_c, X.ar ? 0 : 1);
         SH.uXR.value.x = 1; X.panel.visible = true; X.bars.visible = true; UI.closeMenu();

@@ -6,6 +6,7 @@ import { FIELD } from './sim.js';
 import { KIT, makePlayer } from './players.js';
 import { buildExterior } from './exterior.js';
 import { mergeStatic } from '../sushi/ctx.js';
+import { realCrowd } from './crowd.js';
 import { buildSky } from '../sushi/sky.js';
 import * as EPH from '../sushi/ephem.js';
 
@@ -56,7 +57,7 @@ export function buildWorld(scene, W, o = {}) {
   { const geo = figureGeometry(0), n = people.length, rand = new Float32Array(n * 3), mesh = new THREE.InstancedMesh(geo, crowdMaterial(U), n), d = new THREE.Object3D(), c = new THREE.Color(), by = [[], [], [], []]; geo.setAttribute('aRand', new THREE.InstancedBufferAttribute(rand, 3));
     people.sort((a, b) => a[4] - b[4]); people.forEach(([g, x, y, z, bi], i) => { d.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y); d.rotation.y = g.rotation.y + Math.PI + (R() - 0.5) * 0.3; const s = (0.9 + R() * 0.2) * 1.094; d.scale.set(s, s * 0.74, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
       const fan = R(); mesh.setColorAt(i, fan < 0.34 ? c.set(KIT[0].jersey) : fan < 0.6 ? c.set(KIT[1].pants) : c.set(CLOTHES[Math.floor(R() * CLOTHES.length)])); rand[i * 3] = R(); rand[i * 3 + 1] = R(); rand[i * 3 + 2] = R(); by[bi].push(i); });
-    mesh.frustumCulled = false; S.add(mesh); out.crowd = mesh; out.count = n; out.spans = by.map(a => [a[0] ?? 0, a.length]); }
+    mesh.frustumCulled = false; S.add(mesh); out.crowd = mesh; out.count = n; out.seatM = mesh.instanceMatrix.array.slice(); out.spans = by.map(a => [a[0] ?? 0, a.length]); }
   const ext = out.ext = buildExterior(S, sides, { lean });
   // the sidelines: benches, players and a coach standing by, pylons, the sticks, the light towers
   out.bench = []; for (const s of [-1, 1]) { box(26, 0.5, 0.6, steel, 0, 0.45, s * (FIELD.W + 5)); box(26, 0.1, 0.5, new THREE.MeshLambertMaterial({ color: 0xc8ccd2 }), 0, 0.75, s * (FIELD.W + 5));
@@ -108,7 +109,7 @@ export function buildWorld(scene, W, o = {}) {
   const fogSet = () => { scene.fog.color.copy(skyUp ? fogSky : fogBare); };
   const tc = new THREE.Color(), camL = new THREE.Vector3(), lv = new THREE.Vector3(); let time = 0, lie = 0, wet = 0;
   out.set = (kind, hour) => { out.kind = kind; out.hour = hour; out.wx = { ...WEATHER[kind] }; const wx = out.wx, [d, sc, sk, ac, lamps] = HOURS[hour], dim = 1 - 0.7 * ss(0.45, 0.95, wx.cloud), night = hour === 'NIGHT' ? 1 : hour === 'DUSK' ? 0.4 : 0, sd = EPH.seen('sun', JD[hour]), md = EPH.seen('moon', JD[hour]), dir = new THREE.Vector3(...d); EPH.dir(sd.alt, sd.az, sunD); EPH.dir(md.alt, md.az, moonD); if (hour !== 'NIGHT') dir.copy(sunD); else if (md.alt > 8) dir.copy(moonD); dir.y = Math.max(dir.y, 0.17); dir.normalize(); wx.wdir = WDIR[kind] ?? 0; dayK = hour === 'NIGHT' ? 0.35 : hour === 'DUSK' ? 0.75 : 1;
-    sun.position.copy(dir).multiplyScalar(50); sun.color.set(sc); sun.intensity = sk * dim; hemi.color.set(ac).lerp(tc.set(0xffffff), 0.45); hemi.groundColor.set(0x2c3a28); hemi.intensity = (hour === 'NIGHT' ? 0.2 : hour === 'DUSK' ? 0.6 : 1.05) * (0.65 + 0.35 * dim);
+    sun.position.copy(dir).multiplyScalar(50); sun.userData.dir = dir.clone(); flood.userData.dir = new THREE.Vector3(0.2, 1, 0.15).normalize(); sun.color.set(sc); sun.intensity = sk * dim; hemi.color.set(ac).lerp(tc.set(0xffffff), 0.45); hemi.groundColor.set(0x2c3a28); hemi.intensity = (hour === 'NIGHT' ? 0.2 : hour === 'DUSK' ? 0.6 : 1.05) * (0.65 + 0.35 * dim);
     flood.intensity = 2.4 * Math.max(lamps, 0.4 * (1 - dim)); lampM.color.set(flood.intensity > 0.5 ? 0xfffbe8 : 0x555860); out.night = night; 
     const fogC = new THREE.Color(ac).lerp(tc.set(0x8a929c), 0.3 + 0.5 * wx.cloud).multiplyScalar(hour === 'NIGHT' ? 0.22 : hour === 'DUSK' ? 0.7 : 1); fogBare.copy(fogC); skySet(); fogSet(); scene.fog.density = 0.0009 + 0.004 * wx.rain + 0.004 * wx.snow + 0.011 * wx.mist * wx.mist;
     AIR.mist[0] = 0.0006 + 0.012 * wx.mist; AIR.mist[1] = 1 / (3 + 5 * wx.mist); AIR.mist[2] = -0.1; AIR.sun[0] = dir.x; AIR.sun[1] = dir.y; AIR.sun[2] = dir.z; const glow = hour === 'NIGHT' ? 0 : 0.06 * dim; tc.set(sc); AIR.sunC[0] = tc.r * glow; AIR.sunC[1] = tc.g * glow; AIR.sunC[2] = tc.b * glow;
@@ -117,6 +118,9 @@ export function buildWorld(scene, W, o = {}) {
   // shown: the stadium and sky are drawn (not in passthrough); cam: the eye; centre: where on the field the storm is centred; table: the field is a table
   out.update = (dt, cam, shown, table, centre) => { time += dt; U.uTime.value = time; out.energy += (0.08 - out.energy) * Math.min(1, dt * 0.35); U.uEnergy.value = out.energy; S.visible = shown;
     camL.copy(cam); W.worldToLocal(camL); for (const g of sides) { g.visible = !table || camL.y > 150 || camL.dot(g.userData.n) < 30; } hideSpan(out.crowd, sides.map(g => g.visible), out.spans);
+    // the people nearest the eye are real ones (crowd.js), fetched the first time the stands are shown
+    if (shown && !out.real && !out.realWait) { out.realWait = true; const bank = new Uint8Array(out.count); out.spans.forEach(([a, n], b) => bank.fill(b, a, a + n)); out.seatOk = (i) => sides[bank[i]].visible; realCrowd(out.crowd, U, { lean, max: lean ? 60 : 200, fine: lean ? 26 : 34, renderer: out.renderer, matrices: out.seatM }).then((r) => { out.real = r; S.add(r.group); }).catch(() => {}); }
+    if (shown && out.real) out.real.update(dt, camL, out.seatOk, sides.map(g => +g.visible).join(''), Math.min(1.1, Math.max(0.1, (hemi.intensity + 0.45 * sun.intensity + 0.45 * flood.intensity) / 2.3)));
     ext.update(dt, time, sides.map(g => g.visible), out.wx.wind, out.wx.wdir || 0);
     const wdir = out.wx.wdir || 0, blow = 0.3 + out.wx.wind; for (const f of out.flags) f.rotation.y = -wdir - f.parent.rotation.y + Math.sin(time * (1.6 + 2 * out.wx.wind) + f.position.x) * 0.22 * blow;
     // the sky, out of passthrough, round the eye; lightning in the rain: one soft swell of the clouds and the sky's fill, and the thunder after it
@@ -128,7 +132,7 @@ export function buildWorld(scene, W, o = {}) {
     glow.visible = shown && GU.uK.value > 0;
     // what has gathered on the field comes and goes slowly
     const k = Math.min(1, dt / 12); lie += (out.wx.snow - lie) * (out.wx.snow > lie ? k : k * 0.5); wet += (out.wx.rain - wet) * k * 2; if (lie < 0.01 && !out.wx.snow) lie = 0; if (wet < 0.01 && !out.wx.rain) wet = 0;
-    cover.visible = lie > 0 || wet > 0; if (cover.visible) { CU.uSnow.value = lie; CU.uWet.value = wet; CU.uEye.value.copy(camL); CU.uL.value.copy(lv.copy(sun.position).normalize().applyAxisAngle(UP, -W.rotation.y)); }
+    cover.visible = lie > 0 || wet > 0; if (cover.visible) { CU.uSnow.value = lie; CU.uWet.value = wet; CU.uEye.value.copy(camL); CU.uL.value.copy(lv.copy(sun.userData.dir).applyAxisAngle(UP, -W.rotation.y)); }
     const fall = out.wx.rain + out.wx.snow, n = Math.round(NR * Math.min(1, fall)), snow = out.wx.snow > 0; rain.visible = n > 0 && !snow; snowP.visible = n > 0 && snow; splash.visible = !table && out.wx.rain > 0.2; if (!n) return;
     // the storm is round the eye when you stand on the field, thickest close by, and over the whole field when it is a table; it falls aslant with the wind
     const bx = table ? 66 : snow ? 11 : 15, bz = table ? 32 : snow ? 11 : 15, bh = table ? 26 : snow ? 9 : 13, v = snow ? 2.2 : 16, L = snow ? 0 : table ? 1.6 : 0.75, wk = out.wx.wind * (snow ? 3.5 : 9), wxv = Math.cos(wdir) * wk, wzv = Math.sin(wdir) * wk, cx = table ? 0 : camL.x, cz = table ? 0 : camL.z, near = table ? 1 : 1.6;

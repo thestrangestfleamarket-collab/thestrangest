@@ -27,7 +27,12 @@ function fieldTexture() {
 export class View {
   constructor(scene) {
     const W = this.W = new THREE.Group(); scene.add(W); this.table = true;
-    const field = this.field = new THREE.Mesh(new THREE.PlaneGeometry(120, FIELD.W * 2), new THREE.MeshLambertMaterial({ map: fieldTexture() })); field.rotation.x = -Math.PI / 2; W.add(field);
+    const field = this.field = new THREE.Mesh(new THREE.PlaneGeometry(120, FIELD.W * 2), new THREE.MeshLambertMaterial({ map: fieldTexture() })); field.rotation.x = -Math.PI / 2; field.receiveShadow = true; W.add(field);
+    // real grass: a photographed lawn laid over the painted field at two sizes, so the blades are there when you stand on it and it does not repeat from above
+    { const gt = new THREE.TextureLoader().load('/football-assets/tex/grass.jpg', (t) => { field.material.userData.on.value = 1; }); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; const U = { uGrass: { value: gt }, uOn: field.material.userData.on = { value: 0 } };
+      field.material.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrass; uniform float uOn;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 g = texture2D(uGrass, vMapUv * vec2(54.0, 24.0)).rgb * 0.6 + texture2D(uGrass, vMapUv * vec2(7.0, 3.1) + 0.37).rgb * 0.4; float white = smoothstep(0.55, 0.9, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * g / vec3(0.058, 0.107, 0.021) * 0.95, uOn * (1.0 - 0.55 * white)); }`); }; }
     const slab = new THREE.Mesh(new THREE.BoxGeometry(132, 1.2, FIELD.W * 2 + 12), new THREE.MeshLambertMaterial({ color: 0x1d5a22 })); slab.position.y = -0.62; W.add(slab);
     // goal posts
     const post = new THREE.MeshLambertMaterial({ color: 0xf2d020 }); for (const s of [-1, 1]) { const g = new THREE.Group(), cyl = (r, h) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), post); const a = cyl(0.14, 3.3); a.position.y = 1.65; const bar = cyl(0.1, 6.2); bar.rotation.x = Math.PI / 2; bar.position.y = 3.3; g.add(a, bar); for (const z of [-3.1, 3.1]) { const u = cyl(0.08, 10); u.position.set(0, 8.3, z); g.add(u); } g.position.x = s * 60.3; W.add(g); }
@@ -47,7 +52,7 @@ export class View {
       const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#6f3716'; g.fillRect(0, 0, 256, 128); let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 5000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,190,130,0.1)'; g.fillRect(r() * 256, r() * 128, 1.5, 1.5); } g.strokeStyle = 'rgba(30,12,4,0.8)'; g.lineWidth = 1.5; for (const x of [0, 64, 128, 192, 256]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); }
       g.fillStyle = '#f1ede2'; g.fillRect(62.5, 40, 3, 48); for (let y = 44; y <= 84; y += 8) g.fillRect(57, y - 1.2, 14, 2.6);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.ball = new THREE.Mesh(new THREE.LatheGeometry(pts, 16).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); W.add(this.ball); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.ball = new THREE.Mesh(new THREE.LatheGeometry(pts, 16).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); this.ball.castShadow = true; W.add(this.ball); }
     // a marker over each receiver while the user's quarterback has the ball: green open, red covered
     this.marks = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0x30e060 })); m.visible = false; W.add(m); this.marks.push(m); }
     this.routes = new THREE.Group(); W.add(this.routes); this.routeMat = [new THREE.LineBasicMaterial({ color: 0xffe030 }), new THREE.LineBasicMaterial({ color: 0xff7a30 })];
@@ -99,7 +104,7 @@ export class View {
       M.makeTranslation(p.x, 0.04, p.z); if (hide) M.scale(V.set(0, 0, 0)); this.shade.setMatrixAt(n++, M);
     }
     const b = sim.ball, bs = this.table ? 1.5 : 1; M.makeTranslation(b.x, 0.045, b.z); M.scale(V.set(0.5, 1, 0.5)); this.shade.setMatrixAt(22, M);
-    for (const m of [this.torso, this.helm, this.legs, this.arms, this.shade]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [this.torso, this.helm, this.legs, this.arms, this.shade]) m.instanceMatrix.needsUpdate = true; this.shade.visible = !o.shadows;
     // the ball: in the hand of whoever holds it, turned as the game says it flies (its long axis and its spin), else along its flight
     const holder = b.st === 'held' && b.by >= 0 && this.fig && b.by !== o.hide ? this.fig[b.by] : null, hp = holder && holder.g.visible && sim.P[b.by].st !== 'down' ? holder.hand(V) : null;
     if (o.ballAt) this.ball.position.copy(o.ballAt); else if (hp) { this.W.worldToLocal(hp); this.ball.position.set(hp.x, hp.y - 0.08, hp.z); } else this.ball.position.set(b.x, Math.max(0.1, b.y), b.z); this.ball.scale.setScalar(bs);

@@ -37,7 +37,7 @@ function helmetGeo(kit) {
 // the helmet seen from far off: the shell and its stripe, no mask
 function helmetFar(kit) { return mergeGeometries([tone(new THREE.SphereGeometry(0.128, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1, 1.04, 1.14), kit.helmet), tone(new THREE.BoxGeometry(0.028, 0.012, 0.25).translate(0, 0.131, -0.005), kit.stripe)]); }
 // a body for far off: points that share a small cell, a part of the kit and the bone that holds them become one point, and the triangles that close up are dropped (a fifth of the triangles; its bones, cloth and picture as they were)
-function thin(g, cell) {
+export function thin(g, cell) {
   const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, Z = g.attributes.aZone, I = g.index, map = new Map(), to = new Int32Array(P.count), keep = [];
   for (let i = 0; i < P.count; i++) { let w = 0, k = 0; for (let j = 0; j < 4; j++) if (SW.getComponent(i, j) > w) { w = SW.getComponent(i, j); k = SI.getComponent(i, j); }
     const key = Math.round(P.getX(i) / cell) + ',' + Math.round(P.getY(i) / cell) + ',' + Math.round(P.getZ(i) / cell) + ',' + (Z ? Z.getX(i) : 0) + ',' + k; let n = map.get(key); if (n === undefined) { n = keep.length; map.set(key, n); keep.push(i); } to[i] = n; }
@@ -64,7 +64,7 @@ export async function loadPlayers() {
       tracks.push(new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', times, Float32Array.from(c.p)));
       A.move[name] = { clip: new THREE.AnimationClip(name, c.dur, UPPER[name] ? up : tracks), loop: !!c.loop, dur: c.dur, upper: !!UPPER[name] }; } }).catch(() => {}));
   await Promise.all(jobs);
-  A.kit = KIT.map(k => ({ k, num: numbers(k), helm: helmetGeo(k), helmFar: helmetFar(k), mats: new Map() })); for (const t of A.kit) t.gear = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.num });
+  A.kit = KIT.map(k => ({ k, num: numbers(k), helm: helmetGeo(k), helmFar: helmetFar(k), mats: new Map() })); for (const t of A.kit) t.gear = new THREE.MeshPhongMaterial({ vertexColors: true, map: t.num, specular: 0x555555, shininess: 55 });
   // which part of the kit each point of each body is: by the bone that holds it most
   for (const b of A.body) b.scene.traverse((m) => { if (!m.isSkinnedMesh) return; const g = m.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, z = new Float32Array(SI.count), cloth = /body/.test(m.material.name);
     if (cloth) for (let i = 0; i < SI.count; i++) { let w = 0, k = 0; for (let j = 0; j < 4; j++) if (SW.getComponent(i, j) > w) { w = SW.getComponent(i, j); k = SI.getComponent(i, j); } z[i] = zoneOf(m.skeleton.bones[k].name); }
@@ -75,12 +75,12 @@ export async function loadPlayers() {
 export function makePlayer(side, number, o = {}) {
   const src = A.body[(o.coach ? 1 : number) % A.body.length], T = A.kit[side], g = new THREE.Group(), body = SkeletonUtils.clone(src.scene); g.rotation.order = 'YXZ';
   const parts = [];
-  body.traverse((m) => { if (!m.isMesh) return; m.frustumCulled = false; if (m.geometry.userData.far && !o.coach) parts.push([m, m.geometry, m.geometry.userData.far]); if (o.coach) { m.material = new THREE.MeshLambertMaterial({ map: m.material.map, transparent: m.material.transparent, alphaTest: 0.4 }); return; }
+  body.traverse((m) => { if (!m.isMesh) return; m.frustumCulled = false; m.castShadow = !o.coach; if (m.geometry.userData.far && !o.coach) parts.push([m, m.geometry, m.geometry.userData.far]); if (o.coach) { m.material = new THREE.MeshLambertMaterial({ map: m.material.map, transparent: m.material.transparent, alphaTest: 0.4 }); return; }
     if (m.material.transparent || /opacity|hair/i.test(m.material.name)) { m.visible = false; return; }
     let k = T.mats.get(m.material); if (!k) { k = dress(m.material, T.k); T.mats.set(m.material, k); } m.material = k; });
   body.updateMatrixWorld(true);
   if (!o.coach) { const head = body.getObjectByName('Bip01_Head'), neck = body.getObjectByName('Bip01_Neck'), hp = head.getWorldPosition(new THREE.Vector3()), np = neck.getWorldPosition(new THREE.Vector3()), s = src.tall / 1.78;   // the gear is sized by the body's own height, the helmet set by the top of its head
-    const put = (bone, geo, x, y, z) => { const m = new THREE.Mesh(geo, T.gear); m.position.set(x, y, z); m.scale.setScalar(s); m.frustumCulled = false; m.updateMatrixWorld(true); bone.attach(m); return m; };
+    const put = (bone, geo, x, y, z) => { const m = new THREE.Mesh(geo, T.gear); m.castShadow = true; m.position.set(x, y, z); m.scale.setScalar(s); m.frustumCulled = false; m.updateMatrixWorld(true); bone.attach(m); return m; };
     parts.push([put(head, T.helm, hp.x, src.top - 0.118 * s, hp.z + 0.018 * s), T.helm, T.helmFar]); put(neck.parent, torsoGeo(T.k, number), np.x, np.y - 0.03 * s, np.z - 0.012 * s); }
   body.scale.multiplyScalar(src.fit / 0.9144); g.add(body);
   const rh = body.getObjectByName('Bip01_R_Hand');

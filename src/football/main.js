@@ -18,14 +18,14 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 const OPT = { lvl: Math.min(2, Math.max(0, +(qs.get('lvl') ?? 1))), mode: ['game', 'drill', 'practice'].includes(qs.get('mode')) ? qs.get('mode') : 'game', qlen: +(qs.get('q') || 180) }, make = (seed, more = {}) => new Game({ seed, qlen: OPT.qlen, lvl: OPT.lvl, mode: OPT.mode, ...(qs.has('noko') ? { ko: false } : {}), ...more });
 let sim = make(+(qs.get('seed') || (Date.now() % 1e6)));
 const G = { mode: 'table', xr: false, room: !qs.has('stadium'), auto: true, helmet: !qs.has('nomask'), slow: 0, tab: 'RUN', sel: -1, hover: -1, spot: null, body: -1, started: false, tpos: new THREE.Vector3(0, 0.75, -0.85), tyaw: 0, tscale: 0.016, anchor: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1), yaw: 0, look: { x: 0, y: 0 }, aim: null, hist: [], t: 0 };
-const GQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+const ZERO = { x: 0, z: 0 }, GQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), ray = new THREE.Raycaster();
 
 // ---- inside the helmet: the mask's bars across the bottom of what you see, the shell's edge above; a glove on each controller ----
 const mask = new THREE.Group(); scene.add(camera); camera.add(mask); mask.visible = false;
-{ const m = new THREE.MeshLambertMaterial({ color: KIT[0].jersey }), sh = new THREE.MeshLambertMaterial({ color: 0x14161a, side: THREE.DoubleSide }), bar = (y, r, tube, arc) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 28, arc), m); t.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - arc / 2 + Math.PI); t.position.set(0, y, 0.02); mask.add(t); };
-  bar(-0.05, 0.135, 0.0055, 2.5); bar(-0.098, 0.128, 0.0055, 2.3); for (const s of [-1, 1]) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.06, 6), m); v.position.set(s * 0.045, -0.075, -0.104); mask.add(v); }
-  const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 28, 1, true, Math.PI - 1.5, 3), sh); brow.position.set(0, 0.105, 0.02); mask.add(brow); mask.userData.m = m; }
+{ const m = new THREE.MeshLambertMaterial({ color: KIT[0].jersey }), sh = new THREE.MeshLambertMaterial({ color: 0x14161a, side: THREE.DoubleSide }), bar = (y, r, tube, arc) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 28, arc), m); t.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - arc / 2); t.position.set(0, y, 0.02); mask.add(t); };
+  bar(-0.078, 0.135, 0.0038, 2.5); bar(-0.122, 0.128, 0.0038, 2.3); for (const s of [-1, 1]) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.046, 6), m); v.position.set(s * 0.04, -0.1, -0.106); mask.add(v); }
+  const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 28, 1, true, Math.PI - 1.5, 3), sh); brow.position.set(0, 0.128, 0.02); mask.add(brow); mask.userData.m = m; }
 const gloves = [];
 function wear() { if (gloves.length) return; for (const side of ['left', 'right']) new GLTFLoader().load('/jam-assets/' + side + '.glb', (g) => { const h = g.scene; h.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshLambertMaterial({ color: 0xe9e9e4 }); o.frustumCulled = false; } }); h.userData.side = side; h.visible = false; scene.add(h); gloves.push(h); }, undefined, () => {}); }
 // ---- the controllers ----
@@ -60,7 +60,13 @@ function setMode(m) {
     if (G.xr) headPose(G.anchor, G.fwd); else { G.anchor.set(0, 0, 0); G.fwd.set(0, 0, -1); G.look.x = G.look.y = 0; } G.anchor.y = 0; const d = sim.dir(sim.P[mine].team); G.yaw = Math.atan2(-G.fwd.z * d, G.fwd.x * d); }
   G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].jersey); place();
 }
-function env() { const shown = !G.room; world.noSky = !!G.ar; scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
+function env() { const shown = !G.room; world.noSky = !!G.ar; sim.wx.wdir = world.wx.wdir || 0; if (snd.weather) snd.weather(world.wx); shade(); scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
+world.renderer = renderer; world.onThunder = (delay) => snd.thunder && snd.thunder(delay);
+// real shadows: the sun's by day, the floodlights' by night, over the part of the field round the play; dropped in the headset when frames run late (the soft blobs come back)
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; const SH = { on: !qs.has('noshadow'), light: null, k: 0 };
+function shade() { const L = world.lights, want = SH.on && G.slow < 1 && G.people ? (L.flood.intensity > L.sun.intensity ? L.flood : L.sun) : null; if (want === SH.light) return; for (const l of [L.sun, L.flood]) { l.castShadow = l === want; if (l === want) { l.shadow.mapSize.setScalar(LEAN ? 1024 : 2048); l.shadow.bias = -0.0004; if (!l.parent || !l.target.parent) scene.add(l.target); } } SH.light = want; SH.k = 0; }
+function shadowAt(p) { const l = SH.light; if (!l) return; const k = W.scale.x, c = l.shadow.camera; v1.set(p.x, 0, p.z); W.localToWorld(v1); v2.copy(l.userData.dir); l.target.position.copy(v1); l.position.copy(v1).addScaledVector(v2, 70 * k); l.target.updateMatrixWorld();
+  if (k !== SH.k) { SH.k = k; const r = (G.mode === 'table' ? 64 : 30) * k; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1 * k; c.far = 160 * k; c.updateProjectionMatrix(); l.shadow.normalBias = 0.05 * k; } if (G.mode !== SH.m) { SH.m = G.mode; SH.k = 0; } }
 const BACK = new THREE.Color(0x0b0e14);
 function sky(kind, hour) { world.set(kind, hour); env(); }
 // a stick's push, as a direction on the field: forward is the way you face
@@ -177,8 +183,9 @@ function frame(ms) {
   const t0 = performance.now(); place(); readInput(); if (sim.phase === 'call') tabFix(); controls(dt); advance(dt); versus(dt); blend(Math.min(1, acc * 60)); place();
   const first = G.mode === 'first', mine = sim.P[G.body]; if (first) { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.updateMatrixWorld(); m1.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); FRUST.setFromProjectionMatrix(m1); }
   const hold = first && G.xr && mine && mine.id === sim.carrier ? handAt() : null;
-  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, thin: G.slow > 1, half: G.slow > 0, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
+  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, shadows: !!SH.light, thin: G.slow > 1, half: G.slow > 0, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
   { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, !G.room, G.mode === 'table', mine || sim.ball); }
+  shade(); shadowAt(G.mode === 'table' ? ZERO : mine || sim.ball);
   unblend();
   panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });
   if ($('hint')) $('hint').textContent = hint();

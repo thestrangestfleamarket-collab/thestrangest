@@ -1,6 +1,6 @@
 // SPACE ACES' page: the headset (passthrough or space all round) or a screen, the fight a field in the room that you move, turn and zoom, the sticks that fly your ship, and the room everyone at /dogfight shares
 import * as THREE from 'three';
-import { Fight, CLASS, NAMES, ARENA, rot } from './sim.js';
+import { Fight, CLASS, NAMES, rot } from './sim.js';
 import { View, TEAM } from './view.js';
 import { Sound } from './audio.js';
 import { Net } from './net.js';
@@ -57,7 +57,7 @@ function readInput(dt) {
 function place() {
   const me = mine(), k = THREE.MathUtils.clamp((G.tscale / Z0 - 1) / 1.2, 0, 1); if (me && me.alive) v1.set(me.p[0], me.p[1], me.p[2]).multiplyScalar(k); else v1.copy(G.focus).multiplyScalar(k > 0 ? 1 : 0); G.focus.lerp(v1, 0.12);
   m1.compose(G.tpos, q1.setFromAxisAngle(UP, G.tyaw), v1.setScalar(G.tscale)); W.matrix.multiplyMatrices(m1, m2.makeTranslation(-G.focus.x, -G.focus.y, -G.focus.z));
-  const bs = Math.min(G.tscale, Z0 * 1.5); view.board.position.set(0, ARENA * bs * 0.62 + 0.16, -ARENA * bs * 0.2).applyAxisAngle(UP, G.tyaw).add(G.tpos); view.board.rotation.set(0, G.tyaw, 0); view.board.scale.setScalar(1.25);
+  view.board.position.set(0, 0.5, -0.5).applyAxisAngle(UP, G.tyaw).add(G.tpos); view.board.rotation.set(0, G.tyaw, 0); view.board.scale.setScalar(1.25);
   W.matrixWorldNeedsUpdate = true; W.updateMatrixWorld(true);
   if (!G.xr) { camera.position.set(G.tpos.x, G.tpos.y + Math.sin(G.el) * 1.6, G.tpos.z + Math.cos(G.el) * 1.6); camera.lookAt(G.tpos.x, G.tpos.y - 0.05, G.tpos.z); }
 }

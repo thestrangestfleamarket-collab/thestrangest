@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Ionfall Arena</title>
+<style>
+:root{color-scheme:dark;--ink:#0d0b1e;--text:#f1ecff;--muted:#b3abd2;--amber:#ffa53d;--cyan:#62e6ff;
+--line:rgba(170,160,230,.28);--panel:rgba(16,13,38,.72);
+--display:'Trebuchet MS',system-ui,sans-serif;--body:system-ui,-apple-system,'Segoe UI',sans-serif}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--text);font-family:var(--body);font-size:15px;overflow:hidden}
+[hidden]{display:none!important}
+canvas.game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;overflow:auto;padding-block:28px;
+padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+background:linear-gradient(200deg,rgba(13,11,30,.15) 20%,rgba(13,11,30,.9) 80%)}
+#menu .card{max-width:620px;width:100%;margin-top:auto;margin-left:clamp(0px,4vw,56px);display:flex;flex-direction:column;gap:18px}
+#menu h1{font-family:var(--display);font-weight:700;font-size:clamp(2.6rem,9vw,5rem);line-height:.92;margin:0;
+text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+#menu h1 span{color:var(--amber)}
+#menu p{margin:0;color:var(--muted);line-height:1.5;max-width:52ch}
+#menu .row{display:flex;flex-wrap:wrap;gap:12px}
+#menu button{font:600 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;padding:14px 22px;
+border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;
+clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+#menu button.primary{background:var(--amber);color:#1b1206;border-color:var(--amber)}
+#menu button:hover:not(:disabled){filter:brightness(1.15)}
+#menu button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+#menu button:disabled{opacity:.45;cursor:not-allowed}
+#menu dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 28px;
+border-top:1px solid var(--line);padding-top:16px}
+#menu dt{font:600 .75rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:4px}
+#menu dd{margin:0;color:var(--muted);line-height:1.55;font-size:.9rem}
+#menu .note{font-size:.85rem;color:var(--amber);min-height:1.2em}
+</style>
+</head>
+<body>
+<div id="menu"><div class="card">
+<h1>Ionfall <span>Arena</span></h1>
+<p id="blurb">Free-for-all deathmatch against four bots on a rooftop foundry. Ride the jump pads, grab the Launcher and the Lance, and be first to 15 frags.</p>
+<div class="row"><button id="btnVR" class="primary">Enter VR</button><button id="btnDesk">Play on a screen</button></div>
+<div class="note" id="note"></div>
+<dl>
+<div><dt>VR controllers</dt><dd>Left stick moves · right stick snap-turns<br>Right trigger fires · left trigger or A jumps<br>Grip or B switches weapon</dd></div>
+<div><dt>Keyboard and mouse</dt><dd>WASD moves · mouse aims · click fires<br>Space jumps · 1 2 3 or wheel switch weapon<br>Esc pauses</dd></div>
+</dl></div></div>
+<script type="module">__IONFALL__</script>
+</body>
+</html>

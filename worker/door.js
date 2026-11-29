@@ -187,6 +187,9 @@ export default {
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);
+    // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
+    if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
     // SAVANO LANE NIGHT DRIVE (src/drive/): its own page at /drive, to anyone with the link; its map, cars, people, surfaces and sounds under /drive-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/drive") return page(env, url, "/drive", request, "no-cache");
     if (p === "/drive/") return Response.redirect(url.origin + "/drive" + url.search, 301);

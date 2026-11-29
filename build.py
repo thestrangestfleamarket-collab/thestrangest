@@ -127,6 +127,7 @@ subprocess.run(['node', 'tools/ball.cjs'], check=True)   # JUNGLE COURT (src/bal
 subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): its own page, dist/duel.html, and its pictures, dist/duel-assets/
 subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html
+subprocess.run(['node', 'tools/ionfall.cjs'], check=True)   # IONFALL ARENA (src/ionfall/): its own page, dist/ionfall.html
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html
 subprocess.run(['node', 'tools/football.cjs'], check=True)   # FOURTH & LONG (src/football/): its own page, dist/football.html
 subprocess.run(['node', 'tools/box.cjs'], check=True)   # RING FIGHTER (src/box/): its own page, dist/box.html

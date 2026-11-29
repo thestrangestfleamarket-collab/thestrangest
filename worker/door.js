@@ -8,6 +8,7 @@ import { TAG } from "./tag.js";
 import { BOX } from "./box.js";
 import { BALL } from "./ball.js";
 import { FOOT } from "./football.js";
+import { PLANE } from "./plane.js";
 import { DOG } from "./dogfight.js";
 import { TANK } from "./tank.js";
 import { SPACE } from "./space.js";
@@ -48,7 +49,7 @@ const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { js
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
 const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
 const SAYNO = new Map();
-const GOLFA = /^\/(vr|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
+const GOLFA = /^\/(vr|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -183,7 +184,9 @@ export default {
     // AR DUEL (src/duel/): its own page at /duel, to anyone with the link; its pictures under /duel-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/duel") return page(env, url, "/duel", request, "no-cache");
     if (p === "/duel/") return Response.redirect(url.origin + "/duel" + url.search, 301);
-    if ((request.method === "GET" || request.method === "HEAD") && (p === "/plane" || p === "/plane/")) return Response.redirect("https://claude.ai/artifact/8MkBS3cu92B3GZ5sxAoJ48", 302);   // owner, 20 Nov 2026: /plane leads to his artifact
+    // HALCYON 747 (src/plane/): a full-size 747-400 to walk through and fly, its own page at /plane, to anyone with the link; its surfaces, pictures and sounds under /plane-assets/ (owner, 29 Nov 2026: "serve the game from the site at /plane"; it led to his artifact)
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/plane") return page(env, url, "/plane", request, "no-cache");
+    if (p === "/plane/") return Response.redirect(url.origin + "/plane" + url.search, 301);
     // WAR TABLE (src/war/): a 1995 strategy game on a table in your room, its own page at /war, to anyone with the link; its engine under /war-assets/ (the game's own data is the player's, kept in their browser, never here)
     if ((request.method === "GET" || request.method === "HEAD") && p === "/war") return page(env, url, "/war", request, "no-cache");
     if (p === "/war/") return Response.redirect(url.origin + "/war" + url.search, 301);
@@ -316,9 +319,9 @@ export default {
       return skyFeed(sky[1], request); }
     if (p.startsWith("/parties/")) return (await routePartykitRequest(request, env, {
       onBeforeConnect: async (req, { party, name }) => {
-        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "dogfight" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
+        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
         if (!room || (request.headers.get("Origin") !== url.origin && !dev)) return new Response("not found", { status: 404 });
-        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "dogfight") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
+        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
         if (party === "box") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // RING FIGHTER's rings: to anyone with the link, like its page
         if (party === "crumbs") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // MIDNIGHT CRUMBS' houses: to anyone with the link, like its page
         if (party === "drive") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // the drive's rooms: to anyone with the link, like its page
@@ -1518,4 +1521,21 @@ export class Home extends DurableObject {
   artOff(k) { this.artT(); const r = this.sql.exec("select who from art where id = ? limit 1", k).toArray()[0]; if (!r) return false;
     this.ctx.storage.transactionSync(() => { this.sql.exec("delete from art where id = ?", k); this.sql.exec("insert into art(id, part, who, fin, d, at) values(?, 0, ?, 2, '', ?)", k, r.who, Date.now()); }); return true; }
   artDel(k, who) { this.artT(); const r = this.sql.exec("select who, fin from art where id = ? limit 1", k).toArray()[0]; if (!r || r.who !== who || r.fin) return false; this.sql.exec("delete from art where id = ?", k); return true; }
+}
+// HALCYON 747's aircraft: the one public room, sixteen aboard; it passes on where each one is, and the aircraft's state from the pilot flying, the first aboard (worker/plane.js says what passes)
+export class Plane extends Server {
+  static options = { hibernate: false };
+  seq = 0;
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, n: o.state.n, s: o.s || null }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 2048) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= PLANE.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const n = Math.max(this.seq, ...peers.map(q => q.n | 0)) + 1; this.seq = n; c.setState({ n });
+      c.send(JSON.stringify({ t: "welcome", id: c.id, n, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, n }), [c.id]); }
+    if (!c.state || !m || m.t !== "s") return; const s = PLANE.clean(m.s); if (!s) return;
+    c.s = s; this.broadcast(JSON.stringify({ t: "s", id: c.id, s }), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
 }

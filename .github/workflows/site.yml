@@ -65,6 +65,7 @@ jobs:
           k skyaces 'src/fly/|data/fly/|tools/fly\.cjs|tests/skyaces\.cjs'
           k golf    'src/golf/|data/golf/|tools/golf\.cjs|tests/golf\.cjs'
           k ball    'src/ball/|data/ball/|tools/ball\.cjs|tests/ball(-room)?\.cjs|worker/ball\.js|src/cantina/hands\.js'
+          k plane   'src/plane/|data/plane/|tools/plane\.cjs|tests/plane\.cjs|worker/plane\.js'
           k cantina 'src/cantina/|data/cantina/|tools/cantina\.cjs|tests/cantina\.cjs|worker/cantina'
           k sushi   'src/sushi/|data/sushi/|tools/sushi\.cjs|tests/sushi\.cjs|worker/sushi'
           k saloon  'src/saloon/|data/saloon/|tools/saloon\.cjs|tests/saloon\.cjs|worker/saloon|src/sushi/(ctx|input|items|physics|fx|pf)\.js'
@@ -82,6 +83,8 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
+          k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
@@ -313,6 +316,10 @@ jobs:
         timeout-minutes: 20
         if: contains(steps.f.outputs.run, ' ball')
         run: node tests/ball-room.cjs
+      - name: Halcyon 747 (the airliner at /plane under the real worker; two pages aboard one aircraft, then an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' plane')
+        run: node tests/plane.cjs
       - name: Halcyon Greens (mini golf at /golf; it loads, a putt rolls, a putt holes out)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' golf')
@@ -361,6 +368,14 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' sodium')
+        run: node tests/sodium.cjs dist/sodium.html
+      - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' frontline')
+        run: node tests/frontline.cjs dist/frontline.html
       - name: Slowfire Duel (the dodge duel at /qzar; a round against the bot, two linked pages)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' qzar')

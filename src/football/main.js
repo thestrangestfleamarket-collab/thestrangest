@@ -7,7 +7,7 @@ import { View } from './view.js';
 import { Panel } from './panel.js';
 import { Sound } from './audio.js';
 import { buildWorld, WEATHER, HOURS } from './world.js';
-import { KIT } from './players.js';
+import { KIT, PARTS, SWATCH, setKit } from './players.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const qs = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), YD = 0.9144; let USER = 0;
@@ -58,7 +58,7 @@ function place() {
 function setMode(m) {
   if (m === G.mode) return; if (m === 'first') { const mine = sim.ctl >= 0 ? sim.ctl : sim.poss === USER && sim.qb != null && sim.phase !== 'call' ? sim.qb : -1; if (mine < 0) return; G.body = mine;
     if (G.xr) headPose(G.anchor, G.fwd); else { G.anchor.set(0, 0, 0); G.fwd.set(0, 0, -1); G.look.x = G.look.y = 0; } G.anchor.y = 0; const d = sim.dir(sim.P[mine].team); G.yaw = Math.atan2(-G.fwd.z * d, G.fwd.x * d); }
-  G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].jersey); place(); if (G.started) env();
+  G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].mask); place(); if (G.started) env();
 }
 // the stadium is drawn when STADIUM asks for it, and always when you stand on the field life size out of passthrough
 const shownNow = () => !G.room || G.mode === 'first' && !G.ar;
@@ -93,6 +93,7 @@ function click(id) {
   const [k, a] = id.split(':'); snd.start();
   if (k === 'tab') { G.tab = a; G.page = 0; } else if (k === 'more') G.page = (G.page || 0) + 1; else if (k === 'play') { sim.pick(USER, +a); } else if (k === 'auto') G.auto = !G.auto; else if (k === 'room') { G.room = !G.room; env(); } else if (k === 'wx') { const K = Object.keys(WEATHER); sky(K[(K.indexOf(world.kind) + 1) % K.length], world.hour); } else if (k === 'hour') { const K = Object.keys(HOURS); sky(world.kind, K[(K.indexOf(world.hour) + 1) % K.length]); }
   else if (k === 'view') setMode(G.mode === 'table' ? 'first' : 'table'); else if (k === 'again') newGame(); else if (k === 'snap') sim.snap(); else if (k === 'audible') { sim.audible(); view.showRoutes(sim, false); }
+  else if (k === 'kit') G.kit = !G.kit; else if (k === 'kc') { const [, part, i] = id.split(':'); if (PARTS.includes(part) && SWATCH[+i] !== undefined) { setKit(USER, part, SWATCH[+i]); view.repaint(); mask.userData.m.color.set(KIT[USER].mask); G.kitKey = (G.kitKey || 0) + 1; try { localStorage.setItem('fb-kit', JSON.stringify(Object.fromEntries(PARTS.map(p => [p, PARTS.indexOf(p) >= 0 && SWATCH.findIndex(c => (typeof KIT[USER][p] === 'string' ? parseInt(KIT[USER][p].slice(1), 16) : KIT[USER][p]) === c)])))); } catch (e) { /* storage blocked */ } } }
   else if (k === 'menu') G.menu = !G.menu; else if (k === 'timeout') { if (sim.timeout(USER)) snd.whistle(); } else if (k === 'lvl') { OPT.lvl = (OPT.lvl + 1) % LEVELS.length; sim.lvl = OPT.lvl; sim.K = LEVELS[OPT.lvl]; } else if ((k === 'gmode' || k === 'qlen') && VS.role !== 'solo') snd.tone(220, 0.1); else if (k === 'gmode') { OPT.mode = { game: 'drill', drill: 'practice', practice: 'game' }[OPT.mode]; newGame(); G.menu = true; } else if (k === 'qlen') { OPT.qlen = { 60: 180, 180: 300, 300: 60 }[OPT.qlen] || 180; newGame(); G.menu = true; }
   else if (k === 'hot' && G.sel >= 0) { sim.order(G.sel, { route: a }); view.showRoutes(sim, true); }
 }
@@ -189,7 +190,7 @@ function frame(ms) {
   { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, shownNow(), G.mode === 'table', mine || sim.ball); }
   shade(); shadowAt(G.mode === 'table' ? ZERO : mine || sim.ball);
   unblend();
-  panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });
+  panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, kit: G.kit, kitKey: G.kitKey, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });
   if ($('hint')) $('hint').textContent = hint();
   COST.ms += performance.now() - t0; COST.n++; renderer.render(scene, camera);
 }
@@ -198,6 +199,8 @@ function hint() { if (G.xr) return ''; const ph = sim.phase, off = sim.poss === 
   if (ph !== 'live' || !me) return ''; if (me.id === sim.qb && sim.canThrow()) return 'Click a receiver to throw (hold for a bullet)   E throw it away   WASD move   SHIFT sprint   V view';
   return me.id === sim.carrier ? 'WASD run   SHIFT sprint   SPACE juke   E spin   Q dive   R hurdle   arrows: juke left/right, up stiff arm' : 'WASD move   SHIFT sprint   SPACE dive tackle   Q hit   R jump   E switch player'; }
 
+// your uniform as you last left it, on the side you play
+function myKit() { try { const k = JSON.parse(localStorage.getItem('fb-kit') || 'null'); if (k) { for (const p of PARTS) if (SWATCH[k[p]] !== undefined) setKit(USER, p, SWATCH[k[p]]); view.repaint(); } } catch (e) { /* storage blocked */ } }
 // ---- starting ----
 async function enter() {
   snd.start(); let kind = 'immersive-ar'; if (!(await navigator.xr.isSessionSupported(kind).catch(() => false))) kind = 'immersive-vr';
@@ -206,11 +209,11 @@ async function enter() {
   session.addEventListener('end', () => { G.xr = false; G.slow = 0; G.started = false; setMode('table'); $('lobby').classList.remove('hidden'); env(); });
 }
 function begin() { G.started = true; $('lobby').classList.add('hidden'); $('hint').hidden = G.xr; setMode('table'); env(); }
-sky(qs.get('wx') in WEATHER ? qs.get('wx') : 'CLEAR', qs.get('hour') in HOURS ? qs.get('hour') : 'DAY'); place(); renderer.setAnimationLoop(frame); view.people().then(ok => { G.people = ok; if (ok) world.staff(); });
+sky(qs.get('wx') in WEATHER ? qs.get('wx') : 'CLEAR', qs.get('hour') in HOURS ? qs.get('hour') : 'DAY'); place(); renderer.setAnimationLoop(frame); myKit(); view.people().then(ok => { G.people = ok; if (ok) world.staff(); });
 $('screen').onclick = () => { snd.start(); begin(); };
 (async () => { const ok = navigator.xr && ((await navigator.xr.isSessionSupported('immersive-ar').catch(() => false)) || (await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))); const b = $('enter'); b.disabled = !ok; b.textContent = ok ? 'ENTER HEADSET' : 'No headset found'; if (ok) b.onclick = enter; if (qs.has('screen')) begin(); })();
 if (qs.has('local')) net.connect({ local: true, slot: +(qs.get('slot') || 0) }); else if (!qs.has('solo') && location.protocol !== 'file:') net.connect();
 window.__fb = { VS, net, get user() { return USER; }, pointer, mouse, world, sky, COST, govern, OPT, get sim() { return sim; }, G, view, W, camera, scene, renderer, panel, hands, THREE, OFFENSE, DEFENSE, setMode, click, enter,
   simulate(s) { for (let i = 0, n = Math.round(s * 60); i < n; i++) { sim.step(1 / 60); events(); } }, tap(...n) { virt.tap = n; }, hold(n, on) { (virt.hold ||= {})[n] = on; }, stick(x, y) { virt.stick = x || y ? [x, y] : null; }, point(id) { virt.point = id; },
-  spot(id) { panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: false, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode }); const b = panel.btns.find(b => b.id === id); return b ? panel.mesh.localToWorld(new THREE.Vector3(((b.x + b.w / 2) / 1024 - 0.5) * 0.9, (0.5 - (b.y + b.h / 2) / 640) * 0.5625, 0)) : null; },
+  spot(id) { panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, kit: G.kit, kitKey: G.kitKey, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: false, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode }); const b = panel.btns.find(b => b.id === id); return b ? panel.mesh.localToWorld(new THREE.Vector3(((b.x + b.w / 2) / 1024 - 0.5) * 0.9, (0.5 - (b.y + b.h / 2) / 640) * 0.5625, 0)) : null; },
   screenOf(id) { const p = sim.P[id]; v1.set(p.x, 1.2, p.z); W.localToWorld(v1).project(camera); return [(v1.x + 1) / 2 * innerWidth, (1 - v1.y) / 2 * innerHeight]; } };

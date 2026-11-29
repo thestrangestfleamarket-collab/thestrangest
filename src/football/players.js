@@ -6,36 +6,46 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BASE = '/sniper-assets/p/', BODIES = ['Male_Adult_08', 'Male_Adult_05'], MOVES = ['run', 'walk', 'idle', 'crouch'], FACE = /Bip01_[LRM][A-Z][a-z]|Eye|Jaw|Tongue|Finger/, TALL = 1.86, RUNV = 3.6, WALKV = 1.35;
 // each side's kit: jersey, pants, socks, helmet, the helmet's stripe, the numbers
-export const KIT = [{ name: 'HOME', css: '#17409a', jersey: 0x17409a, pants: 0xe9e9e4, sock: 0x17409a, helmet: 0xe9e9e4, stripe: 0x17409a, num: '#ffffff' }, { name: 'AWAY', css: '#a31621', jersey: 0xecece6, pants: 0xa31621, sock: 0xa31621, helmet: 0xa31621, stripe: 0xecece6, num: '#a31621' }];
+export const KIT = [{ name: 'HOME', css: '#17409a', jersey: 0x17409a, pants: 0xe9e9e4, sock: 0x17409a, helmet: 0xe9e9e4, stripe: 0x17409a, mask: 0x8a8d92, num: '#ffffff' }, { name: 'AWAY', css: '#a31621', jersey: 0xecece6, pants: 0xa31621, sock: 0xa31621, helmet: 0xa31621, stripe: 0xecece6, mask: 0x8a8d92, num: '#a31621' }];
+// the parts of a uniform a player may colour, and the colours offered for each
+export const PARTS = ['helmet', 'mask', 'jersey', 'num', 'stripe', 'pants', 'sock'], SWATCH = [0xe9e9e4, 0x101216, 0x8a8d92, 0x17409a, 0x0b1f4a, 0x3aa0e0, 0xa31621, 0x5a0f1c, 0xe86a10, 0xf2c21a, 0x1f6a3a, 0x0e3b2a, 0x5a2d91, 0x7a5a3a, 0xc8a24a];
 const UPPER = { stiff: 1 }, A = { body: [], clip: {}, move: {}, ok: false }, lin = (hex) => new THREE.Color(hex);
 
-function zoneOf(name) { return /Spine|Clavicle|UpperArm|Neck/.test(name) ? 1 : /Pelvis|Thigh/.test(name) ? 2 : /Forearm/.test(name) ? 3 : /Calf/.test(name) ? 4 : /Foot|Toe/.test(name) ? 5 : 0; }
+// what a point of the cloth is, by the bone that holds it: 1 jersey, 2 pants, 3 bare skin (forearm, neck), 4 sock, 5 cleat, 6 sleeve (the upper arm: jersey to the stripe, bare below it)
+function zoneOf(name) { return /Spine|Clavicle/.test(name) ? 1 : /UpperArm/.test(name) ? 6 : /Pelvis|Thigh/.test(name) ? 2 : /Forearm|Neck/.test(name) ? 3 : /Calf/.test(name) ? 4 : /Foot|Toe/.test(name) ? 5 : 0; }
 // the body's cloth, recoloured: the photograph's folds and shade are kept, its colour is the kit's
-function dress(src, kit) {
-  const m = new THREE.MeshLambertMaterial({ map: src.map, side: THREE.FrontSide }), U = { uJ: { value: lin(kit.jersey) }, uP: { value: lin(kit.pants) }, uK: { value: lin(kit.sock) } };
+// aRest is where the point is on the body stood at rest: how far out to the side, how high (both in body heights), and how squarely it faces outward: a sleeve ends in a stripe and bare arm, the pants carry a stripe down the outside, the sock is white below the calf
+function dress(src, T) {
+  const m = new THREE.MeshLambertMaterial({ map: src.map, side: THREE.FrontSide }), U = T.U;
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aZone; varying float vZone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZone; uniform vec3 uJ, uP, uK;').replace('#include <map_fragment>', `#include <map_fragment>
-      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), sh = 0.72 + 0.5 * smoothstep(0.0, 0.5, l);
-        if (vZone > 4.5) diffuseColor.rgb = vec3(0.03) + 0.1 * l; else if (vZone > 3.5) diffuseColor.rgb = uK * sh; else if (vZone > 2.5) diffuseColor.rgb = vec3(0.36, 0.23, 0.15) * (0.8 + 0.5 * l);
-        else if (vZone > 1.5) diffuseColor.rgb = uP * sh; else if (vZone > 0.5) diffuseColor.rgb = uJ * sh; }`); };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aZone; attribute vec3 aRest; varying float vZone; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone; vRest = aRest;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZone; varying vec3 vRest; uniform vec3 uJ, uP, uK, uS;').replace('#include <map_fragment>', `#include <map_fragment>
+      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), sh = 0.8 + 0.34 * smoothstep(0.0, 0.5, l); vec3 skin = vec3(0.36, 0.23, 0.15) * (0.8 + 0.5 * l);
+        if (vZone > 5.5) diffuseColor.rgb = vRest.x > 0.205 ? skin : vRest.x > 0.182 ? uS * sh : uJ * sh;
+        else if (vZone > 4.5) diffuseColor.rgb = vec3(0.03) + 0.1 * l; else if (vZone > 3.5) diffuseColor.rgb = (vRest.y < 0.13 ? vec3(0.9) : vRest.y < 0.15 ? uS : uK) * sh; else if (vZone > 2.5) diffuseColor.rgb = skin;
+        else if (vZone > 1.5) diffuseColor.rgb = (vRest.z > 0.9 && vRest.y < 0.5 ? uS : uP) * sh; else if (vZone > 0.5) diffuseColor.rgb = uJ * sh; }`); };
   m.customProgramCacheKey = () => 'fb-kit'; return m;
 }
-function numbers(kit) {   // every number 0..99 on its jersey's colour, one picture a side; the corner is plain white for the gear
-  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#' + lin(kit.jersey).getHexString(); g.fillRect(0, 0, 1024, 1024); g.fillStyle = kit.num; g.font = '900 78px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let n = 1; n < 100; n++) g.fillText(String(n), (n % 10) * 102.4 + 51.2, Math.floor(n / 10) * 102.4 + 54); g.fillStyle = '#fff'; g.fillRect(0, 0, 100, 100);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+function numbers(kit, c = document.createElement('canvas')) {   // every number 0..99 on its jersey's colour, one picture a side; the corner is plain white
+  c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#' + lin(kit.jersey).getHexString(); g.fillRect(0, 0, 1024, 1024); g.fillStyle = kit.num; g.font = '900 78px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let n = 1; n < 100; n++) g.fillText(String(n), (n % 10) * 102.4 + 51.2, Math.floor(n / 10) * 102.4 + 54); g.fillStyle = '#fff'; g.fillRect(0, 0, 100, 100); return c;
 }
-const tone = (g, hex, uv) => { g = g.index ? g.toNonIndexed() : g; const c = lin(hex), n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (!uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.04), 2)); return g; };
+// the gear's material: each point of the helmet and pads is marked with which part it is (its colour's red; green 0), and takes that part's colour from the side's kit, so a part is recoloured without rebuilding anything
+const PART = { helmet: 0, stripe: 1, mask: 2, jersey: 3 };
+function gearMat(T) { const m = new THREE.MeshPhongMaterial({ vertexColors: true, map: T.num, specular: 0x555555, shininess: 55 }); m.onBeforeCompile = (s) => { s.uniforms.uPart = T.G.uPart; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPart[4];').replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.g < 0.5) diffuseColor.rgb = uPart[int(vColor.r * 8.0 + 0.5)];'); }; m.customProgramCacheKey = () => 'fb-gear'; return m; }
+// a side's colours put where its materials read them
+function paint(T) { const k = T.k; T.U.uJ.value.set(k.jersey); T.U.uP.value.set(k.pants); T.U.uK.value.set(k.sock); T.U.uS.value.set(k.stripe); ['helmet', 'stripe', 'mask', 'jersey'].forEach((n, i) => T.G.uPart.value[i].set(k[n])); numbers(k, T.num.image); T.num.needsUpdate = true; k.css = '#' + lin(k.jersey).getHexString(); }
+export function setKit(side, part, hex) { KIT[side][part] = part === 'num' ? '#' + lin(hex).getHexString() : hex; if (part === 'jersey') KIT[side].css = '#' + lin(hex).getHexString(); if (A.kit) paint(A.kit[side]); }
+const tone = (g, part, uv) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { if (part === 'white') col.fill(1, i * 3, i * 3 + 3); else col[i * 3] = PART[part] / 8; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (!uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.04), 2)); return g; };
 function helmetGeo(kit) {
-  const P = [tone(new THREE.SphereGeometry(0.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1, 1.04, 1.14), kit.helmet), tone(new THREE.BoxGeometry(0.028, 0.012, 0.25).translate(0, 0.131, -0.005), kit.stripe)];
-  for (const s of [-1, 1]) P.push(tone(new THREE.SphereGeometry(0.05, 8, 6).scale(0.5, 1.3, 1).translate(s * 0.112, -0.035, 0.03), kit.helmet));          // ear pieces
-  for (const [y, r] of [[-0.03, 0.118], [-0.065, 0.112], [-0.1, 0.1]]) P.push(tone(new THREE.TorusGeometry(r, 0.0065, 5, 14, Math.PI).rotateX(Math.PI / 2).translate(0, y, 0.045), 0x8a8d92));   // the mask's bars
-  P.push(tone(new THREE.CylinderGeometry(0.006, 0.006, 0.075, 5).translate(0, -0.065, 0.158), 0x8a8d92));
+  const P = [tone(new THREE.SphereGeometry(0.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1, 1.04, 1.14), 'helmet'), tone(new THREE.BoxGeometry(0.028, 0.012, 0.25).translate(0, 0.131, -0.005), 'stripe')];
+  for (const s of [-1, 1]) P.push(tone(new THREE.SphereGeometry(0.05, 8, 6).scale(0.5, 1.3, 1).translate(s * 0.112, -0.035, 0.03), 'helmet'));          // ear pieces
+  for (const [y, r] of [[-0.03, 0.118], [-0.065, 0.112], [-0.1, 0.1]]) P.push(tone(new THREE.TorusGeometry(r, 0.0065, 5, 14, Math.PI).rotateX(Math.PI / 2).translate(0, y, 0.045), 'mask'));   // the mask's bars
+  P.push(tone(new THREE.CylinderGeometry(0.006, 0.006, 0.075, 5).translate(0, -0.065, 0.158), 'mask'));
   return mergeGeometries(P);
 }
 // the helmet seen from far off: the shell and its stripe, no mask
-function helmetFar(kit) { return mergeGeometries([tone(new THREE.SphereGeometry(0.128, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1, 1.04, 1.14), kit.helmet), tone(new THREE.BoxGeometry(0.028, 0.012, 0.25).translate(0, 0.131, -0.005), kit.stripe)]); }
+function helmetFar(kit) { return mergeGeometries([tone(new THREE.SphereGeometry(0.128, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1, 1.04, 1.14), 'helmet'), tone(new THREE.BoxGeometry(0.028, 0.012, 0.25).translate(0, 0.131, -0.005), 'stripe')]); }
 // a body for far off: points that share a small cell, a part of the kit and the bone that holds them become one point, and the triangles that close up are dropped (a fifth of the triangles; its bones, cloth and picture as they were)
 export function thin(g, cell) {
   const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, Z = g.attributes.aZone, I = g.index, map = new Map(), to = new Int32Array(P.count), keep = [];
@@ -46,7 +56,7 @@ export function thin(g, cell) {
   out.setIndex(idx); return out;
 }
 function torsoGeo(kit, n) {
-  const pad = tone(new THREE.SphereGeometry(1, 14, 8).scale(0.265, 0.075, 0.15), kit.jersey), u = (n % 10) / 10, v = 1 - Math.floor(n / 10) / 10, tile = (z, ry) => { const p = new THREE.PlaneGeometry(0.2, 0.2).rotateY(ry).translate(0, -0.2, z), uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u + uv.getX(i) * 0.1, v - 0.1 + uv.getY(i) * 0.1); return tone(p, 0xffffff, true); };
+  const pad = mergeGeometries([tone(new THREE.SphereGeometry(1, 14, 8).scale(0.2, 0.085, 0.155), 'jersey'), ...[-1, 1].map(sd => tone(new THREE.SphereGeometry(1, 10, 7).scale(0.115, 0.07, 0.135).rotateZ(-sd * 0.3).translate(sd * 0.205, -0.02, 0), 'jersey')), ...[-1, 1].map(sd => tone(new THREE.TorusGeometry(0.112, 0.012, 5, 14).scale(1, 1, 1.2).rotateY(Math.PI / 2).rotateZ(-sd * 0.3).translate(sd * 0.215, -0.02, 0), 'stripe'))]), u = (n % 10) / 10, v = 1 - Math.floor(n / 10) / 10, tile = (z, ry) => { const p = new THREE.PlaneGeometry(0.2, 0.2).rotateY(ry).translate(0, -0.2, z), uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u + uv.getX(i) * 0.1, v - 0.1 + uv.getY(i) * 0.1); return tone(p, 'white', true); };
   return mergeGeometries([pad, tile(0.135, 0), tile(-0.14, Math.PI)]);
 }
 
@@ -64,11 +74,13 @@ export async function loadPlayers() {
       tracks.push(new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', times, Float32Array.from(c.p)));
       A.move[name] = { clip: new THREE.AnimationClip(name, c.dur, UPPER[name] ? up : tracks), loop: !!c.loop, dur: c.dur, upper: !!UPPER[name] }; } }).catch(() => {}));
   await Promise.all(jobs);
-  A.kit = KIT.map(k => ({ k, num: numbers(k), helm: helmetGeo(k), helmFar: helmetFar(k), mats: new Map() })); for (const t of A.kit) t.gear = new THREE.MeshPhongMaterial({ vertexColors: true, map: t.num, specular: 0x555555, shininess: 55 });
+  A.kit = KIT.map(k => ({ k, num: new THREE.CanvasTexture(numbers(k)), helm: helmetGeo(k), helmFar: helmetFar(k), mats: new Map(), U: { uJ: { value: lin(0) }, uP: { value: lin(0) }, uK: { value: lin(0) }, uS: { value: lin(0) } }, G: { uPart: { value: [lin(0), lin(0), lin(0), lin(0)] } } }));
+  for (const t of A.kit) { t.num.colorSpace = THREE.SRGBColorSpace; t.num.anisotropy = 4; t.gear = gearMat(t); paint(t); }
   // which part of the kit each point of each body is: by the bone that holds it most
   for (const b of A.body) b.scene.traverse((m) => { if (!m.isSkinnedMesh) return; const g = m.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, z = new Float32Array(SI.count), cloth = /body/.test(m.material.name);
     if (cloth) for (let i = 0; i < SI.count; i++) { let w = 0, k = 0; for (let j = 0; j < 4; j++) if (SW.getComponent(i, j) > w) { w = SW.getComponent(i, j); k = SI.getComponent(i, j); } z[i] = zoneOf(m.skeleton.bones[k].name); }
-    g.setAttribute('aZone', new THREE.BufferAttribute(z, 1)); if (!g.boundingBox) g.computeBoundingBox(); const far = thin(g, (g.boundingBox.max.y - g.boundingBox.min.y + g.boundingBox.max.z - g.boundingBox.min.z + g.boundingBox.max.x - g.boundingBox.min.x) / 62); g.userData.far = far; A.tris = A.tris || [0, 0]; A.tris[0] += g.index.count / 3; A.tris[1] += far.index.count / 3; });
+    g.setAttribute('aZone', new THREE.BufferAttribute(z, 1)); if (!g.boundingBox) g.computeBoundingBox(); { m.updateMatrixWorld(true); const P = g.attributes.position, N = g.attributes.normal, r = new Float32Array(P.count * 3), v = new THREE.Vector3(), nv = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), bx = new THREE.Box3().setFromObject(b.scene), H = bx.max.y - bx.min.y, cx = (bx.min.x + bx.max.x) / 2;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); nv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); r[i * 3] = Math.abs(v.x - cx) / H; r[i * 3 + 1] = (v.y - bx.min.y) / H; r[i * 3 + 2] = Math.sign(v.x - cx) * nv.x; } g.setAttribute('aRest', new THREE.BufferAttribute(r, 3)); } const far = thin(g, (g.boundingBox.max.y - g.boundingBox.min.y + g.boundingBox.max.z - g.boundingBox.min.z + g.boundingBox.max.x - g.boundingBox.min.x) / 62); g.userData.far = far; A.tris = A.tris || [0, 0]; A.tris[0] += g.index.count / 3; A.tris[1] += far.index.count / 3; });
   A.ok = true;
 }
 // one player (yards: he is made a yard-world's size). coach: a man in his own clothes, no kit
@@ -77,7 +89,7 @@ export function makePlayer(side, number, o = {}) {
   const parts = [];
   body.traverse((m) => { if (!m.isMesh) return; m.frustumCulled = false; m.castShadow = !o.coach; if (m.geometry.userData.far && !o.coach) parts.push([m, m.geometry, m.geometry.userData.far]); if (o.coach) { m.material = new THREE.MeshLambertMaterial({ map: m.material.map, transparent: m.material.transparent, alphaTest: 0.4 }); return; }
     if (m.material.transparent || /opacity|hair/i.test(m.material.name)) { m.visible = false; return; }
-    let k = T.mats.get(m.material); if (!k) { k = dress(m.material, T.k); T.mats.set(m.material, k); } m.material = k; });
+    let k = T.mats.get(m.material); if (!k) { k = dress(m.material, T); T.mats.set(m.material, k); } m.material = k; });
   body.updateMatrixWorld(true);
   if (!o.coach) { const head = body.getObjectByName('Bip01_Head'), neck = body.getObjectByName('Bip01_Neck'), hp = head.getWorldPosition(new THREE.Vector3()), np = neck.getWorldPosition(new THREE.Vector3()), s = src.tall / 1.78;   // the gear is sized by the body's own height, the helmet set by the top of its head
     const put = (bone, geo, x, y, z) => { const m = new THREE.Mesh(geo, T.gear); m.castShadow = true; m.position.set(x, y, z); m.scale.setScalar(s); m.frustumCulled = false; m.updateMatrixWorld(true); bone.attach(m); return m; };

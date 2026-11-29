@@ -70,6 +70,8 @@ export class View {
   event(e, sim) { const SHOW = { td: ['TOUCHDOWN!', 4.5], first: ['FIRST DOWN', 2.4], int: ['INTERCEPTED!', 3.2], fgood: ["IT'S GOOD!", 3.2], kickoff: ['KICKOFF', 2.2], flag: ['FLAG', 2.2], timeout: ['TIMEOUT', 2.2] }[e.t]; if (SHOW) { this.tv = { text: SHOW[0], dur: SHOW[1], team: e.t === 'int' ? 1 - sim.poss : sim.poss, kind: e.t }; this.tvT = 0; }
     if (e.t === 'snap') { const c = sim.team(sim.poss).find(p => p.role === 'C'); this.snapFrom = c ? new THREE.Vector3(c.x, 0.35, c.z) : null; this.snapT = 0; }   // the snap is seen: the ball comes back from the center
     if (!this.fig) return; const f = e.t === 'throw' ? this.fig[sim.qb] : e.t === 'windup' ? this.fig[e.id] : null; if (!f) return; if (e.t === 'throw') { f.throw(); f.throwing = true; setTimeout(() => { f.throwing = false; }, 650); } else f.wind(); }
+  // a side's colours changed: the end zones and the scoreboard are painted again
+  repaint() { const m = this.field.material, old = m.map; m.map = fieldTexture(); old.dispose(); this.scKey = ''; }
   // the players' bodies: until they arrive, and if they never do, the players are drawn as blocks
   async people() {
     try { await loadPlayers(); } catch (e) { return false; }

@@ -1,6 +1,7 @@
 // FOURTH & LONG's board: one canvas you point at, with the play cards (formation and routes drawn), the pre-snap orders and the options
 import * as THREE from 'three';
 import { OFFENSE, DEFENSE, OCATS, DCATS, DALIGN, ROUTES, HOT, formation } from './plays.js';
+import { KIT, PARTS, SWATCH } from './players.js';
 
 const CW = 1024, CH = 640;
 export class Panel {
@@ -18,7 +19,7 @@ export class Panel {
       if (j === 'rush') { g.strokeStyle = '#ff5a40'; g.lineWidth = 3; g.beginPath(); g.moveTo(px, py + 8); g.lineTo(px * 0.7 + cx * 0.3, cy + 22); g.stroke(); } else if (j !== 'man') { g.strokeStyle = 'rgba(64,200,255,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx + j[1] * s, Math.max(y + 22, cy - j[0] * s), 30, 16, 0, 0, 7); g.stroke(); } });
   }
   draw(S) {
-    const sim = S.sim, off = sim.poss === S.user, key = [sim.phase, sim.poss, sim.down, sim.los, S.tab, S.page, S.sel, S.auto, S.room, S.wx, S.hour, S.mode, this.hover, sim.msg, sim.call[S.user], sim.q, sim.score, sim.play && sim.phase === 'pre' ? sim.play.name : '', S.xr, S.selRoute, sim.tip, sim.to, sim.lastRun > 0, S.menu, sim.lvl, sim.mode, S.qlen, Math.ceil(sim.clock), off && (sim.phase === 'call' || sim.phase === 'pre') ? Math.ceil(sim.pc) : 0].join('|'); if (key === this.key) return; this.key = key;
+    const sim = S.sim, off = sim.poss === S.user, key = [sim.phase, sim.poss, sim.down, sim.los, S.tab, S.page, S.sel, S.auto, S.room, S.wx, S.hour, S.mode, this.hover, sim.msg, sim.call[S.user], sim.q, sim.score, sim.play && sim.phase === 'pre' ? sim.play.name : '', S.xr, S.selRoute, sim.tip, sim.to, sim.lastRun > 0, S.menu, S.kit, S.kitKey, sim.lvl, sim.mode, S.qlen, Math.ceil(sim.clock), off && (sim.phase === 'call' || sim.phase === 'pre') ? Math.ceil(sim.pc) : 0].join('|'); if (key === this.key) return; this.key = key;
     const g = this.c.getContext('2d'), B = this.btns = []; g.clearRect(0, 0, CW, CH); g.fillStyle = 'rgba(12,16,24,.94)'; g.beginPath(); g.roundRect(0, 0, CW, CH, 28); g.fill();
     const text = (t, x, y, sz = 28, col = '#fff', al = 'left', wt = 700) => { g.fillStyle = col; g.font = wt + ' ' + sz + 'px system-ui, sans-serif'; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); };
     const btn = (id, label, x, y, w, h, on, sz = 26) => { const hot = this.hover === id; g.fillStyle = on ? '#ffe030' : hot ? '#3a4a66' : '#1e2736'; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); if (hot) { g.strokeStyle = '#40e0ff'; g.lineWidth = 3; g.stroke(); } if (label) text(label, x + w / 2, y + h / 2 + 1, sz, on ? '#14100a' : '#fff', 'center', 800); B.push({ id, x, y, w, h }); };
@@ -27,9 +28,13 @@ export class Panel {
     const foot = () => { btn('menu', 'MENU', 28, 568, 150, 52, false, 22); if (sim.lastRun > 0 && sim.to[S.user] > 0 && sim.phase !== 'over') btn('timeout', 'TIMEOUT (+' + sim.lastRun + ' s)', 190, 568, 250, 52, false, 22); if (off && (sim.phase === 'call' || sim.phase === 'pre') && sim.mode !== 'practice' && !sim.isKO) text('PLAY CLOCK ' + Math.ceil(sim.pc), CW - 28, 594, 26, sim.pc < 8 ? '#ff5a40' : '#9fb0c8', 'right', 800); };
     const stats = (y) => { const L = [['PASSING', b => b.comp + '/' + b.att + ', ' + b.pass + ' YD'], ['RUSHING', b => b.runs + ' FOR ' + b.rush + ' YD'], ['FIRST DOWNS', b => b.first], ['TOUCHDOWNS', b => b.td], ['SACKED', b => b.sack], ['TURNOVERS', b => b.int + b.fum]]; text(sim.names[0], 400, y, 24, '#9fb0c8', 'center', 800); text(sim.names[1], 624, y, 24, '#9fb0c8', 'center', 800);
       L.forEach(([n, f], i) => { text(n, 60, y + 36 + i * 34, 24, '#c8d2e0'); text(String(f(sim.box[0])), 400, y + 36 + i * 34, 24, '#fff', 'center', 800); text(String(f(sim.box[1])), 624, y + 36 + i * 34, 24, '#fff', 'center', 800); }); };
-    if (S.menu) {
+    if (S.kit) {   // your uniform: a row a part, a swatch a colour
+      text('YOUR UNIFORM', 28, 96, 34, '#fff', 'left', 900); const NAMES = { helmet: 'HELMET', mask: 'FACE MASK', jersey: 'JERSEY', num: 'NUMBERS', stripe: 'STRIPES', pants: 'PANTS', sock: 'SOCKS' }, k = KIT[S.user], hex = (v) => typeof v === 'string' ? v.toLowerCase() : '#' + v.toString(16).padStart(6, '0');
+      PARTS.forEach((p, r) => { const y = 128 + r * 60; text(NAMES[p], 28, y + 24, 23, '#c8d2e0', 'left', 800); SWATCH.forEach((c, i) => { const x = 208 + i * 53, id = 'kc:' + p + ':' + i, on = hex(k[p]) === hex(c), hot = this.hover === id; g.fillStyle = hex(c); g.beginPath(); g.roundRect(x, y, 46, 46, 8); g.fill(); g.lineWidth = on ? 5 : hot ? 3 : 1; g.strokeStyle = on ? '#ffe030' : hot ? '#40e0ff' : 'rgba(255,255,255,.25)'; g.stroke(); B.push({ id, x, y, w: 46, h: 46 }); }); });
+      btn('kit', 'BACK', 28, 568, 150, 52, true, 22);
+    } else if (S.menu) {
       text('MENU', 28, 100, 34, '#fff', 'left', 900); const O = [['auto', 'QB VIEW: ' + (S.auto ? 'AUTO' : 'MANUAL')], ['view', S.mode === 'first' ? 'TABLE VIEW' : 'FIELD VIEW'], ['room', S.room ? 'STADIUM: OFF' : 'STADIUM: ON'], ['wx', 'WEATHER: ' + S.wx], ['hour', 'TIME: ' + S.hour], ['lvl', 'LEVEL: ' + S.lvlName], ['gmode', sim.mode === 'drill' ? 'TWO-MINUTE DRILL' : sim.mode === 'practice' ? 'PRACTICE' : 'FULL GAME'], ['qlen', 'QUARTERS: ' + S.qlen / 60 + ' MIN'], ['again', 'NEW GAME']];
-      O.forEach(([id, t], i) => btn(id, t, 28 + (i % 3) * 326, 130 + Math.floor(i / 3) * 62, 314, 52, false, 22)); stats(334); btn('menu', 'BACK', 28, 568, 150, 52, true, 22);
+      O.forEach(([id, t], i) => btn(id, t, 28 + (i % 3) * 326, 130 + Math.floor(i / 3) * 62, 314, 52, false, 22)); stats(334); btn('menu', 'BACK', 28, 568, 150, 52, true, 22); btn('kit', 'UNIFORM', 190, 568, 200, 52, false, 22);
     } else if (sim.phase === 'call') {
       const cats = off ? OCATS : DCATS, list = (off ? OFFENSE : DEFENSE).map((p, i) => [p, i]).filter(([p]) => p.cat === S.tab); text(off ? 'OFFENSE: CHOOSE A PLAY' : 'DEFENSE: CHOOSE A PLAY', 28, 96, 26, '#9fb0c8');
       cats.forEach((c, i) => btn('tab:' + c, c, 420 + i * 148, 72, 138, 48, c === S.tab, 22));

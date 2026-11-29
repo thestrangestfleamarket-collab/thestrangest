@@ -135,6 +135,7 @@ subprocess.run(['node', 'tools/race.cjs'], check=True)   # LIVING ROOM GRAND PRI
 subprocess.run(['node', 'tools/ionfall.cjs'], check=True)   # IONFALL ARENA (src/ionfall/): its own page, dist/ionfall.html, and dist/ionfall-assets/
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html
 subprocess.run(['node', 'tools/football.cjs'], check=True)   # FOURTH & LONG (src/football/): its own page, dist/football.html
+subprocess.run(['node', 'tools/mini.cjs'], check=True)   # THE MARKET IN MINIATURE (src/mini/): its own page, dist/mini.html, and its model, dist/mini-assets/
 subprocess.run(['node', 'tools/box.cjs'], check=True)   # RING FIGHTER (src/box/): its own page, dist/box.html
 subprocess.run(['node', 'tools/plane.cjs'], check=True)   # HALCYON 747 (src/plane/): its own page, dist/plane.html, and its surfaces, pictures and sounds, dist/plane-assets/
 subprocess.run(['node', 'tools/tag.cjs'], check=True)   # SENSOR TAG (src/tag/): its own page, dist/tag.html

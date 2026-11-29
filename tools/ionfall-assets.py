@@ -112,7 +112,9 @@ def md3(path):
         os_ += oend
     return names
 
+nav = {f: open(OUT + 'nav/' + f, 'rb').read() for f in (os.listdir(OUT + 'nav') if os.path.isdir(OUT + 'nav') else [])}
 shutil.rmtree(OUT, ignore_errors=True); maps = []
+for f, d in nav.items(): put('nav/' + f, d)
 for m in MAPS:
     d = read('maps/%s.bsp' % m); put('maps/%s.bsp' % m, d)
     o, n = struct.unpack_from('<ii', d, 8 + 8)

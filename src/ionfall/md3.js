@@ -56,6 +56,8 @@ export class PlayerModel {
     this.inner.add(this.legs); this.legs.add(this.torso); this.torso.add(this.head); this.torso.add(this.hand);
     for (const g of [this.torso, this.head, this.hand]) g.matrixAutoUpdate = false;
     this.la = { name: '', t: 0, f: 0 }; this.ta = { name: '', t: 0, f: 0 }; this.play('idle', 'stand');
+    const tw = parts.upper.tags.tag_weapon, at = f => new THREE.Vector3().setFromMatrixPosition(tw[Math.min(f, tw.length - 1)]), A = anims.attack, st = anims.stand; this.fireAnim = 'attack';
+    if (tw && A && st) { const s0 = at(st.first); for (let i = 0; i < A.n; i++) if (at(A.first + i).distanceTo(s0) > 0.3) this.fireAnim = 'stand'; }
   }
   play(legs, torso) { if (legs && this.la.name !== legs && this.anims[legs]) { this.la.name = legs; this.la.t = 0; } if (torso && this.ta.name !== torso && this.anims[torso]) { this.ta.name = torso; this.ta.t = 0; } }
   step(st, dt, g) {

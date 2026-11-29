@@ -36,6 +36,7 @@ const G = {
   cinder: ['cinder.html#seed=4&ff=45', async pg => { await till(pg, () => window.__cw && __cw.R.fade >= 1, 120000); }, 6],
   qzar: ['qzar.html', async pg => { await till(pg, () => !!window.__qzar, 120000); await pg.click('#start'); await till(pg, () => __qzar.state === 'play', 60000); await pg.evaluate(() => { __qzar.setHeld(__qzar.flatHand, 'buckler'); }); }, 4],
   disc: ['qzar.html?game=disc', async pg => { await till(pg, () => !!window.__qzar && __qzar.game === 'disc', 120000); await pg.click('#start'); await till(pg, () => __qzar.state === 'play', 60000); }, 5],
+  ionfall: ['ionfall.html', async pg => { await till(pg, () => !!window.__ionfall, 120000); await pg.evaluate(() => document.querySelector('#btnDesk').click()); await till(pg, () => __ionfall.player.alive, 60000); await pg.evaluate(() => { const g = __ionfall, p = g.player; p.health = 1e6; g.simulate(20); p.health = 100; p.pos.set(-10, 0, 21); p.vel.set(0, 0, 0); p.yaw = -0.5; p.pitch = 0.05; }); }, 1],
   duel: ['duel.html?bot&auto&nolock', async pg => { await till(pg, () => window.__duel && __duel.game.phase === 'fight', 120000); await pg.mouse.click(480, 270); }, 3],
 };
 const TYPE = { html: 'text/html', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4' };

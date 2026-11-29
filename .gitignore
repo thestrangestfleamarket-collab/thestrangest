@@ -23,3 +23,5 @@ data/full/sushi/snd/
 .places-wrangler.jsonc
 data/full/rocketbox/
 data/full/sushi/src/
+data/full/ionfall/
+!data/ionfall/**/*.png

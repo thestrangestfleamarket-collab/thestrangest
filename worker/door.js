@@ -8,6 +8,7 @@ import { TAG } from "./tag.js";
 import { BOX } from "./box.js";
 import { BALL } from "./ball.js";
 import { FOOT } from "./football.js";
+import { DOG } from "./dogfight.js";
 import { TANK } from "./tank.js";
 import { SPACE } from "./space.js";
 import { CHESS } from "./chess.js";
@@ -43,10 +44,11 @@ const SNIPA = /^\/sniper-assets\/(sky|tex|m|snd|p)\/[A-Za-z0-9_-]+\.(glb|json|mp
 const WARA = /^\/war-assets\/(tdengine\.(js|wasm)|m\/[a-z0-9_]+\.glb|tex\/[a-z0-9]+\.jpg|snd\/[a-z]+\.mp3)$/, WART = { js: "text/javascript", wasm: "application/wasm", glb: "model/gltf-binary", jpg: "image/jpeg", mp3: "audio/mpeg" };   // WAR TABLE's engine, models and ground: to anyone
 const SPCA = /^\/space-assets\/((m|snd)\/[A-Za-z0-9_-]+\.(glb|mp3)|tex\/[a-z0-9_]+\.jpg|stars\.json)$/;   // SPACE FLEET's models, sky and sounds: to anyone
 const DRIVEA = /^\/drive-assets\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.(glb|json|jpg|png|webp|hdr|bin|ogg|mp3)$/, DRIVET = { glb: "model/gltf-binary", json: "application/json", jpg: "image/jpeg", png: "image/png", webp: "image/webp", hdr: "application/octet-stream", bin: "application/octet-stream", ogg: "audio/ogg", mp3: "audio/mpeg" };   // SAVANO LANE NIGHT DRIVE's files: to anyone
+const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { json: "application/json", ogg: "audio/ogg" };   // LIVING ROOM GRAND PRIX's cars and sounds: to anyone
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
 const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
 const SAYNO = new Map();
-const GOLFA = /^\/(vr|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|chess)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
+const GOLFA = /^\/(vr|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|dogfight|chess|ionfall)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -143,6 +145,9 @@ export default {
     // SWIVEL (src/turret/): a gunship's ball turret for a headset or a screen, its own page at /turret (also /swivel), to anyone with the link; its models and sounds under /turret-assets/
     if ((request.method === "GET" || request.method === "HEAD") && (p === "/turret" || p === "/swivel")) return page(env, url, "/turret", request, "no-cache");
     if (p === "/turret/" || p === "/swivel/") return Response.redirect(url.origin + "/turret" + url.search, 301);
+    // SPACE ACES (src/dogfight/): pick a ship and fly it, its own page at /dogfight (also /aces), to anyone with the link; its ships and sounds under /dogfight-assets/; its one public fight is the Dogfight Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/dogfight" || p === "/aces")) return page(env, url, "/dogfight", request, "no-cache");
+    if (p === "/dogfight/" || p === "/aces/") return Response.redirect(url.origin + "/dogfight" + url.search, 301);
     // LASER TAG (src/laser/): its own page at /laser, to anyone with the link; its one public room is the Laser Durable Object
     if ((request.method === "GET" || request.method === "HEAD") && p === "/laser") return page(env, url, "/laser", request, "no-cache");
     if (p === "/laser/") return Response.redirect(url.origin + "/laser" + url.search, 301);
@@ -185,12 +190,24 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && WARA.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", WART[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // GIANT (src/giant/): a test, its own page at /giant, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/giant") return page(env, url, "/giant", request, "no-cache");
+    if (p === "/giant/") return Response.redirect(url.origin + "/giant" + url.search, 301);
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);
+    // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
+    if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
+    // LIVING ROOM GRAND PRIX (src/race/): its own page at /race, to anyone with the link; its cars and sounds under /race-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/race") return page(env, url, "/race", request, "no-cache");
+    if (p === "/race/") return Response.redirect(url.origin + "/race" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && RACEA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", RACET[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
     // SAVANO LANE NIGHT DRIVE (src/drive/): its own page at /drive, to anyone with the link; its map, cars, people, surfaces and sounds under /drive-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/drive") return page(env, url, "/drive", request, "no-cache");
     if (p === "/drive/") return Response.redirect(url.origin + "/drive" + url.search, 301);
@@ -299,9 +316,9 @@ export default {
       return skyFeed(sky[1], request); }
     if (p.startsWith("/parties/")) return (await routePartykitRequest(request, env, {
       onBeforeConnect: async (req, { party, name }) => {
-        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
+        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "dogfight" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
         if (!room || (request.headers.get("Origin") !== url.origin && !dev)) return new Response("not found", { status: 404 });
-        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
+        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "dogfight") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
         if (party === "box") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // RING FIGHTER's rings: to anyone with the link, like its page
         if (party === "crumbs") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // MIDNIGHT CRUMBS' houses: to anyone with the link, like its page
         if (party === "drive") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // the drive's rooms: to anyone with the link, like its page
@@ -1254,6 +1271,22 @@ export class Space extends Server {
       const st = { slot: SPACE.slot(peers.map(q => q.slot)) }; c.setState(st);
       c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
     if (!c.state) return; const out = SPACE.clean(m, c.state.slot); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+// SPACE ACES' fight: the one public room, eight pilots; whoever has been in longest runs it and its state is passed to the rest, whose own ships' poses are passed back (worker/dogfight.js says what passes)
+export class Dogfight extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 12000) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= DOG.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: DOG.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = DOG.clean(m); if (!out) return;
     out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
   onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
   onError(c) { this.onClose(c); }

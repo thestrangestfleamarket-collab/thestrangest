@@ -1,10 +1,10 @@
-// SKIRMISH TABLE's jungle, the place round a table whose map asks for it (maps.js look.place 'jungle') instead of the hall: a sunken temple the forest has taken back. Real trees (HULL DOWN's willow, beech and elm, copied by the build), mossy rocks, a stone plinth, a broken colonnade down each side and a stepped tomb, undergrowth and vines, a far wall of forest in haze, shafts of light. All of it still and unlit, its light in each point's colour; nothing tall stands before a seat.
+// SKIRMISH TABLE's jungle, the place round a table whose map asks for it (maps.js look.place 'jungle') instead of the hall: a sunken temple the forest has taken back. Real trees (HULL DOWN's willow, beech and elm, copied by the build), mossy rocks, a broken colonnade down each side and a stepped tomb, undergrowth and vines, a far wall of forest in haze, shafts of light. All of it still and unlit, its light in each point's colour; nothing tall stands before a seat.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const JHAZE = 0x8a9c80;                     // the forest's far air
-const A = '/chess-assets/', GROUND = -0.34, L = new THREE.Vector3(0.45, 0.8, 0.3).normalize();
+const A = '/chess-assets/', GROUND = -0.03, L = new THREE.Vector3(0.45, 0.8, 0.3).normalize();
 const rnd = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const KINDS = ['willow', 'beech', 'elm'];
 // where the trees stand: never in the way from a seat to the table (the seats are at the two ends, z)
@@ -33,7 +33,6 @@ export function makeJungle(renderer) {
   // the stone: the table's plinth and its step, a colonnade down each side with a lintel left, fallen drums, the stepped tomb with its dark door
   const stone = [], pillars = [], mossy = () => { const k = 0.78 + Q() * 0.2, g = Q() * 0.12; return [k * (0.98 - g), k, k * (0.9 - g)]; };
   const block = (w, h, d, x, y, z, ry = 0, rx = 0) => stone.push(bake(new THREE.BoxGeometry(w, h, d), at(x, y, z, ry, 1, rx), mossy(), { uv: 2.2, low: 0.55, top: 3 }));
-  block(12.2, 0.2, 14.2, 0, -0.24, 0); block(13.8, 0.14, 15.8, 0, -0.3, 0);
   for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) { const x = sx * 8.1, z = -7 + i * 3.5, h = [4.6, 1.3, 3.1, 4.6, 0.8][(i + (sx > 0 ? 2 : 0)) % 5];
     stone.push(bake(new THREE.CylinderGeometry(0.42, 0.48, h, 12), at(x, GROUND + h / 2, z), mossy(), { uv: 1.6, low: 0.5, top: 4 })); block(1.25, 0.3, 1.25, x, GROUND + 0.15, z); pillars.push([x, z, h]);
     if (h > 4) block(1.15, 0.34, 1.15, x, GROUND + h + 0.17, z); else stone.push(bake(new THREE.CylinderGeometry(0.42, 0.42, 1.1 + Q(), 12), at(x + sx * (1.3 + Q()), GROUND + 0.4, z + Q() - 0.5, Q() * 3, 1, Math.PI / 2), mossy(), { uv: 1.6 })); }

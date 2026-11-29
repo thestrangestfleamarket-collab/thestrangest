@@ -41,6 +41,7 @@ const APPF = /^\/(app\.webmanifest|icon-(192|512)\.png)$/;   // the installable 
 const EDMAP = /^\/edmap\/t\d{1,2}_\d{1,2}\.jpg$/;
 const SCAREA = /^\/scare-assets\/[a-z0-9_-]+\.glb$/;   // VESPER WARD's models: to anyone
 const SNIPA = /^\/sniper-assets\/(sky|tex|m|snd|p)\/[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, SNIPT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // COLD BORE's skies, surfaces, models and sounds: to anyone
+const WARA = /^\/war-assets\/(tdengine\.(js|wasm)|m\/[a-z0-9_]+\.glb|tex\/[a-z0-9]+\.jpg|snd\/[a-z]+\.mp3)$/, WART = { js: "text/javascript", wasm: "application/wasm", glb: "model/gltf-binary", jpg: "image/jpeg", mp3: "audio/mpeg" };   // WAR TABLE's engine, models and ground: to anyone
 const SPCA = /^\/space-assets\/((m|snd)\/[A-Za-z0-9_-]+\.(glb|mp3)|tex\/[a-z0-9_]+\.jpg|stars\.json)$/;   // SPACE FLEET's models, sky and sounds: to anyone
 const DRIVEA = /^\/drive-assets\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.(glb|json|jpg|png|webp|hdr|bin|ogg|mp3)$/, DRIVET = { glb: "model/gltf-binary", json: "application/json", jpg: "image/jpeg", png: "image/png", webp: "image/webp", hdr: "application/octet-stream", bin: "application/octet-stream", ogg: "audio/ogg", mp3: "audio/mpeg" };   // SAVANO LANE NIGHT DRIVE's files: to anyone
 const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { json: "application/json", ogg: "audio/ogg" };   // LIVING ROOM GRAND PRIX's cars and sounds: to anyone
@@ -183,6 +184,12 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && p === "/duel") return page(env, url, "/duel", request, "no-cache");
     if (p === "/duel/") return Response.redirect(url.origin + "/duel" + url.search, 301);
     if ((request.method === "GET" || request.method === "HEAD") && (p === "/plane" || p === "/plane/")) return Response.redirect("https://claude.ai/artifact/8MkBS3cu92B3GZ5sxAoJ48", 302);   // owner, 20 Nov 2026: /plane leads to his artifact
+    // WAR TABLE (src/war/): a 1995 strategy game on a table in your room, its own page at /war, to anyone with the link; its engine under /war-assets/ (the game's own data is the player's, kept in their browser, never here)
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/war") return page(env, url, "/war", request, "no-cache");
+    if (p === "/war/") return Response.redirect(url.origin + "/war" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && WARA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", WART[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
     // GIANT (src/giant/): a test, its own page at /giant, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/giant") return page(env, url, "/giant", request, "no-cache");
     if (p === "/giant/") return Response.redirect(url.origin + "/giant" + url.search, 301);

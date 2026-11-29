@@ -14,7 +14,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerW
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 const OPT = { lvl: Math.min(2, Math.max(0, +(qs.get('lvl') ?? 1))), mode: ['game', 'drill', 'practice'].includes(qs.get('mode')) ? qs.get('mode') : 'game', qlen: +(qs.get('q') || 180) }, make = (seed, more = {}) => new Game({ seed, qlen: OPT.qlen, lvl: OPT.lvl, mode: OPT.mode, ...(qs.has('noko') ? { ko: false } : {}), ...more });
 let sim = make(+(qs.get('seed') || (Date.now() % 1e6)));
-const G = { mode: 'table', xr: false, room: !qs.has('stadium'), auto: true, tab: 'RUN', sel: -1, hover: -1, spot: null, body: -1, started: false, tpos: new THREE.Vector3(0, 0.75, -0.85), tyaw: 0, tscale: 0.016, anchor: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1), yaw: 0, look: { x: 0, y: 0 }, aim: null, hist: [], t: 0 };
+const G = { mode: 'table', xr: false, room: !qs.has('stadium'), auto: true, slow: 0, tab: 'RUN', sel: -1, hover: -1, spot: null, body: -1, started: false, tpos: new THREE.Vector3(0, 0.75, -0.85), tyaw: 0, tscale: 0.016, anchor: new THREE.Vector3(), fwd: new THREE.Vector3(0, 0, -1), yaw: 0, look: { x: 0, y: 0 }, aim: null, hist: [], t: 0 };
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), ray = new THREE.Raycaster();
 
 // ---- the controllers ----
@@ -149,14 +149,18 @@ function events() {
     else if (e.t === 'td' || e.t === 'fgood') { snd.cheer(0.5, 4); world.cheer(1); } else if (e.t === 'first') { snd.cheer(0.2, 1.5); world.cheer(0.45); } else if (e.t === 'int') { world.cheer(0.6); snd.cheer(0.3, 2); } else if (e.t === 'whistle') { snd.whistle(); if (G.auto) setMode('table'); } }
   if (VS.role === 'host') VS.ev.push(...sim.ev); sim.ev.length = 0;
 }
+// in the headset a late frame is a jump in the room, so the frame rate is held: frames late for two seconds, first 72 a second, then every body its thinned one
+let slowMs = 0, slowT = 0;
+function govern(dt) { const ses = renderer.xr.isPresenting && renderer.xr.getSession(); if (!ses || G.slow > 1) return; const hz = ses.frameRate || 72; slowMs += (dt * 1000 - slowMs) * 0.05; slowT = slowMs > 1150 / hz ? slowT + dt : 0; if (slowT < 2) return; slowT = 0;
+  if (!G.slow && hz > 72 && ses.updateTargetFrameRate) { G.slow = 1; ses.updateTargetFrameRate(72).catch(() => {}); } else G.slow = 2; }
 let acc = 0, last = 0; const FRUST = new THREE.Frustum(), EYE = new THREE.Vector3(), COST = { n: 0, ms: 0 };
 function advance(dt) { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { sim.step(1 / 60); acc -= 1 / 60; events(); } if (n > 5) acc = 0; }
 function frame(ms) {
-  const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; G.t += dt; if (!G.started) { place(); renderer.render(scene, camera); return; }
+  const last0 = last, dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; G.t += dt; govern((ms - last0) / 1000 || 0); if (!G.started) { place(); renderer.render(scene, camera); return; }
   const t0 = performance.now(); place(); readInput(); if (sim.phase === 'call') tabFix(); controls(dt); advance(dt); versus(dt); place();
   const first = G.mode === 'first', mine = sim.P[G.body]; if (first) { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.updateMatrixWorld(); m1.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); FRUST.setFromProjectionMatrix(m1); }
   const hold = first && G.xr && mine && mine.id === sim.carrier ? handAt() : null;
-  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
+  view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, thin: G.slow > 1, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
   { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, !G.room, G.mode === 'table', mine || sim.ball); }
   panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });
   if ($('hint')) $('hint').textContent = hint();
@@ -172,14 +176,14 @@ async function enter() {
   snd.start(); let kind = 'immersive-ar'; if (!(await navigator.xr.isSessionSupported(kind).catch(() => false))) kind = 'immersive-vr';
   let session; try { session = await navigator.xr.requestSession(kind, { requiredFeatures: ['local-floor'] }); } catch (e) { $('status').textContent = 'The headset did not start: ' + e.message; return; }
   G.xr = true; G.ar = kind === 'immersive-ar'; scene.background = null; renderer.setClearColor(0, 0); renderer.xr.setFoveation(1); await renderer.xr.setSession(session); begin();
-  session.addEventListener('end', () => { G.xr = false; G.started = false; setMode('table'); $('lobby').classList.remove('hidden'); env(); });
+  session.addEventListener('end', () => { G.xr = false; G.slow = 0; G.started = false; setMode('table'); $('lobby').classList.remove('hidden'); env(); });
 }
 function begin() { G.started = true; $('lobby').classList.add('hidden'); $('hint').hidden = G.xr; setMode('table'); env(); }
 sky(qs.get('wx') in WEATHER ? qs.get('wx') : 'CLEAR', qs.get('hour') in HOURS ? qs.get('hour') : 'DAY'); place(); renderer.setAnimationLoop(frame); view.people().then(ok => { G.people = ok; if (ok) world.staff(); });
 $('screen').onclick = () => { snd.start(); begin(); };
 (async () => { const ok = navigator.xr && ((await navigator.xr.isSessionSupported('immersive-ar').catch(() => false)) || (await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))); const b = $('enter'); b.disabled = !ok; b.textContent = ok ? 'ENTER HEADSET' : 'No headset found'; if (ok) b.onclick = enter; if (qs.has('screen')) begin(); })();
 if (qs.has('local')) net.connect({ local: true, slot: +(qs.get('slot') || 0) }); else if (!qs.has('solo') && location.protocol !== 'file:') net.connect();
-window.__fb = { VS, net, get user() { return USER; }, pointer, mouse, world, sky, COST, OPT, get sim() { return sim; }, G, view, W, camera, scene, renderer, panel, hands, THREE, OFFENSE, DEFENSE, setMode, click, enter,
+window.__fb = { VS, net, get user() { return USER; }, pointer, mouse, world, sky, COST, govern, OPT, get sim() { return sim; }, G, view, W, camera, scene, renderer, panel, hands, THREE, OFFENSE, DEFENSE, setMode, click, enter,
   simulate(s) { for (let i = 0, n = Math.round(s * 60); i < n; i++) { sim.step(1 / 60); events(); } }, tap(...n) { virt.tap = n; }, hold(n, on) { (virt.hold ||= {})[n] = on; }, stick(x, y) { virt.stick = x || y ? [x, y] : null; }, point(id) { virt.point = id; },
   spot(id) { panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: false, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode }); const b = panel.btns.find(b => b.id === id); return b ? panel.mesh.localToWorld(new THREE.Vector3(((b.x + b.w / 2) / 1024 - 0.5) * 0.9, (0.5 - (b.y + b.h / 2) / 640) * 0.5625, 0)) : null; },
   screenOf(id) { const p = sim.P[id]; v1.set(p.x, 1.2, p.z); W.localToWorld(v1).project(camera); return [(v1.x + 1) / 2 * innerWidth, (1 - v1.y) / 2 * innerHeight]; } };

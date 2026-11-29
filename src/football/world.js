@@ -5,6 +5,7 @@ import { figureGeometry, crowdMaterial, CLOTHES } from '../jam/stadium.js';
 import { FIELD } from './sim.js';
 import { KIT, makePlayer } from './players.js';
 import { buildExterior } from './exterior.js';
+import { mergeStatic } from '../sushi/ctx.js';
 
 export const WEATHER = { CLEAR: { cloud: 0.12, rain: 0, snow: 0, mist: 0.04, wind: 0.15 }, OVERCAST: { cloud: 0.82, rain: 0, snow: 0, mist: 0.18, wind: 0.35 }, RAIN: { cloud: 0.94, rain: 0.75, snow: 0, mist: 0.3, wind: 0.5 }, FOG: { cloud: 0.6, rain: 0, snow: 0, mist: 1, wind: 0.05 }, SNOW: { cloud: 0.9, rain: 0, snow: 0.8, mist: 0.35, wind: 0.3 } };
 // where the sun stands and what it gives: [its direction, its colour, its strength, the air's colour, how much the towers' lamps are needed]
@@ -53,7 +54,9 @@ export function buildWorld(scene, W, o = {}) {
     box(3, 1.1, 1.4, new THREE.MeshLambertMaterial({ color: 0xe86a10 }), 16, 0.55, s * (FIELD.W + 5)); box(8, 2.6, 0.2, new THREE.MeshBasicMaterial({ color: s < 0 ? KIT[0].jersey : KIT[1].pants }), -18, 1.3, s * (FIELD.W + 7.2)); }
   const pyl = new THREE.MeshBasicMaterial({ color: 0xff6a10 }); for (const x of [-60, -50, 50, 60]) for (const z of [-FIELD.W, FIELD.W]) box(0.35, 0.55, 0.35, pyl, x, 0.27, z);
   out.sticks = [0, 1].map(i => { const g = new THREE.Group(); box(0.08, 2.6, 0.08, pyl, 0, 1.3, 0, g); box(0.5, 0.7, 0.06, i ? pyl : new THREE.MeshBasicMaterial({ color: 0x1a1a1a }), 0, 2.3, 0, g); g.position.z = -FIELD.W - 1.6; S.add(g); return g; });
-  const lampM = new THREE.MeshBasicMaterial({ color: 0x555860 }); out.lampM = lampM; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.Group(); g.position.set(sx * 108, 0, sz * 84); g.lookAt(0, 0, 0); S.add(g); box(1.2, 46, 1.2, steel, 0, 23, 0, g); box(13, 6, 0.6, dark, 0, 47, 0.2, g); for (let i = 0; i < 15; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), lampM); l.position.set((i % 5 - 2) * 2.4, 45.2 + Math.floor(i / 5) * 1.9, 0.52); g.add(l); } }
+  const lampM = new THREE.MeshBasicMaterial({ color: 0x555860 }); out.lampM = lampM; const masts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.Group(); g.position.set(sx * 108, 0, sz * 84); g.lookAt(0, 0, 0); S.add(g); box(1.2, 46, 1.2, steel, 0, 23, 0, g); box(13, 6, 0.6, dark, 0, 47, 0.2, g); for (let i = 0; i < 15; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.85, 10), lampM); l.position.set((i % 5 - 2) * 2.4, 45.2 + Math.floor(i / 5) * 1.9, 0.52); g.add(l); } masts.push(g); }
+  // everything still is one mesh a surface, within each bank, tower and mast (each is hidden on its own); what moves is left alone
+  for (const f of [...out.flags, ...ext.flags]) f.userData.dyn = true; for (const g of [...sides, ...ext.towers, ...masts, ...out.sticks]) g.userData.dyn = true; for (const g of [...sides, ...ext.towers, ...masts]) mergeStatic(g); mergeStatic(S);
   // the players and coach standing at each bench are made when the bodies have come
   out.staff = () => { if (lean) return; for (const s of [0, 1]) { const z = (s ? 1 : -1) * (FIELD.W + 3.2); [[-9, 51], [-5, 74], [3, 22], [8, 96], [12, 0]].forEach(([x, n], i) => { const p = makePlayer(s, n, { coach: i === 4 }); p.g.position.set(x, 0, z); p.g.rotation.y = s ? Math.PI : 0; p.update(0.5 + i, 0); S.add(p.g); out.bench.push(p); }); } };
   // rain and snow: streaks falling round where you look from, on the field's own scale so a table has its own small storm

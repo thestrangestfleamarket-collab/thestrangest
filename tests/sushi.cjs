@@ -11,9 +11,12 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   const errs = [], miss = [];
   const open = async (q, init) => { const p = await b.newPage({ viewport: { width: 800, height: 450 } }); if (init) await p.addInitScript(init);
     p.on('pageerror', e => errs.push(e.message.slice(0, 300))); p.on('response', r => { if (r.status() === 404 && !/talk$|hear$|say$|log$|mind$|save$|load$|opacity_color|\/film\//.test(r.url())) miss.push(r.url().split('/').pop()); });
-    await p.goto(FILE + q); await p.waitForFunction('window.G && G.debug', null, { timeout: 240000 }); await p.waitForTimeout(3000); return p; };
+    p.on('response', r => { const m = /sushi-assets\/(cast|folk)\/(\w+)\.json/.exec(r.url()); if (m) (p.bodies ||= []).push(m[2]); });
+    await p.goto(FILE + q); await p.waitForFunction('window.G && G.debug', null, { timeout: 240000 }); p.early = (p.bodies || []).length; await p.waitForFunction('G.block && G.block.full && G.busk.cat', null, { timeout: 120000 }).catch(() => console.log('the regulars did not all come')); await p.waitForTimeout(3000); return p; };
   const p = await open('?desktop&nopost'); await p.waitForFunction('G.till && G.till.ready', null, { timeout: 180000 }).catch(() => console.log('the register model did not load'));
   ok(await p.evaluate(() => G.mode === 'desktop' && G.debug.PH.ready), 'the cart loads on a screen, its loose things on the physics engine');
+  { const n = new Set(p.bodies).size, all = fs.readdirSync(path.join(ROOT, 'sushi-assets/cast')).length + fs.readdirSync(path.join(ROOT, 'sushi-assets/folk')).length, head = fs.statSync(path.join(ROOT, 'sushi-assets/cast.json')).size;
+    ok(head < 200000 && p.bodies.includes('carving_chef') && p.bodies.includes('octobusk') && n >= 15 && n <= 20 && n < all, `each person is fetched when first needed: the start waits for none of them (cast.json ${head} bytes), then the cook, the corner's regulars and the next few passers-by come (${n} of ${all})`); }
   { const f = await p.evaluate(() => { const L = []; G.scene.traverse((o) => { if (o.isLight) L.push(o); }); let worst = 0, who = ''; const was = L.map((l) => l.intensity); G.frozen = true;
       for (let i = 0; i < 60; i++) { G.debug.tick(1 / 20); L.forEach((l, j) => { const a = was[j], b = l.intensity, d = Math.abs(b - a) / Math.max(0.05, a, b); if (d > worst) { worst = d; who = l.type + ' ' + (l.color && l.color.getHexString()); } was[j] = b; }); }
       G.frozen = false; return { worst: +worst.toFixed(3), who, easy: !!(G.set && G.set.easy), fill: G.city ? null : null }; });
@@ -319,7 +322,7 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     const openM = async (q) => { const pg = await b.newPage({ viewport: { width: 800, height: 450 } }); pg.on('pageerror', e => errs.push(e.message.slice(0, 300)));
       await pg.route('**/sushi/save', (r) => { try { store.run = JSON.parse(r.request().postData() || '{}'); store.saves++; } catch (e) { /* not a run */ } r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
       await pg.route('**/sushi/load', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ run: store.run }) }));
-      await pg.goto(FILE + q); await pg.waitForFunction('window.G && G.debug && G.till && G.till.ready', null, { timeout: 240000 }); await pg.waitForTimeout(2000);
+      await pg.goto(FILE + q); await pg.waitForFunction('window.G && G.debug && G.till && G.till.ready && G.block.full', null, { timeout: 240000 }); await pg.waitForTimeout(2000);
       await pg.evaluate(() => { const Items = G.debug.Items, TL = G.till, spot = (c) => G.cart.seatSpots[c.seat]; G.talk.live = false; G.talk.tts = false; G.frozen = true;
         const B = (window.BOT = { at: new Map() });
         B.drink = (c, k) => { const d = new Items.Drink(k); d.drink = k; const t = G.targets.find((t) => t.accepts(d) && t.getPos().distanceTo(spot(c)) < 0.05); if (t) t.receive(d); else d.remove(); };

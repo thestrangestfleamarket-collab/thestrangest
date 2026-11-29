@@ -38,30 +38,30 @@ export const POOLS = {
 // and anything that works at range reaches one tile further at targets below it.
 export const CLIMB = 1, REACH = 1;
 
-// A map's `look.base` is its bare ground ('grass' where not given, 'flag' or 'cave'), `grow` how overgrown its stone is `ivy` whether vines hang on what stands there, `shade` how much of the light what stands on it is in, `place` what is round the table (the hall where not given, 'jungle': jungle.js, or 'cavern': cavern.js); `budget` and `team` are a small table's own points and standing line-up.
+// A map's `look.base` is its bare ground ('grass' where not given, 'flag', 'forest' or 'cave'), `grow` how overgrown its stone is `ivy` whether vines hang on what stands there, `shade` how much of the light what stands on it is in, `place` what is round the table (the hall where not given, 'jungle': jungle.js, 'cavern': cavern.js or 'meadow': meadow.js, with `variant` its kind; a table with a place has no board: its ground lies on the place's); `budget` and `team` are a small table's own points and standing line-up.
 export const MAPS = {
   board: {
     name: 'The Green', info: 'Open grass: no ground rules, nine by eleven.',
-    cols: 9, rows: 11, zone: 3,
+    cols: 9, rows: 11, zone: 3, look: { place: 'meadow' },
   },
   firebreak: {
-    name: 'The Firebreak', info: 'A channel of lava cuts the field in two: three stone bridges, scorched banks, a steam vent at the middle crossing.',
-    cols: 9, rows: 11, zone: 3, look: { foot: { b: 'stone' } },
+    name: 'The Firebreak', info: 'Deep in the cave a channel of lava cuts the field in two: three stone bridges, scorched banks, a steam vent at the middle crossing.',
+    cols: 9, rows: 11, zone: 3, look: { base: 'cave', place: 'cavern', shade: 0.5, foot: { '.': 'stone', b: 'stone' } },
     tiles: ['.........', '.........', '.........', '.........', 'kkkkvkkkk', 'lbllbllbl', 'kkkkvkkkk', '.........', '.........', '.........', '.........'],
   },
   hall: {
-    name: 'The Pillared Hall', info: 'A ruined hall floor and seven broken pillars: nothing passes them, and they stop the axe.',
-    cols: 9, rows: 11, zone: 3, look: { base: 'flag', foot: { '.': 'stone' } },
+    name: 'The Pillared Hall', info: 'A ruined hall floor in the jungle and seven broken pillars: nothing passes them, and they stop the axe.',
+    cols: 9, rows: 11, zone: 3, look: { base: 'flag', grow: 3, ivy: true, place: 'jungle', foot: { '.': 'stone' } },
     tiles: ['.........', '.........', '.........', '.p..p..p.', '.........', '..p...p..', '.........', '.p..p..p.', '.........', '.........', '.........'],
   },
   ford: {
     name: 'Mirewater Ford', info: 'A slow river across the middle: wade it, or take one of the two dry causeways; brush on each bank, a rock midstream.',
-    cols: 9, rows: 11, zone: 3,
+    cols: 9, rows: 11, zone: 3, look: { place: 'meadow', variant: 'river' },
     tiles: ['.........', '.........', '.........', 'ffd...dff', 'ssdsssdss', 'ssdsrsdss', 'ssdsssdss', 'ffd...dff', '.........', '.........', '.........'],
   },
   temple: {
     name: 'The Vinefall Catacomb', info: 'A sunken temple the jungle has taken back: great trees all round, thick growth to push through, vine-hung pillars, walls and rocks round a flooded stair.',
-    cols: 9, rows: 11, zone: 3, look: { base: 'flag', grow: 5, ivy: true, place: 'jungle', foot: { '.': 'stone' } },
+    cols: 9, rows: 11, zone: 3, look: { base: 'forest', ivy: true, place: 'jungle', foot: { '.': 'leaves' } },
     tiles: ['r.......r', 'j.......j', 'rj.....jr', 'jx.j.j.xj', 'rj.p.p.jr', 'xj.sss.jx', 'rj.p.p.jr', 'jx.j.j.xj', 'rj.....jr', 'j.......j', 'r.......r'],
   },
   deep: {
@@ -71,7 +71,7 @@ export const MAPS = {
   },
   pit: {
     name: 'The Pit', info: 'A small table for a short match: seven by seven, twenty points, a fire pit in the middle.',
-    cols: 7, rows: 7, zone: 2, budget: 20,
+    cols: 7, rows: 7, zone: 2, budget: 20, look: { place: 'meadow' },
     team: [['bulwark', 3, 5], ['lancer', 2, 5], ['strider', 4, 5], ['slinger', 2, 6], ['mender', 4, 6]],
     tiles: ['.......', '.......', 'x.....x', '...l...', 'x.....x', '.......', '.......'],
   },

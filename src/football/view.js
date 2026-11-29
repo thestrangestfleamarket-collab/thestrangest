@@ -7,6 +7,7 @@ const TEAM = KIT, NUMS = [55, 66, 67, 72, 76, 12, 81, 84, 88, 44, 23], LINEMEN =
 const NOW = {}, FAST = { rate: 1.8 }, QUICK = { rate: 1.3 }, JUMP = { at: 0.25, rate: 1.4 }, STIFF = { at: 0.2, rate: 1.4 }, AX = new THREE.Vector3(), X1 = new THREE.Vector3(1, 0, 0);
 const M = new THREE.Matrix4(), B = new THREE.Matrix4(), T1 = new THREE.Matrix4(), R1 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3(), SP = new THREE.Sphere(), C = new THREE.Color();
 
+function mergeBoxes(list) { const pos = [], nor = [], idx = []; let off = 0; for (const g of list) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off); off += p.count; } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); o.setIndex(idx); return o; }
 function fieldTexture() {
   const K = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) ? 1 : 2, c = document.createElement('canvas'); c.width = 2048 * K; c.height = 912 * K; const g = c.getContext('2d'), px = c.width / 120,   // twice as fine on a screen
     X = (yd) => (yd + 60) * px, Z = (yd) => (yd + FIELD.W) * px;
@@ -59,9 +60,15 @@ export class View {
     this.phase = new Float32Array(22);
     // the scoreboard: one picture on three boards (behind each end zone and along the far side)
     const sc = this.sc = document.createElement('canvas'); sc.width = 1024; sc.height = 384; this.scTex = new THREE.CanvasTexture(sc); this.scTex.colorSpace = THREE.SRGBColorSpace; const sm = new THREE.MeshBasicMaterial({ map: this.scTex, fog: false });
-    this.boards = [[0, 15, -34, 0, 30], [100, 30, 0, -Math.PI / 2, 44], [-100, 30, 0, Math.PI / 2, 44]].map(([x, y, z, ry, w]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.375), sm); m.position.set(x, y, z); m.rotation.y = ry; W.add(m); return m; }); this.scKey = '';
+    this.boards = [[0, 15, -34, 0, 30], [112, 38, 0, -Math.PI / 2, 72], [-112, 38, 0, Math.PI / 2, 72]].map(([x, y, z, ry, w]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.375), sm); m.position.set(x, y, z); m.rotation.y = ry; W.add(m); return m; }); this.scKey = ''; this.tv = null; this.tvT = 0;
+    // the two big ones over the end stands are the stadium's televisions: a housing on two legs, a stack of speakers hung at each side, a row of lamps along the top
+    { const parts = [], lamps = [], bx = (w, h, d, x, y, z, to = parts) => to.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); bx(75, 30, 2.4, 0, 0, -1.3); bx(3, 26, 3, -22, -27, -1.4); bx(3, 26, 3, 22, -27, -1.4); bx(78, 1.6, 4, 0, 15.6, -1);
+      for (const s of [-1, 1]) for (let k = 0; k < 7; k++) parts.push(new THREE.BoxGeometry(4.2, 2.6, 3.2).rotateX(0.05 * k).translate(s * 41, 11 - k * 2.9, -0.4 + k * 0.12)); for (let k = -8; k <= 8; k++) bx(2.2, 1.1, 0.5, k * 4.3, 17, 0.2, lamps);
+      const body = mergeBoxes(parts), lamp = mergeBoxes(lamps), dark = new THREE.MeshLambertMaterial({ color: 0x15171b }); this.tvLamp = new THREE.MeshBasicMaterial({ color: 0x4a4d52, fog: false });
+      for (const b of this.boards.slice(1)) { const g = new THREE.Group(); g.position.copy(b.position); g.rotation.y = b.rotation.y; g.add(new THREE.Mesh(body, dark), new THREE.Mesh(lamp, this.tvLamp)); W.add(g); b.userData.frame = g; } }
   }
-  event(e, sim) { if (e.t === 'snap') { const c = sim.team(sim.poss).find(p => p.role === 'C'); this.snapFrom = c ? new THREE.Vector3(c.x, 0.35, c.z) : null; this.snapT = 0; }   // the snap is seen: the ball comes back from the center
+  event(e, sim) { const SHOW = { td: ['TOUCHDOWN!', 4.5], first: ['FIRST DOWN', 2.4], int: ['INTERCEPTED!', 3.2], fgood: ["IT'S GOOD!", 3.2], kickoff: ['KICKOFF', 2.2], flag: ['FLAG', 2.2], timeout: ['TIMEOUT', 2.2] }[e.t]; if (SHOW) { this.tv = { text: SHOW[0], dur: SHOW[1], team: e.t === 'int' ? 1 - sim.poss : sim.poss, kind: e.t }; this.tvT = 0; }
+    if (e.t === 'snap') { const c = sim.team(sim.poss).find(p => p.role === 'C'); this.snapFrom = c ? new THREE.Vector3(c.x, 0.35, c.z) : null; this.snapT = 0; }   // the snap is seen: the ball comes back from the center
     if (!this.fig) return; const f = e.t === 'throw' ? this.fig[sim.qb] : e.t === 'windup' ? this.fig[e.id] : null; if (!f) return; if (e.t === 'throw') { f.throw(); f.throwing = true; setTimeout(() => { f.throwing = false; }, 650); } else f.wind(); }
   // the players' bodies: until they arrive, and if they never do, the players are drawn as blocks
   async people() {
@@ -69,12 +76,18 @@ export class View {
     this.fig = []; for (let i = 0; i < 22; i++) { const f = makePlayer(i < 11 ? 0 : 1, NUMS[i % 11]); this.W.add(f.g); this.fig.push(f); }
     for (const m of [this.torso, this.helm, this.legs, this.arms]) m.visible = false; return true;
   }
-  score(sim) {
-    const mm = Math.floor(sim.clock / 60), ss = String(Math.floor(sim.clock % 60)).padStart(2, '0'), key = [sim.score, sim.q, mm, ss, sim.phase, sim.msg, sim.down, sim.los, sim.poss].join('|'); if (key === this.scKey) return; this.scKey = key;
+  // the scoreboard and the televisions' show: the score and the down at rest; after a touchdown, a first down, an interception or a kick, the word comes in over moving bands of that side's colour (drawn twelve times a second while it lasts)
+  score(sim, dt = 0) {
+    const mm = Math.floor(sim.clock / 60), ss = String(Math.floor(sim.clock % 60)).padStart(2, '0'); let show = this.tv; if (show) { this.tvT += dt; if (this.tvT > show.dur) show = this.tv = null; }
+    const key = [sim.score, sim.q, mm, ss, sim.phase, sim.msg, sim.down, sim.los, sim.poss, show ? Math.floor(this.tvT * 12) : -1].join('|'); if (key === this.scKey) return; this.scKey = key;
     const g = this.sc.getContext('2d'); g.fillStyle = '#0b0e14'; g.fillRect(0, 0, 1024, 384); g.textBaseline = 'middle'; g.textAlign = 'center';
     [0, 1].forEach(t => { const x = t ? 762 : 262; g.fillStyle = TEAM[t].css; g.fillRect(t ? 524 : 24, 20, 476, 150); g.fillStyle = '#fff'; g.font = '800 44px system-ui, sans-serif'; g.fillText(sim.names[t] + (sim.poss === t && sim.phase !== 'over' ? '  ●' : ''), x, 52); g.font = '900 96px system-ui, sans-serif'; g.fillText(String(sim.score[t]), x, 118); });
     g.fillStyle = '#ffe030'; g.font = '800 50px system-ui, sans-serif'; g.fillText(sim.phase === 'over' ? 'FINAL' : 'Q' + Math.min(4, sim.q) + '   ' + mm + ':' + ss + '   ' + sim.downText + '   ' + sim.yard, 512, 218);
-    g.fillStyle = '#fff'; g.font = '800 ' + (sim.msg.length > 30 ? 40 : 54) + 'px system-ui, sans-serif'; g.fillText(sim.phase === 'dead' || sim.phase === 'over' ? sim.msg : sim.phase === 'pre' && sim.play ? (sim.human[sim.poss] ? sim.play.name : sim.human[1 - sim.poss] ? sim.dplay.name : '') : '', 512, 310);
+    if (show) { const T = this.tvT, u = Math.min(1, T / 0.35), out = Math.min(1, Math.max(0, (show.dur - T) / 0.3)), ease = 1 - Math.pow(1 - u, 3), col = TEAM[show.team].css, y0 = 184, h = 200 * ease * out;
+      g.save(); g.beginPath(); g.rect(0, y0 + 100 - h / 2, 1024, h); g.clip(); g.fillStyle = col; g.fillRect(0, y0, 1024, 200); g.globalAlpha = 0.22; g.fillStyle = '#fff'; for (let i = -2; i < 12; i++) { const x = i * 110 + (T * 160) % 110; g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 50, y0); g.lineTo(x - 30, y0 + 200); g.lineTo(x - 80, y0 + 200); g.fill(); } g.globalAlpha = 1;
+      if (show.kind === 'td') for (let i = 0; i < 46; i++) { const fx = (i * 137.5) % 1024, fy = y0 + ((i * 53 + T * (90 + i % 5 * 30)) % 200); g.fillStyle = ['#ffe030', '#ffffff', '#ff7a30'][i % 3]; g.fillRect(fx, fy, 9, 5); }
+      const sc = 0.6 + 0.4 * ease + 0.03 * Math.sin(T * 5); g.translate(512 + (1 - ease) * 520, y0 + 100); g.scale(sc, sc); g.fillStyle = 'rgba(0,0,0,0.35)'; g.font = '900 120px system-ui, sans-serif'; g.fillText(show.text, 5, 7); g.fillStyle = '#fff'; g.fillText(show.text, 0, 0); g.restore(); }
+    else { g.fillStyle = '#fff'; g.font = '800 ' + (sim.msg.length > 30 ? 40 : 54) + 'px system-ui, sans-serif'; g.fillText(sim.phase === 'dead' || sim.phase === 'over' ? sim.msg : sim.phase === 'pre' && sim.play ? (sim.human[sim.poss] ? sim.play.name : sim.human[1 - sim.poss] ? sim.dplay.name : '') : '', 512, 310); }
     this.scTex.needsUpdate = true;
   }
   // the routes of the user's offense before the snap
@@ -119,6 +132,6 @@ export class View {
     this.rSpot.visible = !!o.spot; if (o.spot) { this.rSpot.position.x = o.spot.x; this.rSpot.position.z = o.spot.z; }
     const pass = o.targets; let k = 0; if (pass) for (const r of sim.team(sim.poss)) { if (!r.elig || k > 4) continue; const m = this.marks[k++], op = sim.open(r, 0.5); m.visible = true; m.position.set(r.x, 3.4 * big + (o.far ? Math.hypot(r.x - o.far.x, r.z - o.far.z) * 0.04 : 0), r.z); m.scale.setScalar(o.far ? 1 + Math.hypot(r.x - o.far.x, r.z - o.far.z) * 0.035 : 1.6); m.material.color.set(op > 3.5 ? 0x30e060 : op > 2 ? 0xffd030 : 0xff4030); }
     for (; k < 5; k++) this.marks[k].visible = false;
-    this.score(sim);
+    this.score(sim, dt); for (const b of this.boards.slice(1)) b.userData.frame.visible = b.visible; if (o.night !== undefined) this.tvLamp.color.set(o.night > 0.3 ? 0xfff6dc : 0x4a4d52);
   }
 }

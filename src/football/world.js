@@ -82,19 +82,20 @@ export function buildWorld(scene, W, o = {}) {
   const NS = lean ? 90 : 220, hp = new Float32Array(NS * 3), hc = new Float32Array(NS * 3), hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('color', new THREE.BufferAttribute(hc, 3).setUsage(THREE.DynamicDrawUsage));
   const hm = new THREE.PointsMaterial({ map: dot(true), size: 0.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), splash = new THREE.Points(hg, hm); splash.frustumCulled = false; splash.visible = false; W.add(splash);
   // what lies on the field: snow that gathers, thinner where the game is played, and the wet's dark and its shine under the sun, the moon and the four banks of lamps (one sheet, drawn only when there is any)
-  const CU = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), fogSun: { value: AIR.sun }, fogSunC: { value: AIR.sunC }, fogMist: { value: AIR.mist }, uSnow: { value: 0 }, uWet: { value: 0 }, uSnowC: { value: new THREE.Color(0xf2f6fa) }, uL: { value: new THREE.Vector3(0, 1, 0) }, uLC: { value: new THREE.Color() }, uLampC: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() } };
+  const CU = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), fogSun: { value: AIR.sun }, fogSunC: { value: AIR.sunC }, fogMist: { value: AIR.mist }, uSnow: { value: 0 }, uWet: { value: 0 }, uSnowC: { value: new THREE.Color(0xf2f6fa) }, uL: { value: new THREE.Vector3(0, 1, 0) }, uLC: { value: new THREE.Color() }, uLampC: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSnowT: { value: null } }; { const t = new THREE.TextureLoader().load('/football-assets/tex/snow.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; CU.uSnowT.value = t; }
   const cover = new THREE.Mesh(new THREE.PlaneGeometry(132, FIELD.W * 2 + 12).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: CU, fog: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vP; void main(){ vP = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      uniform float uSnow, uWet; uniform vec3 uSnowC, uL, uLC, uLampC, uEye; varying vec3 vP;
+      uniform float uSnow, uWet; uniform vec3 uSnowC, uL, uLC, uLampC, uEye; uniform sampler2D uSnowT; varying vec3 vP;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main(){ float n = vn(vP.xz * 0.35) * 0.6 + vn(vP.xz * 1.7) * 0.4, played = 1.0 - 0.25 * (1.0 - smoothstep(6.0, 24.0, abs(vP.z))) * (1.0 - smoothstep(48.0, 62.0, abs(vP.x)));
-        float a = min(1.0, uSnow * 1.25) * played * (0.45 + 0.55 * smoothstep(1.0 - uSnow * 0.9, 1.7 - uSnow * 0.9, n + 0.5)) * 0.8; vec3 col = uSnowC * (0.9 + 0.1 * n) * a;
+        float a = min(1.0, uSnow * 1.25) * played * (0.45 + 0.55 * smoothstep(1.0 - uSnow * 0.9, 1.7 - uSnow * 0.9, n + 0.5)) * 0.8; vec3 lie = texture2D(uSnowT, vP.xz * 0.22).rgb * 0.6 + texture2D(uSnowT, vP.zx * 0.037 + 0.3).rgb * 0.4; vec3 col = uSnowC * (lie / 0.58) * (0.94 + 0.06 * n) * a;   // photographed lying snow, at two sizes
         if (uWet > 0.01) { vec3 V = normalize(uEye - vP), N = normalize(vec3((n - 0.5) * 0.16, 1.0, (vn(vP.zx * 1.3) - 0.5) * 0.16)), R = reflect(-V, N); float w = uWet * (1.0 - a);
           vec3 s = uLC * pow(max(dot(R, uL), 0.0), 48.0);
           for (int i = 0; i < 4; i++) { vec3 lp = vec3(i < 2 ? 100.0 : -100.0, 47.0, (i == 0 || i == 2) ? 78.0 : -78.0); s += uLampC * pow(max(dot(R, normalize(lp - vP)), 0.0), 70.0); }
-          col += s * w * (0.5 + n); a += (1.0 - a) * 0.3 * uWet; }
+          col += s * w * (0.5 + n); a += (1.0 - a) * 0.3 * uWet;
+          float pud = smoothstep(0.56, 0.7, vn(vP.xz * 0.16) * 0.7 + vn(vP.zx * 0.55) * 0.3) * w, fr = 0.06 + 0.94 * pow(1.0 - max(V.y, 0.0), 4.0); col += fogColor * fr * pud * 0.9 + s * pud; a += (1.0 - a) * pud * (0.35 + 0.5 * fr); }   // standing water: it mirrors the sky, more at a low angle
         gl_FragColor = vec4(col / max(a, 0.001), a);
         #include <fog_fragment>
         gl_FragColor.rgb *= a;

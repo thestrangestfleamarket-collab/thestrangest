@@ -11,8 +11,8 @@ const KINDS = {
   // vehicles
   MTNK: { file: 'ally', size: 30, ...TANK }, HTNK: { file: 'ally', size: 40, ...TANK }, LTNK: { file: 'foe', size: 28, ...TANK },
   FTNK: { file: 'ftnk', size: 28, tint: 0.2, yaw: -Q }, STNK: { file: 'stnk', size: 26, tint: 0.15 }, ARTY: { file: 'arty', size: 30, tint: 0.3, yaw: Math.PI },
-  MCV: { file: 'truck', size: 40, tint: 0.35 }, HARV: { file: 'harv', size: 38, tint: 0.3 }, APC: { file: 'apc', size: 28, tint: 0.35 },
-  JEEP: { file: 'jeep', size: 22, tint: 0.35, yaw: Q }, BGGY: { file: 'bggy', size: 20, tint: 0.4 }, MLRS: { file: 'truck', size: 30, tint: 0.35 }, MSAM: { file: 'truck', size: 30, tint: 0.35 },
+  MCV: { file: 'mcv', size: 42, tint: 0.25 }, HARV: { file: 'harv', size: 38, tint: 0.3 }, APC: { file: 'apc', size: 28, tint: 0.35 },
+  JEEP: { file: 'jeep', size: 22, tint: 0.35, yaw: Q }, BGGY: { file: 'bggy', size: 20, tint: 0.4 }, MLRS: { file: 'mlrs', size: 34, tint: 0.2 }, MSAM: { file: 'msam', size: 38, tint: 0.2, yaw: Q },
   BIKE: { file: 'bike', size: 14, tint: 0.3, yaw: Math.PI }, BOAT: { file: 'boat', size: 44, tint: 0.15 }, LST: { file: 'lst', size: 40, tint: 0.2, yaw: -Q },
   // aircraft
   HELI: { file: 'heli', size: 30, tint: 0.2, air: true }, ORCA: { file: 'orca', size: 30, tint: 0.2, air: true }, TRAN: { file: 'tran', size: 40, tint: 0.3, air: true },

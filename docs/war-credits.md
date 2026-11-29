@@ -48,5 +48,8 @@ Fetched and slimmed by `node tools/war-models.cjs` from the list in `tools/war-m
 | Hovercraft (an amphibious carrier) | `m/lst.glb` | "Amphibious Troop Transport LVTP-7 Low Poly", Machine Meza (maurib98) | 51033edf2c764a1092cf497538df9a84 |
 | Recon bike | `m/bike.glb` | "Harley styled motorcycle - Minecraft", Sprint (Sprintpt) | 3e6f9b9cbaec41dfa411696177759431 |
 | Obelisk | `m/obli.glb` | "obelisk stylized", MattDonlan (MattDonlan) | 3f3ba2b746044e1ab84a272805e4688f |
+| Construction vehicle (MCV) | `m/mcv.glb` | "Kamaz 5330", Brout (davidbroutian) | e86a62f4b8c84e03b2c6e32c51474bc7 |
+| Rocket launcher | `m/mlrs.glb` | "BM-21 GRAD (LOW POLY)", LM3D (lm9241221) | 0a358a81e71140d7b0446c2fb25291cc |
+| Missile launcher | `m/msam.glb` | "ISKANDER", dofash_76 (dofash_76) | 244b511ee2ca4f3794d118b872ee229c |
 
 It draws with three.js (MIT), put in the page by the build.

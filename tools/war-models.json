@@ -281,5 +281,35 @@
   "id": "3f3ba2b746044e1ab84a272805e4688f",
   "path": "glbs/000-085/3f3ba2b746044e1ab84a272805e4688f.glb",
   "tex": 512
+ },
+ "mcv": {
+  "title": "Kamaz 5330",
+  "by": "Brout",
+  "user": "davidbroutian",
+  "licence": "CC BY 4.0",
+  "id": "e86a62f4b8c84e03b2c6e32c51474bc7",
+  "path": "glbs/000-116/e86a62f4b8c84e03b2c6e32c51474bc7.glb",
+  "tex": 512
+ },
+ "mlrs": {
+  "title": "BM-21 GRAD (LOW POLY)",
+  "by": "LM3D",
+  "user": "lm9241221",
+  "licence": "CC BY 4.0",
+  "id": "0a358a81e71140d7b0446c2fb25291cc",
+  "path": "glbs/000-050/0a358a81e71140d7b0446c2fb25291cc.glb",
+  "tex": 512,
+  "drop": [
+   0
+  ]
+ },
+ "msam": {
+  "title": "ISKANDER",
+  "by": "dofash_76",
+  "user": "dofash_76",
+  "licence": "CC BY 4.0",
+  "id": "244b511ee2ca4f3794d118b872ee229c",
+  "path": "glbs/000-156/244b511ee2ca4f3794d118b872ee229c.glb",
+  "tex": 512
  }
 }

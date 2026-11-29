@@ -1,11 +1,12 @@
-// fetches and slims WAR TABLE's own models: node tools/war-models.cjs [name ...]  ->  data/war/m/*.glb (each model as it comes, its pictures made 512 px or less, JPEG unless they have see-through parts); the models as they come are kept in data/full/war/src/ (fetched when missing from Objaverse's copy of Sketchfab). Credits: docs/war-credits.md
+// fetches and slims WAR TABLE's own models: node tools/war-models.cjs [name ...]  ->  data/war/m/*.glb (each model as it comes but for a display stand named in `drop`, its pictures made 512 px or less, JPEG unless they have see-through parts); the models as they come are kept in data/full/war/src/ (fetched when missing from Objaverse's copy of Sketchfab). Credits: docs/war-credits.md
 const fs = require('fs'), path = require('path'), https = require('https'), sharp = require('sharp');
 const ROOT = path.resolve(__dirname, '..'), HF = 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/';
 const LIST = JSON.parse(fs.readFileSync(path.join(__dirname, 'war-models.json'), 'utf8'));
 const get = (url, to) => new Promise((res, rej) => https.get(url, r => { if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) return get(new URL(r.headers.location, url).href, to).then(res, rej); if (r.statusCode !== 200) return rej(new Error(url + ' ' + r.statusCode)); const f = fs.createWriteStream(to); r.pipe(f); f.on('finish', () => f.close(res)); }).on('error', rej));
 
-async function slim(buf, max) {
+async function slim(buf, max, drop) {
   const jl = buf.readUInt32LE(12), json = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8')), bin = buf.subarray(20 + jl + 8, 20 + jl + 8 + buf.readUInt32LE(20 + jl));
+  for (const n of json.nodes || []) if (drop && drop.includes(n.mesh)) delete n.mesh;   // a model's own display stand
   const views = json.bufferViews || [], chunks = views.map(v => bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength));
   for (const img of json.images || []) {
     if (img.bufferView === undefined) continue;
@@ -30,7 +31,7 @@ async function slim(buf, max) {
     if (only.length && !only.includes(name)) continue;
     const src = path.join(ROOT, 'data/full/war/src', name + '.glb');
     if (!fs.existsSync(src)) await get(HF + m.path, src);
-    const out = await slim(fs.readFileSync(src), m.tex || 512);
+    const out = await slim(fs.readFileSync(src), m.tex || 512, m.drop);
     fs.writeFileSync(path.join(ROOT, 'data/war/m', name + '.glb'), out);
     console.log(name.padEnd(8), (fs.statSync(src).size / 1e6).toFixed(1).padStart(5), 'MB ->', (out.length / 1024).toFixed(0).padStart(5), 'KB  ', m.title);
   }

@@ -82,6 +82,7 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
           k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
@@ -348,6 +349,10 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' duel')
         run: node tests/duel.cjs dist/duel.html
+      - name: War Table (the strategy game at /war; the data reader, the engine's interface, the page with no data on a screen and in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' war')
+        run: node tests/war.cjs dist/war.html
       - name: Giant (Manhattan at /giant; the island and a landmark in place, a building and a tree brought down, the frame's cost held, then a fist in an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' giant')

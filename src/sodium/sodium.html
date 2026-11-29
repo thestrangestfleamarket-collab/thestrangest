@@ -1,0 +1,202 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><title>Sodium Loop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one full-bleed night scene; instruments sit in the four corners like dash fittings, panels are dispatch dockets. */
+:root {
+  color-scheme: dark;
+  --ink: #091012; --panel: rgba(11, 19, 21, .84); --panel-solid: #0e1719; --line: #2a3b3d;
+  --sodium: #ffb04a; --mercury: #8fdcd0; --paper: #ebe4d2; --mute: #8fa09d; --signal: #ff6a4a;
+  --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px));
+  --gt: calc(env(safe-area-inset-top, 0px) + 14px); --gb: calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--paper); font-family: var(--body); font-size: 14px; line-height: 1.45; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--mercury); outline-offset: 2px; }
+.label { font-family: var(--data); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.chip { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 7px 11px; font-family: var(--data); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; backdrop-filter: blur(6px); }
+.chip:hover { border-color: var(--mercury); }
+.chip[aria-pressed="true"] { color: var(--ink); background: var(--mercury); border-color: var(--mercury); }
+
+#boot { position: fixed; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; background: var(--ink); padding-left: var(--gl); padding-right: var(--gr); }
+#boot h1, .brand h1 { font-family: var(--display); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; line-height: .9; margin: 0; }
+#boot h1 { font-size: clamp(54px, 12vw, 120px); color: var(--sodium); }
+#bootMsg { font-family: var(--data); font-size: 12px; letter-spacing: .1em; color: var(--mute); text-transform: uppercase; }
+
+.corner { position: fixed; display: flex; gap: 8px; z-index: 3; }
+.tl { top: var(--gt); left: var(--gl); flex-direction: column; align-items: flex-start; }
+.tr { top: var(--gt); right: var(--gr); align-items: flex-start; }
+.brand h1 { font-size: 30px; color: var(--sodium); }
+.brand .label { margin-top: 7px; text-shadow: 0 1px 6px #000; }
+
+/* ---------- selector */
+#select { position: fixed; inset: 0; pointer-events: none; z-index: 2; display: grid; grid-template-columns: minmax(0, 290px) 1fr minmax(0, 310px); grid-template-rows: 1fr auto; gap: 14px; padding: calc(var(--gt) + 62px) var(--gr) var(--gb) var(--gl); }
+#select > * { pointer-events: auto; }
+.docket { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sodium); backdrop-filter: blur(8px); padding: 14px; align-self: start; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.docket.cars { grid-column: 3; border-top-color: var(--mercury); }
+.docket h2 { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .05em; text-transform: uppercase; margin: 0; line-height: 1; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.opt { text-align: left; background: transparent; border: 1px solid var(--line); border-radius: 2px; padding: 10px 11px; display: grid; gap: 3px; min-width: 0; }
+.opt:hover { border-color: var(--mute); }
+.opt[aria-pressed="true"] { border-color: var(--sodium); background: rgba(255, 176, 74, .09); }
+.cars .opt[aria-pressed="true"] { border-color: var(--mercury); background: rgba(143, 220, 208, .08); }
+.opt b { font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.05; }
+.opt .blurb { font-size: 12.5px; color: #b9c2bd; }
+.bars { display: grid; grid-template-columns: auto 1fr auto 1fr auto 1fr; gap: 4px 6px; align-items: center; margin-top: 3px; }
+.bar { height: 5px; background: var(--line); position: relative; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--mercury); }
+.paints { display: flex; gap: 8px; align-items: center; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); padding: 0; }
+.swatch[aria-pressed="true"] { border-color: var(--paper); box-shadow: 0 0 0 2px var(--ink) inset; }
+.go { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: center; }
+#start, .primary { background: var(--sodium); color: #1a1206; border: 0; border-radius: 2px; padding: 13px 30px; font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: .08em; text-transform: uppercase; }
+#start:hover, .primary:hover { background: #ffc673; }
+.keys { font-family: var(--data); font-size: 11px; color: var(--mute); letter-spacing: .04em; background: var(--panel); padding: 6px 10px; border: 1px solid var(--line); }
+.keys kbd { font: inherit; color: var(--paper); }
+
+/* ---------- drive HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+#hud > * { position: absolute; }
+#next { top: var(--gt); left: 50%; transform: translateX(-50%); text-align: center; background: var(--panel); border: 1px solid var(--line); padding: 7px 16px 8px; backdrop-filter: blur(6px); max-width: calc(100% - 260px); }
+#dropName { font-family: var(--display); font-weight: 800; font-size: 21px; letter-spacing: .05em; text-transform: uppercase; line-height: 1.05; }
+#dropDist { font-family: var(--data); font-size: 12px; color: var(--mercury); font-variant-numeric: tabular-nums; }
+#radio { left: var(--gl); bottom: calc(var(--gb) + 148px); width: min(300px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--mercury); padding: 9px 12px 10px; backdrop-filter: blur(6px); transition: opacity .5s; }
+#radio.quiet { opacity: .0; }
+#radioText { font-size: 13px; margin-top: 3px; }
+#map { left: var(--gl); bottom: var(--gb); width: 136px; height: 136px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); }
+#dash { right: var(--gr); bottom: var(--gb); display: grid; justify-items: end; gap: 6px; }
+#gauge { width: 150px; height: 150px; }
+#timer { font-family: var(--data); font-weight: 600; font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1; color: var(--paper); text-shadow: 0 1px 8px #000; }
+#timer.low { color: var(--signal); }
+#pips { display: flex; gap: 5px; }
+#pips i { width: 16px; height: 6px; background: var(--line); border: 1px solid #3c5356; }
+#pips i.on { background: var(--mercury); border-color: var(--mercury); box-shadow: 0 0 8px var(--mercury); }
+#hint { left: 50%; top: 24%; transform: translateX(-50%); font-family: var(--display); font-weight: 800; font-size: clamp(22px, 5vw, 40px); letter-spacing: .06em; text-transform: uppercase; color: var(--sodium); text-shadow: 0 2px 18px #000; text-align: center; width: calc(100% - 32px); opacity: 0; transition: opacity .35s; }
+#hint.show { opacity: 1; }
+
+#overlay { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(5, 9, 10, .72); padding: 20px var(--gr) 20px var(--gl); }
+#overlay .docket { width: min(440px, 100%); align-self: center; gap: 14px; }
+#ovTitle { font-size: 40px; }
+#ovBody { margin: 0; color: #cfd6cf; }
+#ovBody b { color: var(--sodium); font-family: var(--data); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 2px; padding: 12px 18px; font-family: var(--data); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.ghost:hover { border-color: var(--paper); }
+#btnVR { background: var(--panel); border-color: var(--mercury); color: var(--mercury); padding: 15px 20px; }
+#vrNote { display: block; }
+#vrNote[hidden] { display: none; }
+
+#touch { position: fixed; inset: auto 0 0 0; z-index: 4; display: none; justify-content: space-between; padding: 0 var(--gr) calc(var(--gb) + 4px) var(--gl); pointer-events: none; }
+#touch div { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
+#touch button { width: 64px; height: 64px; border-radius: 50%; background: rgba(11, 19, 21, .6); border: 1px solid var(--mute); font-family: var(--data); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; touch-action: none; }
+#touch button.held { background: var(--mercury); color: var(--ink); }
+#touch #tGas { width: 76px; height: 76px; border-color: var(--sodium); }
+
+@media (pointer: coarse) {
+  #touch.live { display: flex; }
+  #btnBloom, .keys { display: none; }
+  #radio { bottom: auto; top: calc(var(--gt) + 64px); }
+  #map { bottom: auto; top: calc(var(--gt) + 64px); left: auto; right: var(--gr); width: 96px; height: 96px; }
+  #dash { bottom: calc(var(--gb) + 92px); }
+  #gauge { width: 104px; height: 104px; }
+}
+@media (max-width: 860px) {
+  #select { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto; align-content: end; gap: 10px; padding-top: calc(var(--gt) + 56px); }
+  .docket { grid-row: 2; padding: 10px; gap: 8px; align-self: end; max-height: 46vh; overflow-y: auto; }
+  .docket.cars { grid-column: 2; }
+  .opt .blurb, .docket > .label, .bars { display: none; }
+  .opt b { font-size: 16px; }
+  .go { grid-row: 3; }
+  #start { font-size: 20px; padding: 11px 24px; }
+  .brand h1 { font-size: 22px; } .brand .label { display: none; }
+}
+@media (max-width: 600px) {
+  .chip { padding: 6px 8px; font-size: 10px; }
+  .driving .brand h1 { font-size: 17px; margin-top: 4px; }
+  #next { top: calc(var(--gt) + 38px); left: var(--gl); right: var(--gr); transform: none; max-width: none; padding: 5px 10px 6px; }
+  #dropName { font-size: 18px; }
+  #radio { bottom: auto; top: calc(var(--gt) + 108px); width: auto; right: calc(var(--gr) + 98px); }
+  #map { bottom: auto; top: calc(var(--gt) + 108px); left: auto; right: var(--gr); width: 88px; height: 88px; }
+  #touch div { gap: 8px; } #touch button { width: 56px; height: 56px; } #touch #tGas { width: 68px; height: 68px; }
+  #dash { bottom: calc(var(--gb) + 84px); }
+}
+@media (max-height: 480px) {
+  .brand .label, #map { display: none; }
+  .driving .brand h1 { font-size: 18px; }
+  #next { top: var(--gt); padding: 4px 12px 5px; max-width: 46%; } #dropName { font-size: 17px; }
+  #radio { bottom: auto; top: calc(var(--gt) + 40px); width: 240px; padding: 6px 10px; } #radioText { font-size: 12px; }
+  #dash { bottom: auto; top: calc(var(--gt) + 40px); } #gauge { width: 84px; height: 84px; } #timer { font-size: 24px; }
+  #touch button { width: 56px; height: 56px; } #touch #tGas { width: 66px; height: 66px; }
+  .docket { max-height: 52vh; } #select { padding-top: calc(var(--gt) + 34px); }
+}
+@media (prefers-reduced-motion: reduce) { #radio, #hint { transition: none; } }
+</style>
+
+<canvas id="stage" aria-label="Sodium Loop game view"></canvas>
+
+<div class="corner tl">
+  <div class="brand"><h1>Sodium Loop</h1><div class="label" id="ward">Halden relay dispatch · night shift</div></div>
+</div>
+<div class="corner tr">
+  <button class="chip" id="btnCam" hidden>Cab view</button>
+  <button class="chip" id="btnBloom" aria-pressed="true">Glow</button>
+  <button class="chip" id="btnSound" aria-pressed="true">Sound</button>
+  <button class="chip" id="btnPause" hidden>Pause</button>
+</div>
+
+<div id="select" hidden>
+  <section class="docket">
+    <div class="label">Docket 1 · who signs for the cells</div>
+    <h2>Driver</h2>
+    <div class="opts" id="drivers"></div>
+    <div class="label">Drag the street to turn them round</div>
+  </section>
+  <section class="docket cars">
+    <div class="label">Docket 2 · motor pool</div>
+    <h2>Vehicle</h2>
+    <div class="opts" id="cars"></div>
+    <div class="paints" id="paints"><span class="label">Paint</span></div>
+  </section>
+  <div class="go">
+    <button id="start">Start the shift</button>
+    <button class="ghost" id="btnVR" hidden>Drive in VR</button>
+    <div class="keys"><kbd>W A S D</kbd> / arrows drive · <kbd>Space</kbd> handbrake · <kbd>C</kbd> cab view · <kbd>R</kbd> back on the road · <kbd>P</kbd> pause</div>
+    <div class="keys" id="vrNote" hidden>VR cannot start inside this embedded page. Open the hosted copy of the game in the Quest browser.</div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="next"><div class="label">Next cabinet</div><div id="dropName">—</div><div id="dropDist">0 m</div></div>
+  <div id="hint"></div>
+  <div id="radio" class="quiet"><div class="label" id="radioWho">Halden dispatch</div><div id="radioText"></div></div>
+  <canvas id="map" width="272" height="272" aria-label="Route map"></canvas>
+  <div id="dash">
+    <div id="pips" aria-label="Cells delivered"></div>
+    <div id="timer">0:00</div>
+    <canvas id="gauge" width="300" height="300" aria-label="Speed"></canvas>
+  </div>
+</div>
+
+<div id="touch">
+  <div><button id="tL">Left</button><button id="tR">Right</button></div>
+  <div><button id="tHand">Slide</button><button id="tBrake">Brake</button><button id="tGas">Go</button></div>
+</div>
+
+<div id="overlay" hidden>
+  <section class="docket">
+    <div class="label" id="ovLabel">Shift report</div>
+    <h2 id="ovTitle">Paused</h2>
+    <p id="ovBody"></p>
+    <div class="row"><button class="primary" id="ovPrimary">Resume</button><button class="ghost" id="ovSecondary">Back to the depot</button></div>
+  </section>
+</div>
+
+<div id="boot"><h1>Sodium Loop</h1><div id="bootMsg">Surveying the loop…</div></div>
+
+<script>__SODIUM__</script>
+</body></html>

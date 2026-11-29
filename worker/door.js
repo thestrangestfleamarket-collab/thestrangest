@@ -178,6 +178,9 @@ export default {
     // SENSOR TAG (src/tag/): its own page at /tag, to anyone with the link; its one public room is the Tag Durable Object
     if ((request.method === "GET" || request.method === "HEAD") && p === "/tag") return page(env, url, "/tag", request, "no-cache");
     if (p === "/tag/") return Response.redirect(url.origin + "/tag" + url.search, 301);
+    // THE MARKET IN MINIATURE (src/mini/): the section as a small model on a table, in passthrough or on a screen, its own page at /mini, to anyone with the link; its model under /mini-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mini") return page(env, url, "/mini", request, "no-cache");
+    if (p === "/mini/") return Response.redirect(url.origin + "/mini" + url.search, 301);
     // BALL (src/ball/): its own page at /ball, to anyone with the link; its surfaces under /ball-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ball") return page(env, url, "/ball", request, "no-cache");
     if (p === "/ball/") return Response.redirect(url.origin + "/ball" + url.search, 301);
@@ -199,6 +202,12 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
+    if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);
+    // TABLETOP FRONTLINE (src/frontline/): its own page at /frontline, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/frontline") return page(env, url, "/frontline", request, "no-cache");
+    if (p === "/frontline/") return Response.redirect(url.origin + "/frontline" + url.search, 301);
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);

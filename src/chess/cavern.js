@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const A = '/chess-assets/', GROUND = -0.34, RX = 36, RY = 25, RZ = 42, CY = GROUND + 1.5;
+const A = '/chess-assets/', GROUND = -0.03, RX = 36, RY = 25, RZ = 42, CY = GROUND + 1.5;
 const rnd = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const hash = (i, j, k) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1440662683) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = x - i, b = y - j, c = z - k, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b), u = c * c * (3 - 2 * c), m = (p, q, r) => p + (q - p) * r;

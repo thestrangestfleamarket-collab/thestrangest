@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <title>Ring Fighter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0d17;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(15, 20, 35, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 16px 20px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      max-width: 440px;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 6px; color: #ff4757; }
+    p { font-size: 0.9rem; color: #cbd5e1; line-height: 1.4; }
+    .row { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
+    input {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      width: 140px;
+    }
+    button {
+      background: #ff4757;
+      color: #fff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    button:hover:not(:disabled) { background: #ff6b81; transform: translateY(-1px); }
+    button:disabled { background: #475569; cursor: not-allowed; opacity: 0.7; }
+    #vr-btn {
+      background: #2ed573;
+      color: #0b0d17;
+      font-size: 1.1rem;
+      padding: 14px 24px;
+    }
+    #vr-btn:hover:not(:disabled) { background: #7bed9f; }
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 700px;
+      margin: 0 auto;
+      gap: 20px;
+    }
+    .hp-box {
+      flex: 1;
+      background: rgba(15, 20, 35, 0.8);
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .hp-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; font-weight: 600; }
+    .hp-track { height: 12px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+    .hp-fill { height: 100%; width: 100%; transition: width 0.15s; }
+    #status-banner {
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div>
+      <div id="hud">
+        <div class="hp-box">
+          <div class="hp-label"><span id="p1-name">BLUE CORNER</span><span id="p1-hp-text">100</span></div>
+          <div class="hp-track"><div id="p1-hp" class="hp-fill" style="background:#3742fa;"></div></div>
+        </div>
+        <div class="hp-box">
+          <div class="hp-label"><span id="p2-name">RED CORNER</span><span id="p2-hp-text">100</span></div>
+          <div class="hp-track"><div id="p2-hp" class="hp-fill" style="background:#ff4757;"></div></div>
+        </div>
+      </div>
+      <div id="status-banner">Connecting...</div>
+    </div>
+
+    <div class="panel">
+      <h1>VR 1v1 RING FIGHTER</h1>
+      <p id="conn-info">Status: Initializing...</p>
+      <p style="margin-top:6px; font-size:0.8rem; color:#94a3b8;">
+        <b>Quest 3:</b> Punch hard to deal damage. Hold gloves near face/chest to block. Left stick moves, right stick turns.<br/>
+        <b>PC Mode:</b> Click canvas to lock mouse, WASD to move, Left/Right click to punch, Space to guard.
+      </p>
+      <div class="row">
+        <input id="room-input" type="text" value="public" placeholder="Room name" />
+        <button id="join-btn">Switch Room</button>
+        <button id="vr-btn" disabled>Checking VR...</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">__BOX__</script>
+</body>
+</html>

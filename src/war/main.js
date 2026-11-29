@@ -42,13 +42,36 @@ async function hostedFiles() {
   return files;
 }
 
+// the freeware disc, read in parts through the website from the Internet Archive: only the files the game needs, never its music
+async function fetchedFiles() {
+  const DISC = Q.get('disc') || '/war/disc', PART = 4 << 20;
+  let got = 0;
+  const read = async (o, n) => {
+    const out = new Uint8Array(n);
+    for (let at = 0; at < n; at += PART) {
+      const len = Math.min(PART, n - at);
+      let r = null;
+      for (let tries = 0; tries < 3 && !(r && r.status === 206); tries++) r = await fetch(DISC, { headers: { range: `bytes=${o + at}-${o + at + len - 1}` } }).catch(() => null);
+      if (!r || r.status !== 206) throw new Error('the game data could not be fetched');
+      out.set(new Uint8Array(await r.arrayBuffer()).subarray(0, len), at);
+      got += len; status(`Getting the game: ${(got / 1048576).toFixed(0)} MB`);
+    }
+    return out;
+  };
+  status('Getting the game…');
+  return keep(await collectGameData([{ name: 'GDI95.ISO', size: 0, read }], () => {}, ['SCORES.MIX']), 'The game data came incomplete.');
+}
+
 async function importFiles(list) {
   const sources = [...list].map((f) => ({ name: f.name, path: f.webkitRelativePath || f.name, size: f.size, read: async (o, n) => new Uint8Array(await f.slice(o, o + n).arrayBuffer()) }));
   if (!sources.length) return null;
   status('Reading…');
-  const files = await collectGameData(sources, status);
+  return keep(await collectGameData(sources, status), 'Not enough to play.');
+}
+
+async function keep(files, why) {
   const missing = missingFiles(files);
-  if (missing.length) { status(`Not enough to play. Still missing: ${missing.join(', ')}. A disc image (GDI95.ISO or NOD95.ISO) has everything.`, true); return null; }
+  if (missing.length) { status(`${why} Still missing: ${missing.join(', ')}.`, true); return null; }
   await idb('readwrite', (tx) => { const s = tx.objectStore('files'); s.clear(); for (const [k, v] of files) s.put(new Blob([v]), k); }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
   return files;
@@ -463,7 +486,8 @@ async function init() {
   $('forget').onclick = async () => { await idb('readwrite', (tx) => tx.objectStore('files').clear()); location.reload(); };
 
   try {
-    const files = (await hostedFiles()) || (await storedFiles());
+    let files = (await hostedFiles()) || (await storedFiles());
+    if (!files && !Q.has('nodisc')) files = await fetchedFiles().catch((e) => { status(e.message + '. You can use your own copy instead.', true); return null; });
     if (files) await boot(files); else $('data').hidden = false;
   } catch (e) { console.error(e); $('data').hidden = false; status('Could not start: ' + e.message, true); }
   if (Q.has('play') && G.engine) begin(Q.get('side') || 'GDI', +Q.get('play') || 1, null);

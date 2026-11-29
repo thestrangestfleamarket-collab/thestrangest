@@ -15,7 +15,7 @@ export class Scenery {
       const k = at(x, y), r = rnd(x, y);
       if (k === 3) {
         // rock: most cells carry a boulder, turned and sized by where they are
-        if (r < 0.7) this.items.push({ ...ROCKS[Math.floor(rnd(x, y, 1) * ROCKS.length)], x: (x + 0.2 + rnd(x, y, 2) * 0.6) * CELL, y: (y + 0.2 + rnd(x, y, 3) * 0.6) * CELL, yaw: r * 20, cx: x, cy: y });
+        if (r < 0.4) this.items.push({ ...ROCKS[Math.floor(rnd(x, y, 1) * ROCKS.length)], x: (x + 0.2 + rnd(x, y, 2) * 0.6) * CELL, y: (y + 0.2 + rnd(x, y, 3) * 0.6) * CELL, yaw: r * 20, cx: x, cy: y });
       } else if (k === 0 && r < 0.05) {
         // open ground: now and then a sapling or a dead tree, but not beside a road, the shore or a wall of rock, where units pass close
         let clear = true;
@@ -38,9 +38,8 @@ export class Scenery {
   /** table: for the ground's height, what is seen and its size; dt in seconds */
   draw(table, dt) {
     for (const it of this.items) {
-      if (!table.seen(it.cx + table.map.x, it.cy + table.map.y)) continue;
       const fl = this.bodies.flock(it.file, it.size, null, it.tall);
-      if (fl) fl.add(it.x, table.height(it.x, it.y) - 0.6, it.y, it.yaw, 0, 0, _white);
+      if (fl) fl.add(it.x, table.height(it.x, it.y) - 2.5, it.y, it.yaw, 0, 0, _white);
     }
     const s = 0.012;
     for (const q of this.birds) {

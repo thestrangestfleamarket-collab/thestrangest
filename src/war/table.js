@@ -4,6 +4,8 @@ import { TYPE, DRAW, CELL } from './engine.js';
 import { Land } from './land.js';
 import { Bodies } from './bodies.js';
 import { Scenery } from './scenery.js';
+import { Weather } from './weather.js';
+import { Blast } from './blast.js';
 
 const PAGE = 2048;
 const ROLE = { FLAT: 0, CARD: 1 };
@@ -179,7 +181,9 @@ export class Table {
     this.group.add(this.root);
     this.uniforms = { uEye: { value: new THREE.Vector3(0, 1000, 1000) }, uWindow: { value: new THREE.Vector4() } };
     this.atlas = new Atlas(renderer);
-    this.bodies = new Bodies(this.root, assets, this.clip);
+    this.weather = new Weather(this.group, this.shared, width, depth);
+    this.bodies = new Bodies(this.root, assets, this.clip, this.shared);
+    this.blast = new Blast(this.root, this.clip);
     this.batches = [];
     this.prev = new Map();
     this.now = new Map();
@@ -222,16 +226,17 @@ export class Table {
     this.shared.shroud.value = this.shroudTex; this.shared.uShroudSize.value.set(this.sw, this.sh);
     if (this.land) { this.root.remove(this.land.group); this.land.dispose(); }
     this.land = new Land(land, (n) => this.texture(n), this.shared, this.clip, this.map.theater);
+    this.land.addHaze(this.shared, this.uniforms.uWindow);
     this.root.add(this.land.group);
-    this.bodies.reset();
+    this.bodies.reset(); this.blast.reset();
     if (this.scenery) this.scenery.dispose(this.group);
     this.scenery = new Scenery(land, this.bodies, this.group, this.clip);
     this.size = new THREE.Vector2(g.w, g.h);
     this.center.set(g.w / 2, g.h / 2);
-    this.scale = 0.0032;
+    this.scale = Math.min(this.width / g.w, this.depth / g.h);   // the whole map on the table to begin with (owner, 29 Nov 2026)
     // sprites keep their sheets across missions unless the theater or the colours changed, which the engine wrapper's cache reset marks
     this.atlas.entries.clear(); for (const p of this.atlas.pages) { p.x = 1; p.y = 1; p.row = 0; }
-    this.prev.clear(); this.now.clear();
+    this.prev.clear(); this.now.clear(); this.blasted = new Set();
     this.place();
   }
 
@@ -294,7 +299,7 @@ export class Table {
       for (let i = 0; i < sh.length; i++) this.shroudData[i] = sh[i] ? 255 : 0;
       this.shroudTex.needsUpdate = true;
     }
-    this.prev = this.now; this.now = new Map();
+    this.prev = this.now; this.now = new Map(); this.blasted = new Set();
     const seen = new Map();
     for (const o of this.objects) {
       const base = `${o.type}:${o.id}:${o.asset}`, n = seen.get(base) || 0;
@@ -340,6 +345,13 @@ export class Table {
     return this.batches[i];
   }
 
+  // a round burn mark, dark in the middle and gone at its edge
+  scorch() {
+    let e = this.atlas.entries.get('#scorch');
+    if (!e) { const n = 32, px = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot(i - 15.5, j - 15.5) / 15.5; px[(j * n + i) * 4 + 3] = Math.max(0, 1 - d * d) * 255 * (0.6 + 0.4 * Math.sin(i * 1.7) * Math.cos(j * 1.3)); } e = this.atlas.add('#scorch', n, n, px); }
+    return e;
+  }
+
   solid() {
     if (!this.white || !this.atlas.entries.has('#white')) {
       const px = new Uint8Array(4 * 4 * 4).fill(255);
@@ -377,7 +389,18 @@ export class Table {
 
     let order = 0;
     for (const o of this.objects) {
-      if (!this.seen(o.cellX, o.cellY)) continue;
+      if (o.type !== TYPE.TERRAIN && !this.seen(o.cellX, o.cellY)) continue;   // the land and its trees are always there; what moves on it is hidden until seen
+      if (o.type === TYPE.ANIM) {
+        // the game's explosions, fires and smoke are made of hot gas here, not shown as its pictures
+        const big = /FBALL|VEH-HIT|ART-EXP|NAPALM|ATOM|FRAG|IONSFX|SAMFIRE|GUNFIRE|MINIGUN|PIFF/.test(o.asset), fire = /FIRE|BURN|FLMSPT|FLAME/.test(o.asset), smoke = /SMOKE/.test(o.asset);
+        if (big || fire || smoke) {
+          const ax = o.flags & DRAW.CENTER ? o.x : o.x + o.w / 2, ay = o.flags & DRAW.CENTER ? o.y : o.y + o.h / 2, ah = this.height(ax, ay);
+          if (big) { if (!this.prev.has(o.key) && !this.blasted.has(o.key)) { this.blasted.add(o.key); this.blast.explode(ax, ay, ah, /PIFF|GUNFIRE|MINIGUN/.test(o.asset) ? 5 : Math.max(10, o.w * 0.7)); } }
+          else if (fire) this.blast.burn(ax, ay, ah, Math.max(8, o.w * 0.6), this.bodies.dt);
+          else if (Math.random() < this.bodies.dt * 6) this.blast.puff(ax, ah + 6, ay, 3, 0.25);
+          continue;
+        }
+      }
       const s = this.sprite(o.asset, o.frame, o.theater, o.owner, o.flags);
       if (!s) continue;
       let x = o.x, y = o.y;
@@ -434,6 +457,8 @@ export class Table {
     for (const m of this.fills || []) this.batch(white.page, ROLE.FLAT).push(m.x, m.y, this.height(m.x + m.w / 2, m.y + m.h / 2) + 1.2, 0, -m.h, m.w, 0, white, false, m.color[0], m.color[1], m.color[2], m.alpha, 0, 0);
 
     this.scenery.draw(this, this.bodies.dt);
+    this.blast.step(this.bodies.dt, this.shared.uWind.value);
+    for (const sc of this.blast.scorches) { const e = this.scorch(); this.batch(e.page, ROLE.FLAT).push(sc.x - sc.r, sc.y - sc.r, this.height(sc.x, sc.y) + 0.7, 0, -sc.r * 2, sc.r * 2, 0, e, false, 0, 0, 0, 0.75, 0, 0); }
     this.shared.uTime.value += this.bodies.dt;
     this.bodies.end((x, y) => this.height(x, y));
     for (const b of this.batches) b.flush();

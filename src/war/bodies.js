@@ -41,7 +41,7 @@ const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternio
 
 /** One model shared by every thing of its kind: each of its meshes is drawn once for all of them. */
 class Flock {
-  constructor(scene, root, size, clip, parts, tall) {
+  constructor(scene, root, size, clip, parts, tall, sway) {
     const box = new THREE.Box3().setFromObject(root), dim = box.getSize(new THREE.Vector3()), k = Math.min(size / Math.max(dim.x, dim.z), (tall || size * 1.3) / dim.y);
     this.height = dim.y * k; this.parts = [];
     const center = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
@@ -51,6 +51,8 @@ class Flock {
       const m = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z)).multiply(o.matrixWorld);
       const mat = o.material.clone(); mat.clippingPlanes = clip; mat.side = THREE.DoubleSide;
       if (mat.metalness !== undefined) { mat.metalness = Math.min(mat.metalness, 0.4); }
+      // a tree bends in the wind, more the higher up, each by its own time
+      if (sway) mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = sway.uTime; sh.uniforms.uSway = sway.uSway; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23, hh = max(transformed.y, 0.0); transformed.x += sin(uTime * 1.9 + ph) * hh * hh * 0.012 * uSway; transformed.z += cos(uTime * 1.4 + ph) * hh * hh * 0.008 * uSway; }'); };
       const mesh = new THREE.InstancedMesh(o.geometry, mat, 64);
       mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
       let role = 0;
@@ -82,8 +84,8 @@ class Flock {
 
 export class Bodies {
   /** scene: the map's own group (map pixels); base: where the models are fetched from; clip: the table's edges */
-  constructor(scene, base, clip) {
-    this.scene = scene; this.base = base; this.clip = clip;
+  constructor(scene, base, clip, shared) {
+    this.scene = scene; this.base = base; this.clip = clip; this.shared = shared;
     this.loader = new GLTFLoader();
     this.flocks = new Map();      // file+size -> Flock, null while loading, false if it failed
     this.men = new Map();         // an infantryman's key -> his own animated body
@@ -100,7 +102,7 @@ export class Bodies {
     let f = this.flocks.get(key);
     if (f === undefined) {
       this.flocks.set(key, null);
-      this.loader.load(this.base + 'm/' + file + '.glb', (g) => this.flocks.set(key, new Flock(this.scene, g.scene, size, this.clip, parts, tall)), undefined, () => this.flocks.set(key, false));
+      this.loader.load(this.base + 'm/' + file + '.glb', (g) => this.flocks.set(key, new Flock(this.scene, g.scene, size, this.clip, parts, tall, /tree/.test(file) ? this.shared : null)), undefined, () => this.flocks.set(key, false));
       f = null;
     }
     return f;

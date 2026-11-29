@@ -58,6 +58,27 @@ export class Sound {
     return b.duration;
   }
 
+  /** A recording that goes round and round at a loudness that can change: the rain, the wind, the birds. base: where the files are. */
+  loop(base, name, volume) {
+    if (!this.ctx) return;
+    this.loops = this.loops || {};
+    let l = this.loops[name];
+    if (!l) {
+      l = this.loops[name] = { gain: this.ctx.createGain(), ready: false }; l.gain.gain.value = 0; l.gain.connect(this.out);
+      fetch(base + 'snd/' + name + '.mp3').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((buf) => { const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(l.gain); src.start(); l.ready = true; }).catch(() => {});
+    }
+    l.gain.gain.setTargetAtTime(this.on ? volume : 0, this.ctx.currentTime, 0.8);
+  }
+
+  /** One recording played once, not from the game's own files. */
+  once(base, name, volume = 1) {
+    if (!this.ctx || !this.on) return;
+    this.extra = this.extra || {};
+    const go = (buf) => { const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = volume; src.buffer = buf; src.connect(g); g.connect(this.out); src.start(); };
+    if (this.extra[name]) go(this.extra[name]);
+    else fetch(base + 'snd/' + name + '.mp3').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((buf) => { this.extra[name] = buf; go(buf); }).catch(() => {});
+  }
+
   /** The head, so that sounds come from where the table is. */
   listen(position, forward, up) {
     if (!this.ctx) return;

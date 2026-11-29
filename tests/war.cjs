@@ -109,9 +109,11 @@ function iso(label, files) {
       await aim(m[0], m[1]); ok(await until(vr, () => { const p = __war.pointers.find(q => q.live && q.hit); return !!p; }), mode + ': a controller\'s ray finds the ground');
       await pull(); ok(await until(vr, () => __war.table.objects.some(o => o.name === 'MCV' && o.selected)), mode + ': the trigger picks the unit under the ray');
       await pull(); ok(await until(vr, () => __war.table.objects.some(o => o.type === 4 && o.owner === 0 && o.asset === 'FACT')), mode + ': and again sets up the base');
-      const c0 = await vr.evaluate(() => __war.table.center.x);
+      await vr.evaluate(() => __xrd.controllers.left.updateAxes('thumbstick', 0, -1)); await vr.waitForTimeout(1500); await vr.evaluate(() => __xrd.controllers.left.updateAxes('thumbstick', 0, 0));
+      ok(await vr.evaluate(() => { const t = __war.table; return t.scale > Math.min(t.width / t.size.x, t.depth / t.size.y) * 1.08; }), mode + ': the whole map is on the table at first, and the left stick brings it closer');
+      const c0 = await vr.evaluate(() => { const t = __war.table; t.center.x = t.size.x / 2; t.place(); return t.center.x; });
       await vr.evaluate(() => __xrd.controllers.right.updateAxes('thumbstick', -1, 0)); await vr.waitForTimeout(500); await vr.evaluate(() => __xrd.controllers.right.updateAxes('thumbstick', 0, 0));
-      ok(await vr.evaluate(c => __war.table.center.x < c - 5, c0), mode + ': the pointing hand\'s stick slides the map across the table');
+      ok(await vr.evaluate(c => __war.table.center.x < c - 5, c0), mode + ': the right stick slides the map across the table');
       await shot(vr, mode === 'VR' ? '05-vr' : '04-passthrough'); await vr.close();
     }
   }

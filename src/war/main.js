@@ -70,11 +70,19 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.2), sky = new THREE.HemisphereLight(0xbfd4ff, 0x4a4234, 1.1);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.004;
 scene.add(sun, sun.target, sky);
-function light() {
+function light(dt) {
   const t = G.table, p = t.group.position, c = sun.shadow.camera, r = Math.hypot(t.width, t.depth) / 2 + 0.1;
-  sun.target.position.copy(p); sun.position.set(p.x - 1.1, p.y + 1.7, p.z + 0.9);
+  const w = t.weather.tick(G.paused || G.state !== 'play' ? 0 : dt);
+  sun.color.copy(w.sun); sun.intensity = w.power; sky.intensity = w.fill;
+  sun.target.position.copy(p); sun.position.copy(w.dir).applyAxisAngle(_up, t.group.rotation.y).multiplyScalar(2.2).add(p);
   if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 0.5; c.far = 4.5; c.updateProjectionMatrix(); }
+  // what is heard follows what falls
+  const n = t.weather.now, S = G.sound;
+  S.loop(ASSETS, 'rain', n.rain * 0.5); S.loop(ASSETS, 'wind', 0.08 + n.wind * 0.25); S.loop(ASSETS, 'birds', Math.max(0, 0.25 - n.rain - n.cloud * 0.15 - n.snow));
+  if (t.weather.thunder) setTimeout(() => S.once(ASSETS, 'thunder', 0.9), 400 + Math.random() * 900);
+  if (!G.ar) renderer.setClearColor(_sky.setRGB(0.02, 0.03, 0.04).lerp(_grey, n.cloud * 0.12 + n.mist * 0.2 + w.flash * 0.5), 1);
 }
+const _up = new THREE.Vector3(0, 1, 0), _sky = new THREE.Color(), _grey = new THREE.Color(0.5, 0.55, 0.6);
 
 // the room you stand in when not in passthrough: a dark floor with a grid, nothing else
 const room = new THREE.Group(); scene.add(room);
@@ -137,9 +145,11 @@ function startMission(faction, scenario) {
   G.faction = faction; G.scenario = scenario; G.over = false; G.paused = false; G.mode = ''; G.placing = null; G.acc = 0;
   G.icons.clear();
   G.table.reset(); G.table.tick();
+  G.table.weather.begin(scenario + (faction === 'NOD' ? 3 : 0), G.table.map.theater);
+  if (Q.has('weather')) G.table.weather.set(Q.get('weather').toUpperCase(), true);
+  if (Q.has('hour')) G.table.weather.hour = +Q.get('hour');
   G.panel.menu = null; G.panel.scroll = [0, 0];
   const home = G.table.objects.find((o) => o.owner >= 0 && o.selectable && G.table.seen(o.cellX, o.cellY));
-  if (home) { G.table.center.set(home.x, home.y); G.table.place(); }
   G.state = 'play';
   const brief = e.briefing();
   G.banner.say(`${faction} · MISSION ${scenario}${brief ? '\n' + brief : ''}`, brief ? 14 : 4);
@@ -322,7 +332,6 @@ const hands = [0, 1].map((i) => {
 
 function handsStep(dt) {
   const t = G.table;
-  let active = hands.find((h) => h.p.hit || h.p.onPanel) || hands[0];
   for (const h of hands) {
     h.p.live = !!h.source && renderer.xr.isPresenting;
     if (!h.p.live) continue;
@@ -333,8 +342,8 @@ function handsStep(dt) {
     const pad = h.source.gamepad;
     if (!pad || G.state === 'lobby') continue;
     const ax = pad.axes.length >= 4 ? pad.axes[2] : pad.axes[0] || 0, ay = pad.axes.length >= 4 ? pad.axes[3] : pad.axes[1] || 0;
-    if (h === active) {
-      // this hand's stick slides the map under the table
+    if (h.source.handedness !== 'left') {
+      // the right stick slides the map under the table; the left sizes it and turns the table
       if (Math.abs(ax) > 0.2 || Math.abs(ay) > 0.2) { t.center.x += ax * dt * 0.45 / t.scale; t.center.y += ay * dt * 0.45 / t.scale; t.place(); }
     } else {
       if (Math.abs(ay) > 0.25) { t.scale *= 1 - ay * dt * 0.9; t.place(); }
@@ -399,7 +408,7 @@ function step(now) {
     G.panel.set(G.sidebar, { mode: G.mode, placing: G.placing, title: `${G.faction} · MISSION ${G.scenario}` });
     G.banner.tick();
     marks();
-    light();
+    light(dt * G.speed);
     const cam = xr ? renderer.xr.getCamera() : camera;
     G.eye.setFromMatrixPosition(cam.matrixWorld);
     t.draw(G.eye);

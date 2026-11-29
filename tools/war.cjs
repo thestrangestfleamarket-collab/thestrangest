@@ -11,3 +11,5 @@ for (const f of files) { if (!fs.existsSync(`data/war/m/${f}.glb`)) fs.copyFileS
 for (const f of fs.readdirSync('dist/war-assets/m')) if (!files.has(f.replace('.glb', ''))) fs.rmSync('dist/war-assets/m/' + f);   // a fetched model no row uses is not shipped
 for (const [to, from] of [['grass', 'data/tank/tex/leafy_grass_d.jpg'], ['grass2', 'data/tank/tex/sparse_grass_d.jpg'], ['soil', 'data/tank/tex/farm_soil_d.jpg'], ['rock', 'data/sniper/tex/aerial_rocks_02_d.jpg']]) fs.copyFileSync(from, `dist/war-assets/tex/${to}.jpg`);
 console.log('dist/war.html', html.length, 'bytes, dist/war-assets/ copied');
+// the weather's sounds are FOURTH & LONG's and HULL DOWN's recordings (docs/football-sounds.md, docs/tank-credits.md)
+fs.mkdirSync('dist/war-assets/snd', { recursive: true }); for (const [to, from] of [['rain', 'data/football/snd/rain.mp3'], ['wind', 'data/football/snd/wind.mp3'], ['thunder', 'data/football/snd/thunder.mp3'], ['birds', 'data/tank/snd/birds.mp3']]) fs.copyFileSync(from, `dist/war-assets/snd/${to}.mp3`);

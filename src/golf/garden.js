@@ -112,7 +112,7 @@ export function buildGarden(ctx) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.035 * size, 10, 8), flameMat); f.position.set(x, y, z); parent.add(f);
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
     h.position.set(x, y, z); h.scale.setScalar(0.8 * size); parent.add(h);
-    let L = null; if (real) { L = new THREE.PointLight(0xffa24a, 2.4, 8, 1.7); L.position.set(x, y, z); parent.add(L); lights.push(L); }
+    let L = null; if (real && lights.length < (ctx.lamps ?? 3)) { L = new THREE.PointLight(0xffa24a, 2.4, 8, 1.7); L.position.set(x, y, z); parent.add(L); lights.push(L); }
     flickers.push({ f, h, L, ph: rnd() * 10 });
   };
   updaters.push((dt, t) => { for (const F of flickers) { const k = 0.84 + 0.09 * Math.sin(t * 7.3 + F.ph) + 0.05 * Math.sin(t * 13.1 + F.ph * 2) + 0.03 * Math.sin(t * 23 + F.ph); if (F.L) F.L.intensity = 2.4 * k; F.h.material.opacity = 0.5 * k; F.f.scale.setScalar(0.9 + 0.2 * k); } });

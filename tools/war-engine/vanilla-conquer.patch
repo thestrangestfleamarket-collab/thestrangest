@@ -1,0 +1,196 @@
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+index eada872..948fd41 100644
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -112,9 +112,13 @@ set(COMMONR_SRC
+     soundio_null.cpp
+     video_null.cpp
+     wwkeyboard.cpp
+-    wwkeyboard_win32.cpp
+     wwmouse.cpp
+ )
++if(EMSCRIPTEN)
++    list(APPEND COMMONR_SRC wwkeyboard_null.cpp)
++else()
++    list(APPEND COMMONR_SRC wwkeyboard_win32.cpp)
++endif()
+ 
+ set(COMMONV_SRC
+     framelimit.cpp
+diff --git a/common/mssleep.h b/common/mssleep.h
+index eb1f8eb..dd7e50c 100644
+--- a/common/mssleep.h
++++ b/common/mssleep.h
+@@ -19,13 +19,18 @@
+ #endif
+ #include <time.h>
+ #endif
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ 
+ /**
+  * Yield the current thread for at least us microseconds.
+  */
+ static inline void us_sleep(unsigned us)
+ {
+-#ifdef _WIN32
++#ifdef __EMSCRIPTEN__
++    emscripten_sleep((us + 999) / 1000);
++#elif defined(_WIN32)
+     Sleep((us + 999) / 1000);
+ #else
+     struct timespec ts;
+@@ -40,7 +45,9 @@ static inline void us_sleep(unsigned us)
+  */
+ static inline void ms_sleep(unsigned ms)
+ {
+-#ifdef _WIN32
++#ifdef __EMSCRIPTEN__
++    emscripten_sleep(ms);
++#elif defined(_WIN32)
+     Sleep(ms);
+ #else
+     struct timespec ts;
+diff --git a/common/wwstd.h b/common/wwstd.h
+index 5e41f06..37978d3 100644
+--- a/common/wwstd.h
++++ b/common/wwstd.h
+@@ -260,6 +260,9 @@ inline static void _splitpath(const char* path, char* drive, char* dir, char* fn
+     }
+ }
+ 
++#ifdef __EMSCRIPTEN__
++#define strupr vc_strupr
++#endif
+ inline static char* strupr(char* str)
+ {
+     char* ret = str;
+diff --git a/tiberiandawn/CMakeLists.txt b/tiberiandawn/CMakeLists.txt
+index a26cf46..70b2327 100644
+--- a/tiberiandawn/CMakeLists.txt
++++ b/tiberiandawn/CMakeLists.txt
+@@ -173,6 +173,27 @@ if(BUILD_REMASTERTD)
+             RCFILE_PREFIX "RemasterTD"
+         )
+     endif()
++    if(EMSCRIPTEN)
++        set(REMASTERTD_KIND "")
++    else()
++        set(REMASTERTD_KIND SHARED)
++    endif()
++    if(EMSCRIPTEN)
++      add_executable(TiberianDawn
++        dllinterface.cpp
++        webbridge.cpp
++        sidebarglyphx.cpp
++        ${TIBDAWN_SRC}
++        ${TIBDAWN_HEADERS}
++      )
++      target_compile_options(TiberianDawn PRIVATE -fms-extensions -Wno-ignored-attributes "-D__cdecl=" "-D__stdcall=")
++      target_link_options(TiberianDawn PRIVATE
++        -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sMAXIMUM_MEMORY=1073741824 -sSTACK_SIZE=4194304
++        -sFORCE_FILESYSTEM=1 -lidbfs.js -sENVIRONMENT=web,node -sMODULARIZE=1 -sEXPORT_NAME=TDEngine
++        -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAP32,HEAPU32,HEAP16,HEAPU16,HEAPF32,addFunction,UTF8ToString,stringToUTF8,lengthBytesUTF8
++        -sALLOW_TABLE_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free --no-entry -O2 -g0)
++      set_target_properties(TiberianDawn PROPERTIES OUTPUT_NAME tdengine)
++    else()
+     add_library(TiberianDawn SHARED 
+         dllinterface.cpp
+         dllinterfaceeditor.cpp
+@@ -181,16 +202,18 @@ if(BUILD_REMASTERTD)
+         ${TIBDAWN_HEADERS}
+         ${REMASTERTD_RC}
+     )
++    endif()
+     target_compile_definitions(TiberianDawn PUBLIC $<$<CONFIG:Debug>:_DEBUG> ${REMASTER_DEFS} MEGAMAPS)
+     target_include_directories(TiberianDawn PUBLIC ${CMAKE_SOURCE_DIR} .)
+     target_link_libraries(TiberianDawn commonr ${REMASTER_LIBS} ${STATIC_LIBS})
+     set_target_properties(TiberianDawn PROPERTIES PREFIX "")
+-
++    if(NOT EMSCRIPTEN)
+     add_custom_command(TARGET TiberianDawn POST_BUILD
+         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/resources/remaster_mods/Vanilla_TD ${CMAKE_BINARY_DIR}/Vanilla_TD
+         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/Vanilla_TD/Data
+         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:TiberianDawn> ${CMAKE_BINARY_DIR}/Vanilla_TD/Data/
+     )
++    endif()
+ endif()
+ 
+ if(BUILD_VANILLATD)
+@@ -244,6 +267,14 @@ if(BUILD_VANILLATD)
+     if(WIN32 AND NOT MSVC)
+         set_target_properties(VanillaTD PROPERTIES LINK_FLAGS "-mwindows")
+     endif()
++    if(EMSCRIPTEN)
++        target_link_options(VanillaTD PRIVATE
++            -sASYNCIFY -sASYNCIFY_STACK_SIZE=131072 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456
++            -sMAXIMUM_MEMORY=1073741824 -sSTACK_SIZE=4194304 -sFORCE_FILESYSTEM=1 -lidbfs.js
++            -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sENVIRONMENT=web
++            -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain,HEAPU8,HEAP32
++            -O2 -g0)
++    endif()
+     if(BUILD_WITH_UBSAN)
+         target_compile_options(VanillaTD PUBLIC
+                     -fsanitize=undefined,float-divide-by-zero,integer,implicit-conversion,implicit-integer-truncation,implicit-integer-arithmetic-value-change,local-bounds,nullability
+diff --git a/tiberiandawn/dllinterface.cpp b/tiberiandawn/dllinterface.cpp
+index 383e098..ae264ea 100644
+--- a/tiberiandawn/dllinterface.cpp
++++ b/tiberiandawn/dllinterface.cpp
+@@ -53,6 +53,23 @@ bool Debug_Write_Shape(const char* file_name,
+                        int flags = 0,
+                        void const* ghostdata = NULL);
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#include <stdio.h>
++static inline unsigned int timeGetTime()
++{
++    return (unsigned int)emscripten_get_now();
++}
++static inline char* itoa(int value, char* str, int)
++{
++    sprintf(str, "%d", value);
++    return str;
++}
++#ifndef UNREFERENCED_PARAMETER
++#define UNREFERENCED_PARAMETER(x) (void)(x)
++#endif
++#endif
++
+ typedef void(__cdecl* CNC_Event_Callback_Type)(const EventCallbackStruct& event);
+ typedef unsigned __int64 uint64;
+ typedef __int64 int64;
+diff --git a/tiberiandawn/startup.cpp b/tiberiandawn/startup.cpp
+index 8536cc9..21a8549 100644
+--- a/tiberiandawn/startup.cpp
++++ b/tiberiandawn/startup.cpp
+@@ -123,6 +123,20 @@ int DLL_Startup(const char* command_line_in)
+     ** a crash trying to read the font files. */
+ 
+     RunningAsDLL = true;
++#ifdef __EMSCRIPTEN__
++    {
++        static char cmd[1024];
++        static char self[] = "/game/tdengine";
++        char* av[20];
++        int ac = 1;
++        av[0] = self;
++        strncpy(cmd, command_line_in, sizeof(cmd) - 1);
++        for (char* t = strtok(cmd, " "); t && ac < 20; t = strtok(NULL, " ")) {
++            av[ac++] = t;
++        }
++        return main(ac, av);
++    }
++#else
+     HINSTANCE instance = ProgramInstance;
+     char command_line[1024];
+     int argc = 0;
+@@ -195,6 +209,7 @@ int DLL_Startup(const char* command_line_in)
+     }
+ 
+     return main(argc, argv);
++#endif
+ }
+ #endif // REMASTER_BUILD
+ 

@@ -1,0 +1,66 @@
+// THE IONFALL CHECK: node tests/ionfall.cjs [dist/ionfall.html]. IONFALL ARENA loads an OpenArena map with its files, the bots find their way round it and score, you walk, take a weapon, frag a bot, rocket jump, go through a teleporter and off a jump pad, a round ends at the frag limit and starts again; then in an emulated Quest 3 the session starts, the stick moves you and the trigger fires; no page errors, no file missing.
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
+const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=ionfall::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
+const PAGE = path.resolve(process.argv[2] || 'dist/ionfall.html'), ROOT = path.dirname(PAGE);
+const TYPE = { html: 'text/html', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg' };
+const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream' }); r.end(d); }); });
+(async () => {
+  await new Promise(res => srv.listen(0, '127.0.0.1', res)); const URL = 'http://127.0.0.1:' + srv.address().port + '/' + path.basename(PAGE);
+  const b = await chromium.launch({ ...(process.env.PWCHROME ? { executablePath: process.env.PWCHROME } : {}), args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] });
+  const errs = [], gone = [], watch = pg => { pg.on('pageerror', e => errs.push(e.message.slice(0, 300))); pg.on('response', r => { if (r.status() >= 400) gone.push(r.url().split('/').slice(-2).join('/')); }); };
+  const until = (pg, fn, arg, ms) => pg.waitForFunction(fn, arg, { polling: 50, timeout: ms || 60000 }).then(() => true, () => false);
+  const open = async q => { const pg = await b.newPage({ viewport: { width: 400, height: 240 } }); watch(pg); await pg.goto(URL + q); return pg; };
+  const pg = await open('?map=aggressor'), R = (f, a) => pg.evaluate(f, a);
+  ok(await until(pg, () => window.__ionfall && __ionfall.ready, null, 180000), 'the page loads a map and the bots\' routes are found');
+  ok(await R(() => { const g = __ionfall, n = g.nav.nodes; return document.querySelectorAll('#maps button').length === 3 && n.length > 100 && g.items.length > 15 && g.items.every(i => i.node >= 0) && g.spawns.length >= 4 && g.teles.length === 4; }), 'three arenas to pick; this one has its items, spawns, teleporters and a walked map of routes');
+  await R(() => document.querySelector('#btnDesk').click());
+  ok(await until(pg, () => __ionfall.started && __ionfall.player.alive), 'PLAY ON A SCREEN starts a round and you spawn');
+  await R(() => { const g = __ionfall; g.player.health = 1e6; g.simulate(90); });
+  ok(await R(() => __ionfall.ents.filter(e => e.isBot).reduce((s, e) => s + Math.max(0, e.score), 0) >= 1), 'the bots fight each other and score');
+  ok(await R(() => { const g = __ionfall, w = g.world; return g.ents.every(e => isFinite(e.pos.x + e.pos.y + e.pos.z) && e.pos.x > w.min.x - 1 && e.pos.x < w.max.x + 1 && e.pos.y > w.min.y - 5 && e.pos.z > w.min.z - 1 && e.pos.z < w.max.z + 1); }), 'nobody has left the arena');
+  ok(await R(() => __ionfall.ents.filter(e => e.isBot).some(e => e.has.slice(1).some(Boolean))), 'a bot has gone and taken a weapon');
+  const hold = `const g = __ionfall, p = g.player, s = g.spawns[0], put = () => { p.pos.copy(s.pos); p.vel.set(0, 0, 0); p.yaw = s.yaw; p.pitch = 0; p.health = 1e6; };`;
+  await pg.keyboard.down('KeyW');
+  ok(await R(`(() => { ${hold} put(); g.simulate(0.8); return Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) > 2 && p.pos.y > s.pos.y - 3; })()`), 'W walks you forward over the floor');
+  await pg.keyboard.up('KeyW');
+  ok(await R(() => { const g = __ionfall, p = g.player, k = g.items.find(q => q.cls === 'weapon_rocketlauncher'); k.active = true; p.pos.copy(k.pos); p.vel.set(0, 0, 0); g.simulate(0.1); return p.has[3] && p.ammo[3] === 10 && p.weapon === 3 && !k.active; }), 'walking over the rocket launcher takes it');
+  await pg.keyboard.press('Digit1'); await pg.mouse.move(200, 120); await pg.mouse.down();
+  ok(await R(`(() => { ${hold} const bot = g.ents[1], s0 = p.score, f = new g.THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
+    for (let i = 0; i < 900 && p.score === s0; i++) { put(); if (bot.alive) { bot.pos.copy(s.pos).addScaledVector(f, 2.5); bot.vel.set(0, 0, 0); } g.simulate(1 / 60); } return p.score === s0 + 1; })()`), 'holding fire on a bot frags it and scores');
+  await pg.mouse.up();
+  await R(`(() => { ${hold} put(); p.has[3] = true; p.ammo[3] = 10; p.weapon = 3; p.health = 100; p.armor = 0; p.pitch = -1.5; g.simulate(1); p.health = 100; })()`); await pg.mouse.down();
+  ok(await R(() => { const g = __ionfall, p = g.player, y = p.pos.y; g.simulate(0.4); return p.health < 100 && p.health > 0 && p.pos.y > y + 0.8; }), 'a rocket at your feet hurts and throws you up');
+  await pg.mouse.up();
+  ok(await R(() => { const g = __ionfall, p = g.player, t = g.teles[0]; p.health = 1e6; p.pos.set((t.min.x + t.max.x) / 2, t.min.y, (t.min.z + t.max.z) / 2); p.vel.set(0, 0, 0); g.simulate(0.05); return p.pos.distanceTo(t.pos) < 3; }), 'a teleporter puts you at its other end');
+  await R(() => { const g = __ionfall, p = g.player; p.weapon = 0; p.score = g.FRAGLIMIT - 1; }); await pg.mouse.down();
+  ok(await R(`(() => { ${hold} const bot = g.ents[2], f = new g.THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
+    for (let i = 0; i < 1200 && !g.over; i++) { put(); if (bot.alive) { bot.pos.copy(s.pos).addScaledVector(f, 2.5); bot.vel.set(0, 0, 0); } g.simulate(1 / 60); } return g.over; })()`), 'the round ends at the frag limit');
+  await pg.mouse.up();
+  ok(await R(() => { const g = __ionfall; g.simulate(9); return !g.over && g.ents.every(e => e.score <= 2); }), 'and a new round starts from nothing');
+  await pg.close();
+
+  const pad = await open('?map=oa_shine');
+  ok(await until(pad, () => window.__ionfall && __ionfall.ready, null, 180000) && await pad.evaluate(() => __ionfall.pushes.length === 3), 'a second arena loads, with its jump pads');
+  await pad.evaluate(() => document.querySelector('#btnDesk').click()); await until(pad, () => __ionfall.player.alive);
+  ok(await pad.evaluate(() => { const g = __ionfall, p = g.player, j = g.pushes[0]; p.health = 1e6; return g.pushes.every(j => { p.pos.set(j.pos.x, j.max.y + 0.1, j.pos.z); p.vel.set(0, 0, 0); const y = p.pos.y; let top = y; for (let i = 0; i < 20; i++) { g.simulate(0.05); top = Math.max(top, p.pos.y); } return top > y + 2; }); }), 'every jump pad throws you up');
+  await pad.close();
+
+  const vr = await b.newPage({ viewport: { width: 320, height: 180 } }); watch(vr);
+  await vr.addInitScript(fs.readFileSync(require.resolve('iwer/build/iwer.js'), 'utf8') + ';window.__xrd=new IWER.XRDevice(IWER.metaQuest3);window.__xrd.installRuntime({forceInstall:true});window.__xrd.position.set(0,1.7,0);');
+  await vr.goto(URL + '?map=aggressor'); await until(vr, () => window.__ionfall && __ionfall.ready && !document.getElementById('btnVR').disabled, null, 180000); await vr.evaluate(() => document.querySelector('#btnVR').click());
+  ok(await until(vr, () => __ionfall.inVR && __ionfall.started && __ionfall.player.alive), 'ENTER VR starts the headset session and you spawn');
+  const V = (f, a) => vr.evaluate(f, a);
+  await V(() => { const g = __ionfall; for (const e of g.ents) if (e.isBot) { e.alive = false; e.respawnT = 1e9; e.model.root.visible = false; } g.player.health = 1e6; window.__p0 = g.player.pos.clone(); __xrd.controllers.left.updateAxes('thumbstick', 0, -1); });
+  ok(await until(vr, () => __ionfall.player.pos.distanceTo(__p0) > 1.5), 'the left stick walks you where you look');
+  await V(() => { __xrd.controllers.left.updateAxes('thumbstick', 0, 0); window.__y0 = __ionfall.player.yaw; __xrd.controllers.right.updateAxes('thumbstick', 1, 0); });
+  ok(await until(vr, () => Math.abs(__ionfall.player.yaw - __y0) > 0.4), 'the right stick turns you a step');
+  await V(() => { const p = __ionfall.player; __xrd.controllers.right.updateAxes('thumbstick', 0, 0); p.has[3] = true; p.ammo[3] = 5; p.weapon = 3; __xrd.controllers.right.updateButtonValue('trigger', 1); });
+  ok(await until(vr, () => __ionfall.player.ammo[3] < 5), 'the right trigger fires the weapon in your hand');
+  await V(() => { __xrd.controllers.right.updateButtonValue('trigger', 0); __xrd.controllers.right.updateButtonValue('a-button', 1); });
+  ok(await until(vr, () => __ionfall.player.vel.y > 2), 'A jumps');
+  await vr.close();
+  ok(!gone.length, 'every file the page asked for is there' + (gone.length ? ': ' + [...new Set(gone)].slice(0, 5).join(', ') : ''));
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+  await b.close(); srv.close(); console.log(fails.length ? fails.length + ' FAILED' : 'ALL OK'); process.exit(fails.length ? 1 : 0);
+})();

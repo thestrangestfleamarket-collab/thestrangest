@@ -125,14 +125,21 @@ subprocess.run(['node', 'tools/golf.cjs'], check=True)   # HALCYON GREENS (src/g
 subprocess.run(['node', 'tools/crumbs.cjs'], check=True)   # MIDNIGHT CRUMBS (src/crumbs/): its own page, dist/crumbs.html, its creatures from data/pets/
 subprocess.run(['node', 'tools/ball.cjs'], check=True)   # JUNGLE COURT (src/ball/): its own page, dist/ball.html, and its surfaces, dist/ball-assets/
 subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): its own page, dist/duel.html, and its pictures, dist/duel-assets/
+subprocess.run(['node', 'tools/giant.cjs'], check=True)   # GIANT (src/giant/): its own page, dist/giant.html
+subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
+subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html
+subprocess.run(['node', 'tools/race.cjs'], check=True)   # LIVING ROOM GRAND PRIX (src/race/): its own page, dist/race.html, and its cars and sounds, dist/race-assets/
+subprocess.run(['node', 'tools/ionfall.cjs'], check=True)   # IONFALL ARENA (src/ionfall/): its own page, dist/ionfall.html, and dist/ionfall-assets/
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html
 subprocess.run(['node', 'tools/football.cjs'], check=True)   # FOURTH & LONG (src/football/): its own page, dist/football.html
 subprocess.run(['node', 'tools/mini.cjs'], check=True)   # THE MARKET IN MINIATURE (src/mini/): its own page, dist/mini.html, and its model, dist/mini-assets/
+subprocess.run(['node', 'tools/box.cjs'], check=True)   # RING FIGHTER (src/box/): its own page, dist/box.html
 subprocess.run(['node', 'tools/tag.cjs'], check=True)   # SENSOR TAG (src/tag/): its own page, dist/tag.html
 subprocess.run(['node', 'tools/chess.cjs'], check=True)   # SKIRMISH TABLE (src/chess/): its own page, dist/chess.html, and its people, sprites and sounds, dist/chess-assets/
 subprocess.run(['node', 'tools/turret.cjs'], check=True)  # SWIVEL (src/turret/): its own page, dist/turret.html, and the models and sounds it uses of SPACE FLEET's, dist/turret-assets/
 subprocess.run(['node', 'tools/space.cjs'], check=True)   # SPACE FLEET (src/space/): its own page, dist/space.html, and its models, sky and sounds, dist/space-assets/
+subprocess.run(['node', 'tools/dogfight.cjs'], check=True)   # SPACE ACES (src/dogfight/): its own page, dist/dogfight.html, and the ships and sounds it uses of SPACE FLEET's, dist/dogfight-assets/
 for f in sorted(set(re.findall(r'__FILE__\("([^"]+)"\)', body))):
     o = 'dist/g/' + os.path.basename(f); shutil.copy(f, o); names[f] = json.dumps('/g/' + hashed(o))
 body = re.sub(r'__FILE__\("([^"]+)"\)', lambda m: names[m.group(1)], body)

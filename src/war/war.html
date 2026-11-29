@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>War Table</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05080a; color: #dfe8e1; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; overflow: auto;
+    background: radial-gradient(circle at 50% -10%, #17301d 0, transparent 55%), #0b0f0c; }
+  #lobby.hidden { display: none; }
+  .card { width: min(560px, 100%); }
+  h1 { font-size: 46px; margin: 0 0 6px; letter-spacing: 4px; }
+  h1 span { color: #7ddc6a; }
+  p { color: #8b9a90; line-height: 1.5; margin: 6px 0 14px; }
+  ul { color: #8b9a90; line-height: 1.55; padding-left: 20px; margin: 0 0 16px; }
+  button { display: block; width: 100%; padding: 16px; margin: 0 0 10px; font-size: 19px; font-weight: 800; border: 0; border-radius: 12px; background: #7ddc6a; color: #08130a; cursor: pointer; }
+  .row { display: flex; gap: 10px; }
+  .row button { flex: 1; }
+  #view button { background: #121a15; color: #9fb0a5; border: 2px solid #26342b; font-size: 16px; padding: 12px; }
+  #view button.on { border-color: #7ddc6a; color: #fff; }
+  #goNOD { background: #d9534a; color: #fff; }
+  #forget { background: none; color: #66746b; font-size: 13px; font-weight: 400; padding: 6px; width: auto; }
+  #drop { border: 2px dashed #3a4d40; border-radius: 12px; padding: 26px; text-align: center; color: #8b9a90; cursor: pointer; margin-bottom: 10px; }
+  #drop.over, #drop:hover { border-color: #7ddc6a; color: #dfe8e1; }
+  #drop b { color: #dfe8e1; }
+  #status { min-height: 22px; color: #e8b04a; margin-top: 10px; white-space: pre-wrap; }
+  #status.bad { color: #ef6a5b; }
+  #note, small { color: #66746b; font-size: 13px; line-height: 1.4; display: block; }
+  small a { color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="lobby">
+  <div class="card">
+    <h1>WAR <span>TABLE</span></h1>
+    <p>The 1995 strategy game as a battlefield on a table in your room: the ground lies flat, every soldier, tank, tree and building stands on it. For a Meta Quest in its browser, or this screen.</p>
+    <div id="data" hidden>
+      <p>The game's engine is open source and is here. Its pictures, sounds and missions are not, so bring your own copy: the disc images of the freeware release (<b>GDI95.ISO</b>, and NOD95.ISO if you have it), or the MIX files or a zip of a copy you own. Nothing is uploaded; it is kept in this browser.</p>
+      <div id="drop" role="button" tabindex="0"><b>Choose the files</b> or drop them here<br>.iso · .zip · .mix · SETUP.Z</div>
+      <input id="pick" type="file" multiple hidden accept=".iso,.bin,.img,.zip,.mix,.z,.Z,.MIX,.ISO,.ZIP">
+    </div>
+    <div id="play" hidden>
+      <ul>
+        <li>Trigger on the ground or a unit: select, order, press the build panel. Drag for a box.</li>
+        <li>Grip: deselect. Held, it drags the map across the table.</li>
+        <li>The right stick slides the map; the left sizes it and turns the table.</li>
+        <li>A stops your units, B pauses. X brings the table to you, Y raises it. The whole map is on the table; what you have not visited lies under haze.</li>
+        <li>On a screen: the mouse, the wheel, W A S D, Esc.</li>
+      </ul>
+      <div class="row" id="view"><button id="ar" hidden>IN MY ROOM</button><button id="vr" hidden>IN VR</button></div>
+      <div class="row"><button id="goGDI">GDI</button><button id="goNOD">NOD</button></div>
+      <span id="note"></span>
+      <button id="forget">Remove the game data from this browser</button>
+    </div>
+    <div id="status"></div>
+    <small>Not made or endorsed by Electronic Arts. The engine is <a href="https://github.com/TheAssemblyArmada/Vanilla-Conquer">Vanilla Conquer</a>, from the <a href="https://github.com/electronicarts/CnC_Remastered_Collection">source Electronic Arts released</a> under the GPL v3.</small>
+  </div>
+</div>
+<script type="module">__WAR__</script>
+</body>
+</html>

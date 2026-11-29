@@ -30,7 +30,7 @@ const HANDHELD = /OculusBrowser|Quest|Android|iPhone|iPad|Mobile/i.test(navigato
 const KEY = 'halcyon-settings-2';   // a new key: the 26 Nov defaults replace what an old visit kept
 const settings = Object.assign({
   quality: HANDHELD ? 'low' : 'medium', turn: 'snap45', hand: 'right', autoPutter: true, putterLen: 0.9, power: 1, master: 0.8, ambience: 0.6,
-  music: 0.3, strokeLimit: 10, guide: true, ball: 0, name: randName(), room: 1, vignette: false, practice: false,
+  putterTilt: 0, putterTwist: 0, music: 0.3, strokeLimit: 10, guide: true, ball: 0, name: randName(), room: 1, vignette: false, practice: false,
 }, JSON.parse(store.get(KEY) || '{}'));
 if (params.get('name')) settings.name = params.get('name').slice(0, 20);
 const save = () => store.set(KEY, JSON.stringify(settings));
@@ -386,7 +386,8 @@ function drawMenu() {
     const lines = [
       ['IN VR', ''],
       ['Putt', 'Swing the putter through the ball — speed is what you swing.'],
-      ['Grip (hold)', 'Ghost putter for practice swings.'],
+      ['Grip (hold)', 'Fit the club: stick up/down length, left/right angle,'],
+      ['', 'with the trigger the face; press the stick to reset. No hit while held.'],
       ['A / X', 'Teleport to your ball (putter hand) · next hole (other hand).'],
       ['Thumbstick', 'Putter hand: turn, push forward to teleport. Other hand: glide.'],
       ['B / Y', 'Open or close this menu. Point and pull the trigger to select.'],
@@ -486,7 +487,7 @@ const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0075, 1, 10).ro
 const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.24, 10).rotateX(Math.PI / 2).translate(0, 0, 0.0), new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.9 }));
 const head = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.115, 0.032), headMat); head.castShadow = true;
 putter.add(shaft, grip, head); putter.visible = false;
-let putterL = 0.9; const headHist = []; let hitCooldown = 0;
+let putterL = 0.9; const headHist = []; let hitCooldown = 0, tiltNow = settings.putterTilt, twistNow = settings.putterTwist, fitDirty = false, fitTxt = '';
 const HEAD_A = new V3(), HEAD_B = new V3(), pA = new V3(), pB = new V3(); let havePrev = false;
 
 // teleport arc
@@ -552,7 +553,7 @@ function updateXR(dt) {
   if (domC && putter.parent !== domC) domC.add(putter);
 
   if (game.menu) {
-    putter.visible = false; arc.visible = marker.visible = false;
+    putter.visible = false; arc.visible = marker.visible = false; fitCard.mesh.visible = false;
     if (placePanel) {
       camera.getWorldPosition(tmpV); camera.getWorldDirection(tmpV2); tmpV2.y = 0; tmpV2.normalize();
       panel.mesh.position.copy(tmpV).addScaledVector(tmpV2, 1.25); panel.mesh.position.y -= 0.08; panel.mesh.lookAt(tmpV); placePanel = false;
@@ -572,7 +573,7 @@ function updateXR(dt) {
   for (const c of ctrls) c.userData.laser.visible = false;
 
   // --- locomotion ---
-  if (domC) {
+  if (domC && !domC.userData.btn[1]) {
     const u = domC.userData, x = u.ax[0];
     if (settings.turn === 'smooth') { if (Math.abs(x) > 0.2) turnRig(-x * 1.8 * dt); }
     else { const step = settings.turn === 'snap30' ? Math.PI / 6 : Math.PI / 4; if (Math.abs(x) > 0.7 && Math.abs(u.stickX) <= 0.7) turnRig(-Math.sign(x) * step); }
@@ -591,7 +592,7 @@ function updateXR(dt) {
   }
   // teleport aim: putter-hand stick forward, or other-hand trigger
   let aimC = null;
-  if (domC && domC.userData.ax[1] < -0.7) aimC = domC; else if (offC && offC.userData.btn[0]) aimC = offC;
+  if (domC && domC.userData.ax[1] < -0.7 && !domC.userData.btn[1]) aimC = domC; else if (offC && offC.userData.btn[0]) aimC = offC;
   const wasAiming = ctrls.find(c => c.userData.aiming);
   if (aimC) {
     aimC.userData.aiming = true;
@@ -616,20 +617,39 @@ function updateXR(dt) {
   hitCooldown -= dt;
   if (!domC) { havePrev = false; return; }
   domC.updateMatrixWorld(true);
-  const ghost = !!domC.userData.btn[1] || !!domC.userData.aiming;
-  tmpV.setFromMatrixPosition(domC.matrixWorld); tmpV2.set(0, 0, -1).transformDirection(domC.matrixWorld);
+  const du = domC.userData, fit = !!du.btn[1], ghost = fit || !!du.aiming;
+  // the club is yours to fit: grip held, the stick sets its length (up, down) and the shaft's angle (left, right); with the trigger too, left and right turn the face; the stick pressed puts it back
+  if (fit) {
+    const dz = (v) => Math.abs(v) > 0.18 ? (v - Math.sign(v) * 0.18) / 0.82 : 0, sx = dz(du.ax[0]), sy = dz(du.ax[1]);
+    if (du.down(3)) { settings.autoPutter = true; settings.putterTilt = 0; settings.putterTwist = 0; pulse(domC, 0.5, 40); }
+    else if (du.btn[0]) settings.putterTwist = clamp(settings.putterTwist - sx * 1.2 * dt, -1.4, 1.4);
+    else {
+      if (sy) { if (settings.autoPutter) { settings.autoPutter = false; settings.putterLen = putterL; } settings.putterLen = clamp(settings.putterLen - sy * 0.45 * dt, 0.35, 1.6); }
+      settings.putterTilt = clamp(settings.putterTilt + sx * 1.0 * dt, -1.4, 1.4);
+    }
+    fitDirty = true;
+  } else if (fitDirty) { fitDirty = false; save(); }
+  const ks = 1 - Math.exp(-dt * 18);
+  tiltNow = lerp(tiltNow, settings.putterTilt, ks); twistNow = lerp(twistNow, settings.putterTwist, ks);
+  putter.rotation.set(tiltNow, 0, twistNow); putter.updateMatrixWorld(true);
+  tmpV.setFromMatrixPosition(putter.matrixWorld); tmpV2.set(0, 0, -1).transformDirection(putter.matrixWorld);
   let target = settings.putterLen;
   if (settings.autoPutter && tmpV2.y < -0.25) {
     const near = Math.hypot(tmpV.x - ball.x, tmpV.z - ball.z) < 2.5;
     const gy = near && !ball.holed ? ball.y - BALL_R : rig.position.y;
-    target = clamp((tmpV.y - gy - 0.018) / -tmpV2.y, 0.35, 1.5);
+    target = clamp((tmpV.y - gy - 0.018) / -tmpV2.y, 0.35, 1.6);
   }
   putterL = lerp(putterL, target, 1 - Math.exp(-dt * 14));
   shaft.scale.z = putterL; head.position.set(0, 0.038, -putterL + 0.016);
   headMat.opacity = ghost ? 0.3 : 1;
-  putter.updateMatrixWorld(true);
-  HEAD_A.set(0, -0.02, -putterL + 0.016).applyMatrix4(domC.matrixWorld);
-  HEAD_B.set(0, 0.095, -putterL + 0.016).applyMatrix4(domC.matrixWorld);
+  HEAD_A.set(0, -0.02, -putterL + 0.016).applyMatrix4(putter.matrixWorld);
+  HEAD_B.set(0, 0.095, -putterL + 0.016).applyMatrix4(putter.matrixWorld);
+  fitCard.mesh.visible = fit;
+  if (fit) {
+    const txt = `${settings.autoPutter ? 'Length fits the ground' : 'Length ' + putterL.toFixed(2) + ' m'}   Angle ${Math.round(settings.putterTilt * 57.3)}°   Face ${Math.round(settings.putterTwist * 57.3)}°`;
+    if (txt !== fitTxt) { fitTxt = txt; fitCard.begin(); fitCard.text(txt, 512, 62, 40, '#fff', 'center', '700'); fitCard.text('Stick: length and angle   + trigger: face   press: reset', 512, 130, 30, '#cfd8e3', 'center'); fitCard.end(); }
+    camera.getWorldPosition(tmpV); fitCard.mesh.position.copy(HEAD_B).lerp(tmpV, 0.35); fitCard.mesh.position.y += 0.12; fitCard.mesh.lookAt(tmpV);
+  }
   const mid = HEAD_A.clone().add(HEAD_B).multiplyScalar(0.5);
   headHist.push({ p: mid, t: performance.now() / 1000 }); if (headHist.length > 5) headHist.shift();
   if (havePrev && !ghost && hitCooldown <= 0 && game.phase === 'play' && ball.atRest) {
@@ -653,11 +673,12 @@ function updateXR(dt) {
 function pulse(c, s, ms) { try { c.userData.src.gamepad.hapticActuators[0].pulse(s, ms); } catch { } }
 
 renderer.xr.addEventListener('sessionstart', () => { audio.init(); if (game.phase === 'menu' || game.phase === 'done') startCourse(0); game.menu = false; placePanel = true; needTp = true; guide.visible = false; tipsOn = true; syncUi(); });
-renderer.xr.addEventListener('sessionend', () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); putter.visible = false; wrist.visible = false; arc.visible = marker.visible = false; tips.mesh.visible = false; for (const c of ctrls) c.userData.laser.visible = false; syncUi(); });
+renderer.xr.addEventListener('sessionend', () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); putter.visible = false; wrist.visible = false; arc.visible = marker.visible = false; tips.mesh.visible = false; fitCard.mesh.visible = false; for (const c of ctrls) c.userData.laser.visible = false; syncUi(); });
 let needTp = false, tipsOn = false;
+const fitCard = new Panel(1024, 180, 0.62); fitCard.mesh.visible = false; scene.add(fitCard.mesh);
 // the headset's first card, by the ball until the first putt
 const tips = new Panel(1024, 420, 1.1); tips.mesh.visible = false; scene.add(tips.mesh);
-{ tips.begin(); tips.text('Swing the putter through the ball', 512, 90, 50, '#fff', 'center', '700'); tips.text('A or X: go to your ball      B or Y: menu', 512, 190, 34, '#cfd8e3', 'center'); tips.text('Stick forward: teleport      Other stick: walk', 512, 250, 34, '#cfd8e3', 'center'); tips.text('Hold the grip for a practice swing', 512, 330, 30, '#8fa0b5', 'center'); tips.end(); }
+{ tips.begin(); tips.text('Swing the putter through the ball', 512, 90, 50, '#fff', 'center', '700'); tips.text('A or X: go to your ball      B or Y: menu', 512, 190, 34, '#cfd8e3', 'center'); tips.text('Stick forward: teleport      Other stick: walk', 512, 250, 34, '#cfd8e3', 'center'); tips.text('Hold the grip and move the stick to fit the club: length, angle, face', 512, 330, 30, '#8fa0b5', 'center'); tips.end(); }
 function placeTips() { const h = game.hole; if (!h) return; let ax = h.cup.x - ball.x, az = h.cup.z - ball.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l; tips.mesh.position.set(ball.x + ax * 1.7, ball.y + 1.15, ball.z + az * 1.7); camera.getWorldPosition(tmpV); tips.mesh.lookAt(tmpV.x, tips.mesh.position.y, tmpV.z); }
 
 // ------------------------------------------------------------------ multiplayer avatars
@@ -839,4 +860,4 @@ game.phase = 'menu'; syncUi();
 startLoop();
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 700);
 if (MP && params.get('room')) { settings.room = clamp(parseInt(params.get('room')) || 1, 1, 99); net.join(String(settings.room), settings.name, '#' + new THREE.Color(BALLS[settings.ball][1]).getHexString()); }
-window.__game = { game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, startCharge, endCharge, get power() { return power; } };
+window.__game = { game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };

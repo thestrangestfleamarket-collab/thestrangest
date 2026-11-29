@@ -187,6 +187,13 @@ export default {
     // WAR TABLE (src/war/): a 1995 strategy game on a table in your room, its own page at /war, to anyone with the link; its engine under /war-assets/ (the game's own data is the player's, kept in their browser, never here)
     if ((request.method === "GET" || request.method === "HEAD") && p === "/war") return page(env, url, "/war", request, "no-cache");
     if (p === "/war/") return Response.redirect(url.origin + "/war" + url.search, 301);
+    // WAR TABLE's game data: parts of the freeware disc Electronic Arts gave away in 2007, passed on from the Internet Archive as they are asked for; nothing of it is kept here
+    if (request.method === "GET" && p === "/war/disc") {
+      const m = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get("range") || ""); if (!m || +m[2] < +m[1] || +m[2] - +m[1] >= 8 << 20) return new Response("a range of up to 8 MB", { status: 416 });
+      let r = null; try { r = await fetch("https://archive.org/download/gdi-95/GDI95.ISO", { headers: { range: m[0] } }); } catch (e) {}
+      if (!r || r.status !== 206) return new Response("not found", { status: 502 });
+      const out = new Response(r.body, { status: 206 }); for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) out.headers.set(k, v); }
+      out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "no-store"); out.headers.set("x-robots-tag", "noindex"); return out; }
     if ((request.method === "GET" || request.method === "HEAD") && WARA.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", WART[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }

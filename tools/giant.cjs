@@ -1,10 +1,9 @@
-// builds GIANT's page: node tools/giant.cjs  ->  dist/giant.html (src/giant/main.js as a classic script, three 0.170 put in the page as a classic script too; it has no other files)
-const fs = require('fs'), path = require('path'), es = require('esbuild'), min = process.env.MIN !== '0';
-const safe = s => s.replace(/<\/script/gi, '<\\/script');
-const mod = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'three170', 'build', 'three.module.min.js'), 'utf8'), i = mod.lastIndexOf('export{'), j = mod.lastIndexOf('}');
-const three = 'var THREE=(function(){' + mod.slice(0, i) + '\nreturn {' + mod.slice(i + 7, j).split(',').map(s => s.trim()).filter(Boolean).map(s => { const [a, b] = s.split(' as '); return b ? b.trim() + ':' + a.trim() : s + ':' + s; }).join(',') + '};})();';
-const src = fs.readFileSync('src/giant/main.js', 'utf8');
-const js = min ? es.transformSync(src, { minify: true, target: 'es2020', charset: 'utf8', legalComments: 'none' }).code : src;
-fs.mkdirSync('dist', { recursive: true });
-const html = fs.readFileSync('src/giant/giant.html', 'utf8').replace('__THREE170__', () => safe(three)).replace('__GIANT__', () => safe(js));
-fs.writeFileSync('dist/giant.html', html); console.log('dist/giant.html', html.length, 'bytes');
+// builds GIANT's page: node tools/giant.cjs  ->  dist/giant.html (src/giant/, three and THE MARKET's sky bundled in) and dist/giant-assets/ (what it borrows: COLD BORE's helicopter, the drive's and the tank's recorded sounds)
+const es = require('esbuild'), fs = require('fs');
+const js = es.buildSync({ entryPoints: ['src/giant/main.js'], bundle: true, format: 'esm', target: 'es2022', charset: 'utf8', minify: process.env.MIN !== '0', legalComments: 'none', write: false, logLevel: 'error' }).outputFiles[0].text;
+// THE MARKET's trees (data/trees.json): each one's leaf clumps, limbs and bark, which the page stands up and breaks apart
+const TD = JSON.parse(fs.readFileSync('data/trees.json', 'utf8')), r3 = (v) => Math.round(v * 1000) / 1000, kinds = [...Object.values(TD.old || {}), ...(TD.E || []).map(t => t.sum), ...(TD.A || []).slice(0, 3).map(t => t.sum)].filter(k => k && k.cl).map(k => ({ cl: k.cl.map(q => q.slice(0, 4).map(r3)), lb: (k.lb || []).slice(0, 3).map(q => q.map(r3)) }));
+const html = fs.readFileSync('src/giant/giant.html', 'utf8').replace('__TREES__', () => JSON.stringify(kinds)).replace('__GIANT__', () => js.replace(/<\/script/gi, '<\\/script'));
+fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/giant.html', html); fs.rmSync('dist/giant-assets', { recursive: true, force: true }); fs.mkdirSync('dist/giant-assets', { recursive: true });
+for (const f of ['data/sniper/m/chopper.glb', 'data/drive/audio/city.mp3', 'data/drive/audio/crash_light.ogg', 'data/drive/audio/crash_medium.ogg', 'data/drive/audio/crash_heavy.ogg', 'data/drive/audio/horn.ogg', 'data/tank/snd/wind.mp3', 'data/tank/snd/birds.mp3']) fs.copyFileSync(f, 'dist/giant-assets/' + f.split('/').pop());
+console.log('dist/giant.html', html.length, 'bytes,', kinds.length, 'kinds of tree');

@@ -1,6 +1,8 @@
 // WAR TABLE: the battlefield as a thing on a table: the ground flat, every unit, tree and building a card standing on it that leans to the eye, shadows lying on the ground; drawn from the engine's state each frame
 import * as THREE from 'three';
 import { TYPE, DRAW, CELL } from './engine.js';
+import { Land } from './land.js';
+import { Bodies } from './bodies.js';
 
 const PAGE = 2048;
 const ROLE = { FLAT: 0, CARD: 1 };
@@ -67,25 +69,6 @@ const FRAG = /* glsl */`
     c.a *= vTint.a;
     if (c.a < uCut) discard;
     gl_FragColor = c;
-  }`;
-
-const GROUND_VERT = /* glsl */`
-  varying vec2 vMap;
-  void main() { vMap = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-
-const GROUND_FRAG = /* glsl */`
-  precision highp float;
-  uniform sampler2D map, shroud;
-  uniform vec2 uSize, uShroudSize;
-  uniform vec4 uWindow;
-  varying vec2 vMap;
-  void main() {
-    if (vMap.x < uWindow.x || vMap.x > uWindow.z || vMap.y < uWindow.y || vMap.y > uWindow.w) discard;
-    vec2 px = vMap, seam = floor(px + 0.5);
-    px = seam + clamp((px - seam) / max(fwidth(px), vec2(1e-5)), -0.5, 0.5);
-    vec3 c = texture2D(map, px / uSize).rgb;
-    float seen = texture2D(shroud, (vMap / ${CELL}.0 + 1.0) / uShroudSize).r;
-    gl_FragColor = vec4(c * smoothstep(0.15, 0.6, seen), 1.0);
   }`;
 
 /** Pictures of sprites packed onto big sheets, made as they are first needed. */
@@ -179,9 +162,14 @@ class Batch {
 
 export class Table {
   /** width, depth: the table top in metres. */
-  constructor(renderer, engine, width = 1.3, depth = 0.9) {
+  constructor(renderer, engine, width = 1.3, depth = 0.9, assets = '/war-assets/') {
     this.renderer = renderer;
     this.engine = engine;
+    this.assets = assets;
+    renderer.localClippingEnabled = true;
+    this.clip = [0, 1, 2, 3].map(() => new THREE.Plane());      // the table top's four edges, in the room: nothing lit is drawn past them
+    this.shared = { shroud: { value: null }, uShroudSize: { value: new THREE.Vector2(1, 1) }, uToMap: { value: new THREE.Matrix4() } };
+    this.textures = new Map();
     this.width = width; this.depth = depth;
     this.scale = 0.0016;            // metres to a map pixel
     this.center = new THREE.Vector2();
@@ -190,6 +178,7 @@ export class Table {
     this.group.add(this.root);
     this.uniforms = { uEye: { value: new THREE.Vector3(0, 1000, 1000) }, uWindow: { value: new THREE.Vector4() } };
     this.atlas = new Atlas(renderer);
+    this.bodies = new Bodies(this.root, assets, this.clip);
     this.batches = [];
     this.prev = new Map();
     this.now = new Map();
@@ -223,25 +212,17 @@ export class Table {
     const e = this.engine;
     this.map = e.map();
     this.palette = e.palette();
-    const g = e.ground(), pal = this.palette;
-    const rgba = new Uint8Array(g.w * g.h * 4);
-    for (let i = 0; i < g.w * g.h; i++) { const c = g.pixels[i] * 3; rgba[i * 4] = pal[c]; rgba[i * 4 + 1] = pal[c + 1]; rgba[i * 4 + 2] = pal[c + 2]; rgba[i * 4 + 3] = 255; }
-    if (this.ground) { this.root.remove(this.ground); this.ground.geometry.dispose(); this.ground.material.uniforms.map.value.dispose(); this.ground.material.dispose(); }
-    const tex = new THREE.DataTexture(rgba, g.w, g.h, THREE.RGBAFormat);
-    tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    const land = e.land(), g = { w: land.w * CELL, h: land.h * CELL };
     this.sw = this.map.w + 2; this.sh = this.map.h + 2;
     this.shroudData = new Uint8Array(this.sw * this.sh);
+    if (this.shroudTex) this.shroudTex.dispose();
     this.shroudTex = new THREE.DataTexture(this.shroudData, this.sw, this.sh, THREE.RedFormat);
     this.shroudTex.minFilter = this.shroudTex.magFilter = THREE.LinearFilter; this.shroudTex.generateMipmaps = false; this.shroudTex.needsUpdate = true;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, g.w, 0, 0, g.w, 0, g.h, 0, 0, g.h]), 3));
-    geo.setIndex([0, 2, 1, 0, 3, 2]);
-    this.ground = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-      vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, depthWrite: false,
-      uniforms: { map: { value: tex }, shroud: { value: this.shroudTex }, uSize: { value: new THREE.Vector2(g.w, g.h) }, uShroudSize: { value: new THREE.Vector2(this.sw, this.sh) }, uWindow: this.uniforms.uWindow },
-    }));
-    this.ground.frustumCulled = false; this.ground.renderOrder = 1;
-    this.root.add(this.ground);
+    this.shared.shroud.value = this.shroudTex; this.shared.uShroudSize.value.set(this.sw, this.sh);
+    if (this.land) { this.root.remove(this.land.group); this.land.dispose(); }
+    this.land = new Land(land, (n) => this.texture(n), this.shared, this.clip, this.map.theater);
+    this.root.add(this.land.group);
+    this.bodies.reset();
     this.size = new THREE.Vector2(g.w, g.h);
     this.center.set(g.w / 2, g.h / 2);
     this.scale = 0.0032;
@@ -251,6 +232,18 @@ export class Table {
     this.place();
   }
 
+  texture(name) {
+    let t = this.textures.get(name);
+    if (!t) {
+      t = new THREE.TextureLoader().load(this.assets + 'tex/' + name + '.jpg');
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      this.textures.set(name, t);
+    }
+    return t;
+  }
+
+  height(x, y) { return this.land ? this.land.height(x, y) : 0; }
+
   /** Keeps the view inside the map and lays the map on the table. */
   place() {
     if (!this.map) return;
@@ -259,7 +252,7 @@ export class Table {
     this.center.x = hw * 2 >= this.size.x ? this.size.x / 2 : THREE.MathUtils.clamp(this.center.x, hw, this.size.x - hw);
     this.center.y = hd * 2 >= this.size.y ? this.size.y / 2 : THREE.MathUtils.clamp(this.center.y, hd, this.size.y - hd);
     this.root.scale.setScalar(s);
-    this.root.position.set(-this.center.x * s, 0, -this.center.y * s);
+    this.root.position.set(-this.center.x * s, 7 * s, -this.center.y * s);   // the sea bed is the lowest ground: it sits on the table top
     this.uniforms.uWindow.value.set(this.center.x - hw, this.center.y - hd, this.center.x + hw, this.center.y + hd);
   }
 
@@ -269,7 +262,9 @@ export class Table {
     const inv = _m.copy(this.root.matrixWorld).invert();
     const o = _a.copy(ray.origin).applyMatrix4(inv), d = _b.copy(ray.direction).transformDirection(inv);
     if (Math.abs(d.y) < 1e-6) return null;
-    const t = -o.y / d.y;
+    let t = -o.y / d.y;
+    // the ground has height: step the meeting point down onto it
+    for (let k = 0; k < 5; k++) t = (this.height(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     if (t <= 0) return null;
     out.set(o.x + d.x * t, o.z + d.z * t, 0);
     const w = this.uniforms.uWindow.value;
@@ -279,7 +274,7 @@ export class Table {
   }
 
   /** A map position as a place in the room. */
-  toWorld(x, y, lift = 0, out = new THREE.Vector3()) { return this.root.localToWorld(out.set(x, lift, y)); }
+  toWorld(x, y, lift = 0, out = new THREE.Vector3()) { return this.root.localToWorld(out.set(x, this.height(x, y) + lift, y)); }
 
   seen(cellX, cellY) {
     const x = cellX - this.map.x + 1, y = cellY - this.map.y + 1;
@@ -303,6 +298,11 @@ export class Table {
       seen.set(base, n + 1);
       o.key = `${base}:${n}`;
       this.now.set(o.key, o);
+    }
+    // a damaged vehicle or building that is gone this step has been destroyed: it comes apart
+    for (const [key, was] of this.prev) {
+      if (this.now.has(key) || was.baseId || was.strength >= was.maxStrength || !this.seen(was.cellX, was.cellY)) continue;
+      if (was.type === TYPE.UNIT || was.type === TYPE.BUILDING || was.type === TYPE.AIRCRAFT) { const cx = was.flags & DRAW.CENTER ? was.x : was.x + was.w / 2, cy = was.flags & DRAW.CENTER ? was.y : was.y + was.h / 2; this.bodies.burst(cx, cy, this.height(cx, cy), was.type === TYPE.BUILDING); }
     }
     this.tickAt = performance.now();
   }
@@ -351,6 +351,11 @@ export class Table {
     if (!this.map) return;
     this.group.updateMatrixWorld();
     this.uniforms.uEye.value.copy(eye).applyMatrix4(_m.copy(this.root.matrixWorld).invert());
+    this.shared.uToMap.value.copy(_m);
+    const hw = this.width / 2, hd = this.depth / 2, gm = this.group.matrixWorld;
+    this.clip[0].set(_a.set(1, 0, 0), hw).applyMatrix4(gm); this.clip[1].set(_a.set(-1, 0, 0), hw).applyMatrix4(gm);
+    this.clip[2].set(_a.set(0, 0, 1), hd).applyMatrix4(gm); this.clip[3].set(_a.set(0, 0, -1), hd).applyMatrix4(gm);
+    this.bodies.begin();
     const blend = Math.min(1, (performance.now() - (this.tickAt || 0)) / (this.tickMs || 66));
     const white = this.solid();
     this.linePos.length = 0; this.lineCol.length = 0;
@@ -361,8 +366,9 @@ export class Table {
       if (!s) continue;
       let x = d.x, y = d.y;
       if (d.flags & DRAW.CENTER) { x -= s.w >> 1; y -= s.h >> 1; }
-      if (s.shade) this.batch(s.shade.page, ROLE.FLAT).push(x, y, 0.05, 0, -s.h, s.w, 0, s.shade, false, 0, 0, 0, 1, 0, 0);
-      if (s.body) this.batch(s.body.page, ROLE.FLAT).push(x, y, 0.1, 0, -s.h, s.w, 0, s.body, false, 1, 1, 1, 1, 0, 0);
+      const gh = this.height(x + s.w / 2, y + s.h / 2) + 0.8;
+      if (s.shade) this.batch(s.shade.page, ROLE.FLAT).push(x, y, gh, 0, -s.h, s.w, 0, s.shade, false, 0, 0, 0, 1, 0, 0);
+      if (s.body) this.batch(s.body.page, ROLE.FLAT).push(x, y, gh + 0.1, 0, -s.h, s.w, 0, s.body, false, 1, 1, 1, 1, 0, 0);
     }
 
     let order = 0;
@@ -378,29 +384,35 @@ export class Table {
       const st = (o.type === TYPE.BUILDING && s.h <= 26) ? STAND[TYPE.UNIT] : (STAND[o.type] || STAND.other);
       const fx = s.w * st.fx, fy = Math.min(s.h * st.fy, s.h - 2);
       order++;
-      if (s.shade) this.batch(s.shade.page, ROLE.FLAT).push(x, y, 0.2, 0, -s.h, s.w, 0, s.shade, flip, 0, 0, 0, 1, 0, 0);
-      if (s.body) {
-        const cloaked = o.cloak > 0 || (o.flags & DRAW.PREDATOR);
-        const flash = o.flash ? 1.6 : 1;
-        const b = this.batch(s.body.page, cloaked ? ROLE.FLAT : ROLE.CARD);
-        b.push(x + fx, y + fy, (st.lift || 0) + o.altitude, -fx, fy - s.h, s.w - fx, fy, s.body, flip, flash, flash, flash, cloaked ? 0.35 : 1, st.lean, (order & 63) + (o.baseId ? 40 : 0));
+      const gx = o.flags & DRAW.CENTER ? x + s.w / 2 : x + fx, gy = o.flags & DRAW.CENTER ? y + s.h / 2 : y + fy, gh = this.height(gx, gy);
+      // a kind with a model is drawn as a body on the ground; anything else stays its picture on a card
+      const tall = this.bodies.take(o, gx, gy, gh);
+      if (tall < 0) continue;
+      if (!tall) {
+        if (s.shade) this.batch(s.shade.page, ROLE.FLAT).push(x, y, gh + 0.9, 0, -s.h, s.w, 0, s.shade, flip, 0, 0, 0, 1, 0, 0);
+        if (s.body) {
+          const cloaked = o.cloak > 0 || (o.flags & DRAW.PREDATOR);
+          const flash = o.flash ? 1.6 : 1;
+          const b = this.batch(s.body.page, cloaked ? ROLE.FLAT : ROLE.CARD);
+          b.push(x + fx, y + fy, gh + (st.lift || 0) + o.altitude, -fx, fy - s.h, s.w - fx, fy, s.body, flip, flash, flash, flash, cloaked ? 0.35 : 1, st.lean, (order & 63) + (o.baseId ? 40 : 0));
+        }
       }
       if (o.selected && !o.baseId && o.maxStrength > 0 && (o.type === TYPE.INFANTRY || o.type === TYPE.UNIT || o.type === TYPE.AIRCRAFT || o.type === TYPE.BUILDING)) {
         // a health bar on a card over it, and its corners marked on the ground
-        const hp = Math.max(0, Math.min(1, o.strength / o.maxStrength)), bw = Math.max(14, Math.min(s.w, 48)), top = Math.min(fy, s.h * 0.4) + 3;
+        const hp = Math.max(0, Math.min(1, o.strength / o.maxStrength)), bw = tall ? Math.max(10, Math.min(tall * 1.2, 44)) : Math.max(14, Math.min(s.w, 48)), top = tall ? tall + 3 : Math.min(fy, s.h * 0.4) + 3, bx = tall ? gx : x + fx, by = tall ? gy : y + fy;
         const col = hp > 0.5 ? [0.2, 1, 0.3] : hp > 0.25 ? [1, 0.85, 0.1] : [1, 0.15, 0.1];
         const bb = this.batch(white.page, ROLE.CARD);
-        bb.push(x + fx, y + fy, (st.lift || 0) + o.altitude, -bw / 2 - 1, top - 1, bw / 2 + 1, top + 4, white, false, 0, 0, 0, 1, st.lean, 90);
-        bb.push(x + fx, y + fy, (st.lift || 0) + o.altitude, -bw / 2, top, -bw / 2 + bw * hp, top + 3, white, false, col[0], col[1], col[2], 1, st.lean, 91);
-        const pad = o.type === TYPE.BUILDING ? 0 : 3, x0 = o.type === TYPE.BUILDING ? x : x + s.w / 2 - 9, y0 = o.type === TYPE.BUILDING ? y : y + s.h / 2 - 9;
-        const x1 = o.type === TYPE.BUILDING ? x + s.w : x0 + 18, y1 = o.type === TYPE.BUILDING ? y + s.h : y0 + 18, L = 5 + pad;
+        bb.push(bx, by, gh + (tall ? 0 : (st.lift || 0) + o.altitude), -bw / 2 - 0.6, top - 0.6, bw / 2 + 0.6, top + 2.6, white, false, 0, 0, 0, 1, tall ? 1 : st.lean, 90);
+        bb.push(bx, by, gh + (tall ? 0 : (st.lift || 0) + o.altitude), -bw / 2, top, -bw / 2 + bw * hp, top + 2, white, false, col[0], col[1], col[2], 1, tall ? 1 : st.lean, 91);
+        const pad = o.type === TYPE.BUILDING ? 0 : 3, r = o.type === TYPE.INFANTRY ? 5 : 10, x0 = o.type === TYPE.BUILDING ? x : x + s.w / 2 - r, y0 = o.type === TYPE.BUILDING ? y : y + s.h / 2 - r;
+        const x1 = o.type === TYPE.BUILDING ? x + s.w : x0 + r * 2, y1 = o.type === TYPE.BUILDING ? y + s.h : y0 + r * 2, L = o.type === TYPE.INFANTRY ? 3 : 5 + pad;
         for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]]) {
-          this.linePos.push(cx, 0.4, cy, cx + dx * L, 0.4, cy, cx, 0.4, cy, cx, 0.4, cy + dy * L);
+          this.linePos.push(cx, gh + 1, cy, cx + dx * L, gh + 1, cy, cx, gh + 1, cy, cx, gh + 1, cy + dy * L);
           for (let k = 0; k < 4; k++) this.lineCol.push(1, 1, 1);
         }
       }
       if (o.lines) for (const l of o.lines) {
-        this.linePos.push(l.x, 10, l.y, l.x1, 6, l.y1);
+        this.linePos.push(l.x, this.height(l.x, l.y) + 10, l.y, l.x1, this.height(l.x1, l.y1) + 6, l.y1);
         const c = this.palette.subarray(l.color * 3, l.color * 3 + 3);
         this.lineCol.push(c[0] / 255, c[1] / 255, c[2] / 255, c[0] / 255, c[1] / 255, c[2] / 255);
       }
@@ -411,12 +423,13 @@ export class Table {
       const clip = (v, a, b) => Math.max(a, Math.min(b, v));
       for (let k = 0; k + 1 < m.points.length; k += 2) {
         const [ax, ay] = m.points[k], [bx, by] = m.points[k + 1];
-        this.linePos.push(clip(ax, w.x, w.z), 0.6, clip(ay, w.y, w.w), clip(bx, w.x, w.z), 0.6, clip(by, w.y, w.w));
+        { const px = clip(ax, w.x, w.z), py = clip(ay, w.y, w.w), qx = clip(bx, w.x, w.z), qy = clip(by, w.y, w.w); this.linePos.push(px, this.height(px, py) + 1.5, py, qx, this.height(qx, qy) + 1.5, qy); }
         this.lineCol.push(...m.color, ...m.color);
       }
     }
-    for (const m of this.fills || []) this.batch(white.page, ROLE.FLAT).push(m.x, m.y, 0.5, 0, -m.h, m.w, 0, white, false, m.color[0], m.color[1], m.color[2], m.alpha, 0, 0);
+    for (const m of this.fills || []) this.batch(white.page, ROLE.FLAT).push(m.x, m.y, this.height(m.x + m.w / 2, m.y + m.h / 2) + 1.2, 0, -m.h, m.w, 0, white, false, m.color[0], m.color[1], m.color[2], m.alpha, 0, 0);
 
+    this.bodies.end((x, y) => this.height(x, y));
     for (const b of this.batches) b.flush();
     this.lines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.linePos, 3));
     this.lines.geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.lineCol, 3));

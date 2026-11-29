@@ -140,6 +140,12 @@ export class Engine {
     return { w, h, pixels: this.m.HEAPU8.slice(p, p + w * h) };
   }
 
+  /** What each cell of the map is: 0 clear, 1 road, 2 water, 3 rock, 4 wall, 5 tiberium, 6 beach. */
+  land() {
+    const p = this.m._td_land(this.scratch), v = this.view, w = v.getInt32(this.scratch, true), h = v.getInt32(this.scratch + 4, true);
+    return { w, h, cells: this.m.HEAPU8.slice(p, p + w * h) };
+  }
+
   /** One frame of a sprite as palette indices, or null. Cached. */
   shape(asset, frame, theater = false) {
     const key = `${asset}|${frame}|${theater ? 1 : 0}`;
@@ -213,6 +219,9 @@ export class Engine {
       if (no > 0) { obj.occupy = []; for (let j = 0; j < no; j++) obj.occupy.push(v.getInt16(o + oOcc + j * 2, true)); }
       out[k] = obj;
     }
+    // which way each faces and what it is doing, for drawing bodies
+    const q = this.m._td_poses(), w = this.view;
+    for (let k = 0; k < n; k++) { const o = out[k], a = q + k * 16; o.facing = w.getInt32(a, true); o.turret = w.getInt32(a + 4, true); o.doing = w.getInt32(a + 8, true); o.moving = w.getInt32(a + 12, true) === 1; }
     return out;
   }
 

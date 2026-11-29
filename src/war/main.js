@@ -61,9 +61,20 @@ function status(text, bad = false) { const s = $('status'); if (s) { s.textConte
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.setClearColor(0x05080a, 1);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(0.5);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.02, 60); scene.add(camera);
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// one sun, low enough to throw long shadows across the table, and the sky's fill
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.2), sky = new THREE.HemisphereLight(0xbfd4ff, 0x4a4234, 1.1);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.004;
+scene.add(sun, sun.target, sky);
+function light() {
+  const t = G.table, p = t.group.position, c = sun.shadow.camera, r = Math.hypot(t.width, t.depth) / 2 + 0.1;
+  sun.target.position.copy(p); sun.position.set(p.x - 1.1, p.y + 1.7, p.z + 0.9);
+  if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 0.5; c.far = 4.5; c.updateProjectionMatrix(); }
+}
 
 // the room you stand in when not in passthrough: a dark floor with a grid, nothing else
 const room = new THREE.Group(); scene.add(room);
@@ -344,7 +355,9 @@ async function enterXR(mode) {
   G.ar = mode === 'immersive-ar';
   room.visible = !G.ar; renderer.setClearColor(0x05080a, G.ar ? 0 : 1);
   G.needCenter = 3;
-  session.addEventListener('end', () => { room.visible = true; renderer.setClearColor(0x05080a, 1); G.ar = false; G.table.group.position.set(0, 0.75, 0); G.table.group.rotation.set(0, 0, 0); });
+  // the headset draws everything twice at a high frame rate: fewer animated bodies, a smaller shadow map
+  G.table.bodies.max = 20; sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  session.addEventListener('end', () => { room.visible = true; renderer.setClearColor(0x05080a, 1); G.ar = false; G.table.group.position.set(0, 0.75, 0); G.table.group.rotation.set(0, 0, 0); G.table.bodies.max = 48; });
   await renderer.xr.setSession(session);
   G.sound.wake();
 }
@@ -386,6 +399,7 @@ function step(now) {
     G.panel.set(G.sidebar, { mode: G.mode, placing: G.placing, title: `${G.faction} · MISSION ${G.scenario}` });
     G.banner.tick();
     marks();
+    light();
     const cam = xr ? renderer.xr.getCamera() : camera;
     G.eye.setFromMatrixPosition(cam.matrixWorld);
     t.draw(G.eye);
@@ -401,7 +415,7 @@ async function boot(files) {
   status('Starting the game…');
   if (!window.TDEngine) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = ASSETS + 'tdengine.js'; s.onload = res; s.onerror = () => rej(new Error('the engine did not load')); document.head.append(s); });
   G.engine = await Engine.create(window.TDEngine, files, { locateFile: (f) => ASSETS + f });
-  G.table = new Table(renderer, G.engine);
+  G.table = new Table(renderer, G.engine, 1.3, 0.9, ASSETS);
   G.table.group.position.set(0, 0.75, 0);
   scene.add(G.table.group);
   G.panel = new Panel(icon); G.panel.onPress = press;

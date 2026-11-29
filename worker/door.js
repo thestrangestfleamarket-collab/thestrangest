@@ -40,7 +40,7 @@ const APPF = /^\/(app\.webmanifest|icon-(192|512)\.png)$/;   // the installable 
 const EDMAP = /^\/edmap\/t\d{1,2}_\d{1,2}\.jpg$/;
 const SCAREA = /^\/scare-assets\/[a-z0-9_-]+\.glb$/;   // VESPER WARD's models: to anyone
 const SNIPA = /^\/sniper-assets\/(sky|tex|m|snd|p)\/[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, SNIPT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // COLD BORE's skies, surfaces, models and sounds: to anyone
-const WARA = /^\/war-assets\/tdengine\.(js|wasm)$/, WART = { js: "text/javascript", wasm: "application/wasm" };   // WAR TABLE's engine: to anyone
+const WARA = /^\/war-assets\/(tdengine\.(js|wasm)|m\/[a-z0-9_]+\.glb|tex\/[a-z]+\.jpg)$/, WART = { js: "text/javascript", wasm: "application/wasm", glb: "model/gltf-binary", jpg: "image/jpeg" };   // WAR TABLE's engine, models and ground: to anyone
 const SPCA = /^\/space-assets\/((m|snd)\/[A-Za-z0-9_-]+\.(glb|mp3)|tex\/[a-z0-9_]+\.jpg|stars\.json)$/;   // SPACE FLEET's models, sky and sounds: to anyone
 const DRIVEA = /^\/drive-assets\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.(glb|json|jpg|png|webp|hdr|bin|ogg|mp3)$/, DRIVET = { glb: "model/gltf-binary", json: "application/json", jpg: "image/jpeg", png: "image/png", webp: "image/webp", hdr: "application/octet-stream", bin: "application/octet-stream", ogg: "audio/ogg", mp3: "audio/mpeg" };   // SAVANO LANE NIGHT DRIVE's files: to anyone
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone

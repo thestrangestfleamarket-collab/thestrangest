@@ -6,4 +6,6 @@ The game's pictures, sounds and missions are Electronic Arts' and are not in thi
 
 WAR TABLE is not made or endorsed by Electronic Arts. Command & Conquer is a trademark of Electronic Arts Inc.
 
+What stands on the table is other games' own, copied by the build: HULL DOWN's tanks, soldier, trees, vehicles and buildings and its grass and soil (`docs/tank-credits.md`), COLD BORE's helicopter and rock (`docs/sniper-credits.md`); which model stands for which unit is `KINDS` in `src/war/bodies.js`.
+
 It draws with three.js (MIT), put in the page by the build.

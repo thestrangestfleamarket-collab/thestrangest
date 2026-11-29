@@ -624,6 +624,67 @@ EMSCRIPTEN_KEEPALIVE short* td_sound(const char* file, int* info)
     return pcm.data();
 }
 
+/** What kind of ground each cell of the map is (LandType), a byte a cell. info = {width, height}. */
+EMSCRIPTEN_KEEPALIVE unsigned char* td_land(int* info)
+{
+    int cw = Map.MapCellWidth, ch = Map.MapCellHeight;
+    info[0] = cw;
+    info[1] = ch;
+    Scratch.assign((size_t)cw * ch + 16, 0);
+    for (int y = 0; y < ch; y++) {
+        for (int x = 0; x < cw; x++) {
+            Scratch[y * cw + x] = (unsigned char)Map[XY_Cell(Map.MapCellX + x, Map.MapCellY + y)].Land_Type();
+        }
+    }
+    return Scratch.data();
+}
+
+/**
+** What the object list leaves out, for drawing things as bodies and not as pictures. Call straight
+** after td_state(GAME_STATE_LAYERS): four ints an entry of that list, in its order:
+** facing (0..255, 0 north, clockwise), turret facing (-1 with no turret), what an infantryman is
+** doing (DoType, else -1), 1 if it is moving.
+*/
+EMSCRIPTEN_KEEPALIVE int* td_poses(void)
+{
+    static std::vector<int> out;
+    CNCObjectListStruct* list = (CNCObjectListStruct*)StateBuffer;
+    out.assign((size_t)list->Count * 4 + 4, -1);
+    for (int i = 0; i < list->Count; i++) {
+        ObjectClass* obj = (ObjectClass*)list->Objects[i].CNCInternalObjectPointer;
+        int* o = &out[(size_t)i * 4];
+        o[0] = 0;
+        o[3] = 0;
+        if (!obj || !obj->IsActive || !obj->Is_Techno()) {
+            continue;
+        }
+        TechnoClass* t = (TechnoClass*)obj;
+        o[0] = (int)(unsigned char)t->PrimaryFacing.Current();
+        RTTIType what = obj->What_Am_I();
+        if (what == RTTI_UNIT) {
+            UnitClass* u = (UnitClass*)obj;
+            if (u->Class->IsTurretEquipped) {
+                o[1] = (int)(unsigned char)u->SecondaryFacing.Current();
+            }
+            o[3] = u->IsDriving ? 1 : 0;
+        } else if (what == RTTI_INFANTRY) {
+            InfantryClass* inf = (InfantryClass*)obj;
+            o[2] = (int)inf->Doing;
+            o[3] = inf->IsDriving ? 1 : 0;
+        } else if (what == RTTI_AIRCRAFT) {
+            AircraftClass* a = (AircraftClass*)obj;
+            o[1] = a->Altitude;
+            o[3] = 1;
+        } else if (what == RTTI_BUILDING) {
+            BuildingClass* b = (BuildingClass*)obj;
+            if (b->Class->IsTurretEquipped) {
+                o[1] = o[0];
+            }
+        }
+    }
+    return out.data();
+}
+
 /** The mission's briefing as the scenario file gives it. */
 EMSCRIPTEN_KEEPALIVE const char* td_briefing(void)
 {

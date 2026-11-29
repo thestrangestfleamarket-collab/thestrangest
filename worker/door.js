@@ -45,7 +45,7 @@ const DRIVEA = /^\/drive-assets\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.(glb|json|jpg|png|
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
 const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
 const SAYNO = new Map();
-const GOLFA = /^\/(vr|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|chess)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
+const GOLFA = /^\/(vr|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|chess|ionfall)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -184,7 +184,7 @@ export default {
     // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
     if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);
-    // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link
+    // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
     if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
     // SAVANO LANE NIGHT DRIVE (src/drive/): its own page at /drive, to anyone with the link; its map, cars, people, surfaces and sounds under /drive-assets/

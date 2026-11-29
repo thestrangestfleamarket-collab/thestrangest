@@ -11,6 +11,7 @@ import { buildWorld, WEATHER, HOURS } from './world.js';
 const qs = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), YD = 0.9144; let USER = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 9000), view = new View(scene), W = view.W, panel = new Panel(), snd = new Sound(), LEAN = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent) || qs.has('lean'), world = buildWorld(scene, W, { lean: LEAN }); scene.add(panel.mesh);
+window.__fbsnd = snd;
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 const OPT = { lvl: Math.min(2, Math.max(0, +(qs.get('lvl') ?? 1))), mode: ['game', 'drill', 'practice'].includes(qs.get('mode')) ? qs.get('mode') : 'game', qlen: +(qs.get('q') || 180) }, make = (seed, more = {}) => new Game({ seed, qlen: OPT.qlen, lvl: OPT.lvl, mode: OPT.mode, ...(qs.has('noko') ? { ko: false } : {}), ...more });
 let sim = make(+(qs.get('seed') || (Date.now() % 1e6)));
@@ -142,11 +143,11 @@ function grab(l, r) {
 
 function events() {
   for (const e of sim.ev) { const off = sim.poss === USER; view.event(e, sim);
-    if (e.t === 'lineup') { G.sel = -1; view.showRoutes(sim, off && !sim.isKO); }
+    if (e.t === 'lineup') { if (!sim.isKO) snd.call(); G.sel = -1; view.showRoutes(sim, off && !sim.isKO); }
     else if (e.t === 'snap') { snd.snap(); view.showRoutes(sim, false); G.sel = -1; if (G.auto && off && !sim.run && !sim.play.sneak) setMode('first'); }
     else if (e.t === 'throw') { snd.swish(); if (G.auto) setMode('table'); } else if (e.t === 'handoff') { if (G.auto) setMode('table'); }
-    else if (e.t === 'catch') { snd.catch(); snd.cheer(0.12, 1); world.cheer(0.25); if (off) buzz('', 0.5, 50); } else if (e.t === 'tackle' || e.t === 'miss') { snd.hit(); if (e.t === 'tackle' || e.id === sim.ctl) buzz('', e.t === 'tackle' ? 1 : 0.5, 120); } else if (e.t === 'kick' || e.t === 'kickoff') { snd.kick(); view.showRoutes(sim, false); if (e.t === 'kickoff') world.cheer(0.4); } else if (e.t === 'flag' || e.t === 'timeout') snd.whistle(); else if (e.t === 'int' || e.t === 'swat') snd.catch();
-    else if (e.t === 'td' || e.t === 'fgood') { snd.cheer(0.5, 4); world.cheer(1); } else if (e.t === 'first') { snd.cheer(0.2, 1.5); world.cheer(0.45); } else if (e.t === 'int') { world.cheer(0.6); snd.cheer(0.3, 2); } else if (e.t === 'whistle') { snd.whistle(); if (G.auto) setMode('table'); } }
+    else if (e.t === 'catch') { snd.catch(); snd.cheer(0.12, 1); world.cheer(0.25); if (off) buzz('', 0.5, 50); } else if (e.t === 'tackle' || e.t === 'miss') { snd.hit(e.t === 'tackle' ? 0.85 : 0.3); if (e.t === 'tackle' || e.id === sim.ctl) buzz('', e.t === 'tackle' ? 1 : 0.5, 120); } else if (e.t === 'kick' || e.t === 'kickoff') { snd.kick(); view.showRoutes(sim, false); if (e.t === 'kickoff') world.cheer(0.4); } else if (e.t === 'flag' || e.t === 'timeout') snd.whistle(true); else if (e.t === 'swat') snd.catch(); else if (e.t === 'inc' || e.t === 'drop' || e.t === 'fgno') snd.groan(e.t === 'fgno' ? 0.5 : 0.25);
+    else if (e.t === 'td' || e.t === 'fgood') { snd.cheer(0.5, 4); world.cheer(1); } else if (e.t === 'first') { snd.cheer(0.2, 1.5); world.cheer(0.45); } else if (e.t === 'int') { snd.catch(); world.cheer(0.6); if (off) snd.groan(0.6); else snd.cheer(0.3, 2); } else if (e.t === 'whistle') { snd.whistle(); if (G.auto) setMode('table'); } }
   if (VS.role === 'host') VS.ev.push(...sim.ev); sim.ev.length = 0;
 }
 // in the headset a late frame is a jump in the room, so the frame rate is held: frames late for two seconds, first 72 a second, then every body its thinned one

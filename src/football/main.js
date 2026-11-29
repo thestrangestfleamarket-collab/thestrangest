@@ -63,7 +63,7 @@ function setMode(m) {
   G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].mask); place(); if (G.started) env();
 }
 // the stadium is drawn when STADIUM asks for it, and always when you stand on the field life size out of passthrough
-const shownNow = () => !G.room || G.mode === 'first' && !G.ar;
+const shownNow = () => !G.room || G.mode === 'first' && !G.ar && !qs.has('bare');
 function env() { const shown = shownNow(); world.noSky = !!G.ar; sim.wx.wdir = world.wx.wdir || 0; if (snd.weather) snd.weather(world.wx); shade(); scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
 world.renderer = renderer; world.onThunder = (delay) => snd.thunder && snd.thunder(delay);
 // real shadows: the sun's by day, the floodlights' by night, over the part of the field round the play; dropped in the headset when frames run late (the soft blobs come back)

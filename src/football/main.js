@@ -58,9 +58,11 @@ function place() {
 function setMode(m) {
   if (m === G.mode) return; if (m === 'first') { const mine = sim.ctl >= 0 ? sim.ctl : sim.poss === USER && sim.qb != null && sim.phase !== 'call' ? sim.qb : -1; if (mine < 0) return; G.body = mine;
     if (G.xr) headPose(G.anchor, G.fwd); else { G.anchor.set(0, 0, 0); G.fwd.set(0, 0, -1); G.look.x = G.look.y = 0; } G.anchor.y = 0; const d = sim.dir(sim.P[mine].team); G.yaw = Math.atan2(-G.fwd.z * d, G.fwd.x * d); }
-  G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].jersey); place();
+  G.mode = m; view.table = m === 'table'; mask.visible = m === 'first' && G.helmet; mask.userData.m.color.set(KIT[USER].jersey); place(); if (G.started) env();
 }
-function env() { const shown = !G.room; world.noSky = !!G.ar; sim.wx.wdir = world.wx.wdir || 0; if (snd.weather) snd.weather(world.wx); shade(); scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
+// the stadium is drawn when STADIUM asks for it, and always when you stand on the field life size out of passthrough
+const shownNow = () => !G.room || G.mode === 'first' && !G.ar;
+function env() { const shown = shownNow(); world.noSky = !!G.ar; sim.wx.wdir = world.wx.wdir || 0; if (snd.weather) snd.weather(world.wx); shade(); scene.background = G.xr ? null : BACK; sim.wx.wet = Math.max(world.wx.rain, world.wx.snow * 0.8); sim.wx.wind = world.wx.wind; snd.base = shown ? 0.035 : 0.012; snd.crowd(snd.base); }
 world.renderer = renderer; world.onThunder = (delay) => snd.thunder && snd.thunder(delay);
 // real shadows: the sun's by day, the floodlights' by night, over the part of the field round the play; dropped in the headset when frames run late (the soft blobs come back)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; const SH = { on: !qs.has('noshadow'), light: null, k: 0 };
@@ -184,7 +186,7 @@ function frame(ms) {
   const first = G.mode === 'first', mine = sim.P[G.body]; if (first) { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.updateMatrixWorld(); m1.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); FRUST.setFromProjectionMatrix(m1); }
   const hold = first && G.xr && mine && mine.id === sim.carrier ? handAt() : null;
   view.update(sim, dt, { hide: first ? G.body : -1, sel: G.sel, hover: G.hover, spot: G.spot, targets: sim.poss === USER && sim.canThrow() && sim.ctl === sim.qb, far: first && mine ? mine : null, frustum: first && !G.free ? FRUST : null, eye: EYE, shadows: !!SH.light, thin: G.slow > 1, half: G.slow > 0, wind: G.aim && sim.ctl === sim.qb ? sim.qb : (sim.windId ?? -1), ballAt: hold ? v3.set(hold.x, hold.y, hold.z) : null });
-  { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, !G.room, G.mode === 'table', mine || sim.ball); }
+  { const c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v1); EYE.copy(v1); world.update(dt, v1, shownNow(), G.mode === 'table', mine || sim.ball); }
   shade(); shadowAt(G.mode === 'table' ? ZERO : mine || sim.ball);
   unblend();
   panel.mesh.visible = sim.phase !== 'live'; panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: G.sel >= 0 && sim.P[G.sel].elig && sim.P[G.sel].team === sim.poss, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode });

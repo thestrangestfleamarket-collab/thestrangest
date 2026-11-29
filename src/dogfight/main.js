@@ -10,7 +10,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rend
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 40000), view = new View(scene), W = view.W, snd = new Sound(), BACK = new THREE.Color(0x020309); scene.background = BACK;
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 let sim = new Fight({ seed: +(qs.get('seed') || (Date.now() % 1e6)) });
-const Z0 = 0.0021, ZMIN = 0.0006, ZMAX = 0.03, G = { xr: false, ar: false, started: false, cls: NAMES.includes(qs.get('ship')) ? qs.get('ship') : 'fighter', tpos: new THREE.Vector3(0, 1.05, -1.25), tyaw: 0, tscale: Z0, el: 0.37, focus: new THREE.Vector3(), t: 0, say: '', sayT: 0 };
+const Z0 = 0.0021, ZMIN = 0.0006, ZMAX = 0.03, G = { xr: false, ar: false, started: false, cls: NAMES.includes(qs.get('ship')) ? qs.get('ship') : 'fighter', tpos: new THREE.Vector3(0, 1.2, -0.85), tyaw: 0, tscale: Z0 * 4, el: 0.37, focus: new THREE.Vector3(), t: 0, say: '', sayT: 0 };
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), ZP = new THREE.Vector3(0, 0, 1);
 const say = (t, s = 3) => { G.say = t; G.sayT = s; };
 
@@ -59,7 +59,7 @@ function place() {
   m1.compose(G.tpos, q1.setFromAxisAngle(UP, G.tyaw), v1.setScalar(G.tscale)); W.matrix.multiplyMatrices(m1, m2.makeTranslation(-G.focus.x, -G.focus.y, -G.focus.z));
   const bs = Math.min(G.tscale, Z0 * 1.5); view.board.position.set(0, ARENA * bs * 0.62 + 0.16, -ARENA * bs * 0.2).applyAxisAngle(UP, G.tyaw).add(G.tpos); view.board.rotation.set(0, G.tyaw, 0); view.board.scale.setScalar(1.25);
   W.matrixWorldNeedsUpdate = true; W.updateMatrixWorld(true);
-  if (!G.xr) { camera.position.set(G.tpos.x, G.tpos.y + Math.sin(G.el) * 1.93, G.tpos.z + Math.cos(G.el) * 1.93); camera.lookAt(G.tpos.x, G.tpos.y - 0.05, G.tpos.z); }
+  if (!G.xr) { camera.position.set(G.tpos.x, G.tpos.y + Math.sin(G.el) * 1.6, G.tpos.z + Math.cos(G.el) * 1.6); camera.lookAt(G.tpos.x, G.tpos.y - 0.05, G.tpos.z); }
 }
 // on a screen: drag turns the field and tips the view, the wheel zooms
 { const el = renderer.domElement; let at = null; el.style.touchAction = 'none';

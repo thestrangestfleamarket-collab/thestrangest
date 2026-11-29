@@ -245,5 +245,41 @@
   "licence": "CC BY 4.0",
   "id": "e1b2ae7ce5c8411f8d129cc06d42f4ee",
   "path": "glbs/000-053/e1b2ae7ce5c8411f8d129cc06d42f4ee.glb"
+ },
+ "boat": {
+  "title": "Space\"SHIP\"",
+  "by": "amaniza2010",
+  "user": "amaniza2010",
+  "licence": "CC BY 4.0",
+  "id": "c8d46e5baaf9484a82ef49b0b7cbc281",
+  "path": "glbs/000-034/c8d46e5baaf9484a82ef49b0b7cbc281.glb",
+  "tex": 256
+ },
+ "lst": {
+  "title": "Amphibious Troop Transport LVTP-7 Low Poly",
+  "by": "Machine Meza",
+  "user": "maurib98",
+  "licence": "CC BY 4.0",
+  "id": "51033edf2c764a1092cf497538df9a84",
+  "path": "glbs/000-061/51033edf2c764a1092cf497538df9a84.glb",
+  "tex": 512
+ },
+ "bike": {
+  "title": "Harley styled motorcycle - Minecraft",
+  "by": "Sprint",
+  "user": "Sprintpt",
+  "licence": "CC BY 4.0",
+  "id": "3e6f9b9cbaec41dfa411696177759431",
+  "path": "glbs/000-088/3e6f9b9cbaec41dfa411696177759431.glb",
+  "tex": 512
+ },
+ "obli": {
+  "title": "obelisk stylized",
+  "by": "MattDonlan",
+  "user": "MattDonlan",
+  "licence": "CC BY 4.0",
+  "id": "3f3ba2b746044e1ab84a272805e4688f",
+  "path": "glbs/000-085/3f3ba2b746044e1ab84a272805e4688f.glb",
+  "tex": 512
  }
 }

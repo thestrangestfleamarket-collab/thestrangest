@@ -34,4 +34,5 @@ async function slim(buf, max) {
     fs.writeFileSync(path.join(ROOT, 'data/war/m', name + '.glb'), out);
     console.log(name.padEnd(8), (fs.statSync(src).size / 1e6).toFixed(1).padStart(5), 'MB ->', (out.length / 1024).toFixed(0).padStart(5), 'KB  ', m.title);
   }
+  process.exit(0);
 })();

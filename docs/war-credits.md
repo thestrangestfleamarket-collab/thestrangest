@@ -44,5 +44,9 @@ Fetched and slimmed by `node tools/war-models.cjs` from the list in `tools/war-m
 | Chain link fence | `m/cycl.glb` | "Chainlink Fence - Low Poly", Gamedirection (Gamedirection) | 50901b0cc91b4e04a18ecd13bc379a90 |
 | Concrete wall | `m/brik.glb` | "Jersey Barrier", emran.bayati (emran.bayati) | b52246c9611a42a99a03b425535a0237 |
 | Tiberium | `m/tib.glb` | "Mineral Cluster - Now Free to download!", Sylvia Atienza (sylviatienza93) | e1b2ae7ce5c8411f8d129cc06d42f4ee |
+| Gunboat | `m/boat.glb` | "Space"SHIP"", amaniza2010 (amaniza2010) | c8d46e5baaf9484a82ef49b0b7cbc281 |
+| Hovercraft (an amphibious carrier) | `m/lst.glb` | "Amphibious Troop Transport LVTP-7 Low Poly", Machine Meza (maurib98) | 51033edf2c764a1092cf497538df9a84 |
+| Recon bike | `m/bike.glb` | "Harley styled motorcycle - Minecraft", Sprint (Sprintpt) | 3e6f9b9cbaec41dfa411696177759431 |
+| Obelisk | `m/obli.glb` | "obelisk stylized", MattDonlan (MattDonlan) | 3f3ba2b746044e1ab84a272805e4688f |
 
 It draws with three.js (MIT), put in the page by the build.

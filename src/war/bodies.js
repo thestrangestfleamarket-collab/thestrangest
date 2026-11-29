@@ -13,6 +13,7 @@ const KINDS = {
   FTNK: { file: 'ftnk', size: 28, tint: 0.2, yaw: -Q }, STNK: { file: 'stnk', size: 26, tint: 0.15 }, ARTY: { file: 'arty', size: 30, tint: 0.3, yaw: Math.PI },
   MCV: { file: 'truck', size: 40, tint: 0.35 }, HARV: { file: 'harv', size: 38, tint: 0.3 }, APC: { file: 'apc', size: 28, tint: 0.35 },
   JEEP: { file: 'jeep', size: 22, tint: 0.35, yaw: Q }, BGGY: { file: 'bggy', size: 20, tint: 0.4 }, MLRS: { file: 'truck', size: 30, tint: 0.35 }, MSAM: { file: 'truck', size: 30, tint: 0.35 },
+  BIKE: { file: 'bike', size: 14, tint: 0.3, yaw: Math.PI }, BOAT: { file: 'boat', size: 44, tint: 0.15 }, LST: { file: 'lst', size: 40, tint: 0.2, yaw: -Q },
   // aircraft
   HELI: { file: 'heli', size: 30, tint: 0.2, air: true }, ORCA: { file: 'orca', size: 30, tint: 0.2, air: true }, TRAN: { file: 'tran', size: 40, tint: 0.3, air: true },
   A10: { file: 'a10', size: 36, air: true, yaw: Math.PI }, C17: { file: 'c17', size: 60, air: true },
@@ -21,7 +22,7 @@ const KINDS = {
   NUKE: { file: 'nuke', size: 40, tint: 0.2, still: true, smoke: true }, NUK2: { file: 'stacks', size: 46, tint: 0.2, still: true, tall: 44, smoke: true }, SILO: { file: 'silo', size: 30, tint: 0.2, still: true },
   PYLE: { file: 'pyle', size: 44, tint: 0.25, still: true }, HAND: { file: 'hand', size: 44, tint: 0.3, still: true }, HQ: { file: 'mast', size: 26, tint: 0.2, still: true, tall: 70 }, EYE: { file: 'mast', size: 26, tint: 0.2, still: true, tall: 70 },
   GTWR: { file: 'gtwr', size: 18, tint: 0.2, still: true, tall: 34 }, ATWR: { file: 'atwr', size: 18, tint: 0.2, still: true, tall: 44 },
-  GUN: { file: 'gun', size: 22, tint: 0.3, aims: true, yaw: -Q }, SAM: { file: 'sam', size: 30, tint: 0.3, aims: true }, TMPL: { file: 'tmpl', size: 68, tint: 0.2, still: true },
+  OBLI: { file: 'obli', size: 16, tint: 0.2, still: true, tall: 46 }, GUN: { file: 'gun', size: 22, tint: 0.3, aims: true, yaw: -Q }, SAM: { file: 'sam', size: 30, tint: 0.3, aims: true }, TMPL: { file: 'tmpl', size: 68, tint: 0.2, still: true },
   FIX: { file: 'fix', size: 56, tint: 0.2, still: true }, AFLD: { file: 'weap', size: 80, tint: 0.2, still: true }, HPAD: { file: 'hpad', size: 44, still: true },
   V01: { file: 'church', size: 44, still: true }, V02: { file: 'villa', size: 40, still: true }, V03: { file: 'cottage', size: 36, still: true }, V04: { file: 'cottage', size: 30, still: true },
   V05: { file: 'h6', size: 34, still: true }, V06: { file: 'h9', size: 34, still: true }, V07: { file: 'shop', size: 36, still: true }, V08: { file: 'cottage', size: 26, still: true },

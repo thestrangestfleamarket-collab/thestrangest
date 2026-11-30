@@ -244,7 +244,7 @@ export async function init(app) {
     return sc;
   }
   // loose soft goods left on some seats
-  const pool = (geom, n, label, R2) => makeLoose(app, root, inst(geom, M.paper, n), Array.from({ length: n }, () => ({ pos: [30, -6, 0], tilt: 0 })), label, R2);
+  const pool = (geom, n, label, R2) => makeLoose(app, root, inst(geom, M.paper, n), Array.from({ length: n }, () => ({ pos: [30, -400, 0], tilt: 0 })), label, R2);
   const cards = pool(box(0.21, 0.004, 0.1, 0, 0, 0), 30, 'Safety card', 0.01), towels = pool(box(0.2, 0.005, 0.12, 0, 0, 0), 24, 'Paper towel', 0.012); cards.n = towels.n = 0; app.towels = towels; app.cards = cards; const mags = pool(box(0.21, 0.008, 0.28, 0, 0, 0), 20, 'Magazine', 0.012); mags.n = 0; app.mags = mags;
   const dispense = (bodies, wp, push) => { const b = bodies[bodies.n++ % bodies.length]; b.p.copy(wp); b.v.set(push.x, -0.3, push.z); b.spin = 2; b.rest = false; emit('sfx', { name: 'paper', x: wp.x, vol: 0.5 }); };
   const pillowDefs = [], imPillow = inst(softLoft([{ p: [-0.16, 0], ht: 0.012, hw: 0.11 }, { p: [-0.12, 0], ht: 0.05, hw: 0.155, pw: 2.6 }, { p: [0.12, 0], ht: 0.05, hw: 0.155, pw: 2.6 }, { p: [0.16, 0], ht: 0.012, hw: 0.11 }], 10), M.pillow, 140);
@@ -264,8 +264,8 @@ export async function init(app) {
   const ecoRow = (x, ctr = true, out = true) => { if (ctr) block(x, [-0.705, -0.235, 0.235, 0.705], 'eco'); if (out) for (const s of [1, -1]) block(x, [1.775, 2.265, 2.755].filter(z => fits(x, z)).map(z => z * s), 'eco'); };
   for (let x = 21.4; x < 29.5; x += 0.8) ecoRow(x, x > 23.7);            // zone C (centre starts behind the stair/galley block)
   for (let x = 32.1; x < 38.6; x += 0.8) ecoRow(x, x > 34.4);            // zone D (centre starts behind the lavatory block)
-  for (let x = 42.0; x < 53.3; x += 0.8) ecoRow(x);                      // zone E
-  for (let x = 8.3; x < 18.9; x += 0.96) { if (Math.abs(x + 0.1 - UP_DOOR) < 0.75) continue; for (const s of [1, -1]) block(x, [s * 0.62, s * 1.2], 'biz', UF); }
+  for (let x = 42.0; x < 53.3; x += 0.8) ecoRow(x, x > 44.9);            // zone E (centre starts behind the door 4 lavatory block)
+  for (let x = 8.3; x < 18.9; x += 0.96) { if (Math.abs(x + 0.1 - UP_DOOR) < 0.75) continue; for (const s of [1, -1]) { if (s < 0 && x > 18.5) continue; block(x, [s * 0.62, s * 1.2], 'biz', UF); } }
   for (const z of [-0.754, -0.251, 0.251, 0.754]) for (const [y, arr, R2] of [[0.55, blanketDefs, 0.035], [1.05, blanketDefs, 0.035], [1.5, pillowDefs, 0.07]]) arr.push({ pos: [CAB_X0 + 0.18, y + 0.008 + R2, z], yaw: 0, tilt: 0 });
   blanketDefs.push({ pos: [CK_X1 + 0.3, UF + 0.495, -0.76], yaw: 0, tilt: 0 }); pillowDefs.push({ pos: [CK_X1 + 0.3, UF + 1.235, -0.76], yaw: 0, tilt: 0 });
   for (const top of [0.46, 1.165]) platforms.push({ x0: CK_X1 + 0.05, x1: CK_X1 + 0.56, z0: -0.97, z1: -0.55, top: UF + top, deck: 1 });
@@ -280,8 +280,9 @@ export async function init(app) {
     const X = new THREE.Vector3(1, 0, 0), U = new THREE.Vector3(...w.up), N = new THREE.Vector3().crossVectors(X, U).normalize(); U.crossVectors(N, X);
     const b = new THREE.Matrix4().makeBasis(X, U, N).setPosition(w.c[0] + U.x * 0.47, w.c[1] + U.y * 0.47, w.c[2] + U.z * 0.47);
     const id = shadeSet.add(b, 'slide', new THREE.Vector3(0, -1, 0), 0.47); imShade.count = shadeSet.items.length;
-    if (R() < 0.22) shadeSet.set(id, 1);
-    addInteract([w.c[0] - 0.2, w.c[1] - 0.28, w.c[2] - 0.1], [w.c[0] + 0.2, w.c[1] + 0.28, w.c[2] + 0.1], 'Window shade', () => { shadeSet.toggle(id); emit('sfx', { name: 'switch', x: w.c[0], vol: 0.6 }); });
+    const hid = w.c[0] > 58 || (w.c[2] < 0 && w.c[1] < 2 && w.c[0] > 55.7 && w.c[0] < 56.9);
+    if (hid || R() < 0.22) shadeSet.set(id, 1);
+    if (!hid) addInteract([w.c[0] - 0.2, w.c[1] - 0.28, w.c[2] - 0.1], [w.c[0] + 0.2, w.c[1] + 0.28, w.c[2] + 0.1], 'Window shade', () => { shadeSet.toggle(id); emit('sfx', { name: 'switch', x: w.c[0], vol: 0.6 }); });
   }
   fin(imShade);
 
@@ -347,10 +348,10 @@ export async function init(app) {
   const returnMat = new THREE.MeshBasicMaterial({ map: label('RETURN TO SEAT', 256, 48, '#1a1206', '#ffb23a', '600 22px Helvetica, Arial') });
   const lavatories = [];
   const fluid = app.fluid = makeFluid(app, root);
-  const imFlap = inst(box(0.16, 0.1, 0.008, 0, -0.05, 0), M.chrome, 12), flapSet = new ToggleSet([imFlap], { k: 90, c: 9 });
+  const imFlap = inst(box(0.16, 0.1, 0.008, 0, -0.05, 0), M.chrome, 20), flapSet = new ToggleSet([imFlap], { k: 90, c: 9 });
   const waterMat = M.std({ color: 0xbfd8e6, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.2 });
   // Built in a local frame: lx = depth in from the door face, lz = across. dir=+1: door faces forward (-x); dir=-1: door faces aft.
-  function lavatory(xDoor, dir, z0, z1, fy = 0, h = 2.1) {
+  function lavatory(xDoor, dir, z0, z1, fy = 0, h = 2.1, doorName = 'Lavatory door') {
     const d = 1.14, w = z1 - z0, t = 0.03, wc = w / 2, dw = 0.6;
     const Lm = mat([xDoor, fy, dir > 0 ? z0 : z1], [0, dir > 0 ? 0 : Math.PI, 0]);
     const put = (m, g) => add(m, g.applyMatrix4(Lm)), grp = new THREE.Group(); grp.applyMatrix4(Lm); root.add(grp);
@@ -421,7 +422,7 @@ export async function init(app) {
     const L = { open: false, locked: false, fy, mir, mirMat, mc, cc, done: false };
     { const [mn, mx] = wb([0.02, 1.0, wc - half - 0.2], [0.1, 1.2, wc - half - 0.04]); put('chrome', box(0.012, 0.05, 0.11, 0.022, 1.1, wc - half - 0.12)); put('red', box(0.014, 0.03, 0.03, 0.03, 1.1, wc - half - 0.14));
       addInteract(mn, mx, 'Door lock', () => { if (L.open) { emit('msg', 'Close the door first.'); return; } L.locked = !L.locked; occ.material.color.set(L.locked ? 0xc62020 : 0x1f9d4a); const k = L.locked ? 1.5 : 1; L.spot.color = [3.3 * k, 3.15 * k, 2.9 * k]; emit('sfx', { name: 'door', x: xDoor, vol: 0.6, rate: 1.4 }); emit('msg', L.locked ? 'Locked. The sign outside shows occupied and the light comes up.' : 'Unlocked.'); }); }
-    { const [mn, mx] = wb([-0.06, 0.2, wc - half], [0.07, 1.88, wc + half]); addInteract(mn, mx, 'Lavatory door', () => { if (L.locked) { emit('msg', 'The door is locked from inside.'); return; } L.open = !L.open; sp.target = L.open ? 1 : 0; dob.on = !L.open; emit('sfx', { name: 'door', x: xDoor });
+    { const [mn, mx] = wb([-0.06, 0.2, wc - half], [0.07, 1.88, wc + half]); addInteract(mn, mx, doorName, () => { if (L.locked) { emit('msg', 'The door is locked from inside.'); return; } L.open = !L.open; sp.target = L.open ? 1 : 0; dob.on = !L.open; emit('sfx', { name: 'door', x: xDoor });
         const hp = app.playerPos ? app.playerPos() : null; if (hp && Math.abs(hp.y - fy - 1.6) < 1) { const q = new THREE.Vector3(hp.x, fy, hp.z).applyMatrix4(Lm.clone().invert());
           if (q.z > wc - half - 0.2 && q.z < wc + half + 0.2 && q.x > -0.28 && q.x < 0.3) { const inside = q.x > 0.03, t2 = new THREE.Vector3(inside ? 0.3 : -0.3, 0, inside ? Math.min(q.z, wc - 0.05) : q.z).applyMatrix4(Lm); app.rig.position.x += t2.x - hp.x; app.rig.position.z += t2.z - hp.z; } } }); }
     lavatories.push(L); const lp = new THREE.Vector3(d / 2, h - 0.05, wc).applyMatrix4(Lm); L.spot = addSpot([lp.x, lp.y, lp.z], [3.3, 3.15, 2.9], 0.72);
@@ -438,9 +439,12 @@ export async function init(app) {
   for (const s of [1, -1]) { outLav(10.25, s); outLav(19.4, s); }
   imFlap.frustumCulled = false;
   // door 3: centre block of four, back to back
-  for (const [z0, z1] of [[0, 1.0], [-1.0, 0]]) { lavatory(31.15, 1, z0, z1, 0, 2.36); lavatory(33.43, -1, z0, z1, 0, 2.36); }
+  for (const [z0, z1] of [[0, 0.97], [-0.97, 0]]) { lavatory(31.15, 1, z0, z1, 0, 2.36); lavatory(33.43, -1, z0, z1, 0, 2.36); }
+  // door 4: one wide accessible lavatory facing the cross-aisle, two standard ones behind it facing aft
+  lavatory(41.47, 1, -0.97, 0.97, 0, 2.36, 'Accessible lavatory door'); for (const [z0, z1] of [[0, 0.97], [-0.97, 0]]) lavatory(43.75, -1, z0, z1, 0, 2.36);
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.085), new THREE.MeshBasicMaterial({ map: label('ACCESSIBLE', 256, 64, '#1d4f91', '#ffffff') })); m.position.set(41.45, 1.98, 0); m.rotation.y = -Math.PI / 2; root.add(m); }
   lavatory(55.7, 1, 0, 0.98, 0, 2.36); lavatory(55.7, 1, -0.98, 0, 0, 2.36);
-  lavatory(CK_X1 + 1.17, -1, 0.46, 1.5, UF, 1.92); flapSet.flush();                     // upper deck, forward port, door faces aft
+  lavatory(23.6, 1, -1.6, -0.56, UF, 1.92); flapSet.flush();                            // upper deck, aft starboard by the stair head, door faces forward
 
   // ===== galleys (3D units: carts, ovens, brewers, stowage) =====
   const cart = {
@@ -510,7 +514,7 @@ export async function init(app) {
     addObstacle(x0, x1, fy, fy + h, z0, z1).occ = false; if (cx1 - cx0 > 0.05) { addHeight(cx0, cx1, z0, z1, fy + h, fy ? 1 : 0); addObstacle(cx0, cx1, fy, fy + h, z0, z1); }
     for (const f of faces) galleyFace(f < 0 ? x0 : x1, f, z0, z1, fy, h, D);
   }
-  galley(10.25, 11.5, -1.0, 1.0); galley(19.4, 20.5, -1.0, 0.11, [-1]); galley(39.05, 40.2, -1.0, 1.0);
+  galley(10.25, 11.5, -0.95, 0.95); galley(19.4, 20.5, -0.95, 0.11, [-1]); galley(39.05, 40.2, -0.95, 0.95);
   { const w = wallZ(57.2, 0.6) - 0.02; galley(56.84, CAB_X1, -w, w, [-1]); }
   galley(25.3, UP_X1, -1.62, 1.62, [-1], UF, 1.95);
   { const base = mat([22.33, 0, -1.0], [0, Math.PI / 2, 0]), id = cartSet.add(base, 'slide', X_AXIS, 0.42), ci = cartDefs.length;
@@ -535,6 +539,15 @@ export async function init(app) {
     updaters.push((dt) => { dt = Math.min(dt, 0.033); t += dt; for (const h of hang) { if (!state.turb && Math.abs(h.a) < 1e-4 && Math.abs(h.v) < 1e-4) continue; h.v += (-9.81 / 0.55 * Math.sin(h.a) - 0.9 * h.v + state.turb * 2.2 * Math.sin(t * 3.1 + h.ph)) * dt; h.a += h.v * dt; if (Math.abs(h.a) > 0.22) { h.a = Math.sign(h.a) * 0.22; h.v *= -0.4; } if (h.ry) h.mesh.rotation.z = h.a; else h.mesh.rotation.x = h.a; } }); }
 
   for (let i = 0; i < 4; i++) hinged(doorSetB, imDoorB, mat([20.535 + i * 0.5175, 0.075, -1.006], [0, 0, 0], [0.5, 2.19, 0.5]), 1.65, i === 3 ? 'Cart lift door' : 'Coat closet');
+  // cabin crew rest: a door by door 5 on the starboard side, a ladder behind it up to the bunks over the aft cabin
+  { const x0 = 55.8, x1 = 56.84, zo = -wallZ(56.3, 0.8) + 0.03, zi = -1.72, w = zi - zo - 0.03, xr = x1 - 0.14;
+    add('laminate', box(x1 - x0, 2.2, 0.03, (x0 + x1) / 2, 1.1, zi)); add('laminate', box(x1 - x0, 0.03, w + 0.06, (x0 + x1) / 2, 2.2, zi - w / 2)); add('laminate', box(0.03, 0.12, w + 0.03, x0, 2.14, zi - w / 2)); add('greyPlastic', box(x1 - x0, 0.07, w, (x0 + x1) / 2, 0.035, zi - w / 2));
+    addObstacle(x0, x1, 0, 2.2, zi - 0.02, zi + 0.02); addHeight(x0, x1, zo, zi, 2.2);
+    for (const z of [zi - 0.2, zi - w + 0.17]) add('chrome', cyl(0.016, 0.016, 2.05, xr, 1.1, z, null, 8)); for (let i = 0; i < 7; i++) add('chrome', cyl(0.013, 0.013, w - 0.37, xr, 0.3 + i * 0.28, zi - w / 2 - 0.015, [Math.PI / 2, 0, 0], 8));
+    add('black', box(0.5, 0.02, w - 0.12, xr - 0.2, 2.17, zi - w / 2)); add('chrome', box(0.1, 0.02, 0.03, xr - 0.4, 2.15, zi - w / 2));
+    hinged(doorSetB, imDoorB, mat([x0, 0.075, zi - 0.015], [0, Math.PI / 2, 0], [w, 2.04, w]), 1.5, 'Cabin crew rest door');
+    addInteract([xr - 0.08, 0.2, zi - w + 0.1], [xr + 0.08, 2.1, zi - 0.1], 'Crew rest ladder', () => { emit('sfx', { name: 'latch', x: xr, rate: 0.7 }); emit('msg', 'The ladder goes up to the cabin crew bunks over the aft cabin. The hatch is latched from above.'); });
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.06), new THREE.MeshBasicMaterial({ map: label('CREW REST', 256, 64, '#d8d4ca', '#2a2c31') })); m.position.set(x0 - 0.012, 2.14, zi - w / 2); m.rotation.y = -Math.PI / 2; root.add(m); } }
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.06), new THREE.MeshBasicMaterial({ map: label('CART LIFT', 256, 64, '#d8d4ca', '#2a2c31') })); m.position.set(22.07, 1.7, -1.014); m.rotation.y = Math.PI; root.add(m); }
   // galley floor mats (vinyl, not carpet) at each service area
   for (const [x0, x1, hw] of [[9.0, 10.25, 1.6], [18.3, 19.4, 1.6], [40.2, 41.24, 1.6], [55.64, 56.84, 0]]) { const w = hw || wallZ((x0 + x1) / 2, 0.1) - 0.1; add('vinyl', box(x1 - x0, 0.006, 2 * w, (x0 + x1) / 2, 0.003, 0)); }
@@ -549,24 +562,25 @@ export async function init(app) {
     if (ctr) { add('darkPlastic', box(0.03, 0.34, 0.56, x + 0.035, 1.28, 0)); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.28), imScr.material); m.material = new THREE.MeshBasicMaterial({ map: ifeTex, color: 0x8a8a8a }); m.position.set(x + 0.052, 1.28, 0); m.rotation.y = Math.PI / 2; root.add(m); addInteract([x, 1.1, -0.28], [x + 0.08, 1.46, 0.28], 'Bulkhead screen', () => { m.userData.off = !m.userData.off; m.material.color.set(m.userData.off ? 0x040404 : 0x8a8a8a); emit('sfx', { name: 'switch', x, vol: 0.3 }); }); }
     if (out) for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), logoMat); m.position.set(x + 0.022, 1.3, s * 2.2); m.rotation.y = Math.PI / 2; root.add(m); }
   };
-  dividerArt(23.25, true, false); dividerArt(41.45, true, true); dividerArt(31.55, false, true);
-  divider(11.75, false, false); divider(23.25, true, false); divider(31.55, false, true); divider(41.45, true, true);
+  dividerArt(23.25, true, false); dividerArt(41.45, false, true); dividerArt(31.55, false, true);
+  divider(11.75, false, false); divider(23.25, true, false); divider(31.55, false, true); divider(41.45, false, true);
   divider(8.95, false, true); divider(18.25, false, true); divider(54.55, false, true);
-  const panG = merge([box(0.05, 0.4, 0.42, 0.03, 0.2, 0), box(0.01, 0.34, 0.36, 0.06, 0.2, 0)]), imPan = inst(panG, M.jump, 12), panSet = new ToggleSet([imPan], { k: 60, c: 8 });
-  for (const [xw, f] of [[8.97, 1], [18.27, 1], [31.53, -1], [41.43, -1], [54.57, 1]]) for (const zc of [2.2, -2.2]) {
-    const Lm = mat([xw, 0, zc], [0, f > 0 ? 0 : Math.PI, 0]), put = (m, g) => add(m, g.applyMatrix4(Lm));
+  const panG = merge([box(0.05, 0.4, 0.42, 0.03, 0.2, 0), box(0.01, 0.34, 0.36, 0.06, 0.2, 0)]), imPan = inst(panG, M.jump, 24), panSet = new ToggleSet([imPan], { k: 60, c: 8 });
+  const jumps = []; for (const [xw, f] of [[8.97, 1], [18.27, 1], [31.53, -1], [41.43, -1], [54.57, 1]]) for (const zc of [2.2, -2.2]) { jumps.push([xw, f, zc, 0, true]); jumps.push([xw, f, zc - Math.sign(zc) * 0.47, 0, false]); }
+  for (const [xw, f, zc, fy, kit] of jumps) {
+    const Lm = mat([xw, fy, zc], [0, f > 0 ? 0 : Math.PI, 0]), put = (m, g) => add(m, g.applyMatrix4(Lm)), ez = 0.34 * Math.sign(zc) * f, iz = -0.3 * Math.sign(zc) * f;
     put('greyPlastic', box(0.035, 1.05, 0.46, 0.018, 0.95, 0)); put('jump', softLoft([{ p: [0.06, 0.52], n: [1, 0], ht: 0.02, hw: 0.18 }, { p: [0.06, 0.6], n: [1, 0], ht: 0.04, hw: 0.2, pw: 4 }, { p: [0.06, 1.0], n: [1, 0], ht: 0.04, hw: 0.2, pw: 4 }, { p: [0.06, 1.08], n: [1, 0], ht: 0.02, hw: 0.18 }], 10));
     put('jump', softLoft([{ p: [0.06, 1.18], n: [1, 0], ht: 0.02, hw: 0.11 }, { p: [0.06, 1.24], n: [1, 0], ht: 0.045, hw: 0.14, pw: 3 }, { p: [0.06, 1.38], n: [1, 0], ht: 0.045, hw: 0.14, pw: 3 }, { p: [0.06, 1.44], n: [1, 0], ht: 0.02, hw: 0.11 }], 10));
-    { const a = new THREE.Vector3(0.02, 0.08, 0.28).applyMatrix4(Lm), b = new THREE.Vector3(0.14, 0.48, 0.4).applyMatrix4(Lm), n = new THREE.Vector3(0.12, 0.46, 0.34).applyMatrix4(Lm), dv = new THREE.Vector3(1, 0, 0).transformDirection(Lm);
+    if (kit) { const a = new THREE.Vector3(0.02, 0.5, ez - 0.06).applyMatrix4(Lm), b = new THREE.Vector3(0.14, 0.9, ez + 0.06).applyMatrix4(Lm), n = new THREE.Vector3(0.12, 0.88, ez).applyMatrix4(Lm), dv = new THREE.Vector3(1, 0, 0).transformDirection(Lm);
       addInteract([Math.min(a.x, b.x), a.y, Math.min(a.z, b.z)], [Math.max(a.x, b.x), b.y, Math.max(a.z, b.z)], 'Fire extinguisher', () => { fluid.spray(n, dv); emit('sfx', { name: 'spray', x: xw, vol: 0.8 }); emit('msg', 'A short burst of extinguishing agent.'); }); }
-    put('red', cyl(0.05, 0.05, 0.3, 0.075, 0.24, 0.34, null, 12)); put('black', cyl(0.018, 0.022, 0.07, 0.075, 0.42, 0.34, null, 8)); put('chrome', box(0.02, 0.025, 0.115, 0.07, 0.27, 0.34)); put('darkPlastic', box(0.03, 0.03, 0.06, 0.1, 0.44, 0.34));
-    { const a = new THREE.Vector3(0, 1.18, -0.36).applyMatrix4(Lm), b = new THREE.Vector3(0.12, 1.42, -0.25).applyMatrix4(Lm); addInteract([Math.min(a.x, b.x), 1.18, Math.min(a.z, b.z)], [Math.max(a.x, b.x), 1.42, Math.max(a.z, b.z)], 'Interphone', () => { emit('sfx', { name: 'chime', x: xw, vol: 0.5 }); emit('msg', 'Cabin interphone. You call the flight deck; nobody answers.'); }); }
-    put('greyPlastic', box(0.05, 0.2, 0.09, 0.04, 1.3, -0.3)); put('black', box(0.02, 0.17, 0.05, 0.07, 1.3, -0.3));
+    if (kit) { put('red', cyl(0.05, 0.05, 0.3, 0.075, 0.66, ez, null, 12)); put('black', cyl(0.018, 0.022, 0.07, 0.075, 0.84, ez, null, 8)); put('chrome', box(0.02, 0.025, 0.115, 0.07, 0.69, ez)); put('darkPlastic', box(0.03, 0.03, 0.06, 0.1, 0.86, ez)); }
+    if (kit) { const a = new THREE.Vector3(0, 1.18, iz - 0.055).applyMatrix4(Lm), b = new THREE.Vector3(0.12, 1.42, iz + 0.055).applyMatrix4(Lm); addInteract([Math.min(a.x, b.x), 1.18, Math.min(a.z, b.z)], [Math.max(a.x, b.x), 1.42, Math.max(a.z, b.z)], 'Interphone', () => { emit('sfx', { name: 'chime', x: xw, vol: 0.5 }); emit('msg', 'Cabin interphone. You call the flight deck; nobody answers.'); }); }
+    if (kit) { put('greyPlastic', box(0.05, 0.2, 0.09, 0.04, 1.3, iz)); put('black', box(0.02, 0.17, 0.05, 0.07, 1.3, iz)); }
     for (const dz of [-0.1, 0.1]) put('belt', box(0.006, 0.62, 0.045, 0.105, 0.86, dz)); put('chrome', box(0.014, 0.05, 0.06, 0.11, 0.6, 0));
     const id = panSet.add(new THREE.Matrix4().multiplyMatrices(Lm, mat([0.045, 0.45, 0])), 'rot', Z_AXIS, -1.5); imPan.count = panSet.items.length;
-    const e = new THREE.Vector3(0.3, 0, 0).applyMatrix4(Lm), S = { x: e.x, z: e.z, fy: 0, cls: 'crew', yaw: f > 0 ? Math.PI : 0, eye: [e.x, 1.22, e.z] };
+    const e = new THREE.Vector3(0.3, 0, 0).applyMatrix4(Lm), S = { x: e.x, z: e.z, fy, cls: 'crew', yaw: f > 0 ? Math.PI : 0, eye: [e.x, fy + 1.22, e.z] };
     const a = new THREE.Vector3(-0.02, 0.4, -0.23).applyMatrix4(Lm), b = new THREE.Vector3(0.5, 1.5, 0.23).applyMatrix4(Lm);
-    addInteract([Math.min(a.x, b.x), 0.4, Math.min(a.z, b.z)], [Math.max(a.x, b.x), 1.5, Math.max(a.z, b.z)], 'Crew jump seat', () => { const o = panSet.toggle(id); emit('sfx', { name: 'latch', x: xw, rate: 0.8 }); if (o) emit('sit', S); });
+    addInteract([Math.min(a.x, b.x), fy + 0.4, Math.min(a.z, b.z)], [Math.max(a.x, b.x), fy + 1.5, Math.max(a.z, b.z)], 'Crew jump seat', () => { const o = panSet.toggle(id); emit('sfx', { name: 'latch', x: xw, rate: 0.8 }); if (o) emit('sit', S); });
   }
   fin(imPan);
   // curtains: nine free-hanging pleats per aisle on a ceiling track, simulated in physics.js
@@ -611,7 +625,7 @@ export async function init(app) {
     add('bin', loftX(() => [[UF, s * BINZ], [UF + 0.52, s * BINZ], [UF + 0.52, s * (BINZ + 0.03)]], upXs, s > 0));
     add('binIn', loftX(x => [[UF + 0.52, s * (BINZ + 0.03)], [UF + 0.1, s * (BINZ + 0.03)], [UF + 0.1, s * Math.max(BINZ + 0.05, WuB(x))]], upXs, s > 0));
     for (let i = 0; i < upXs.length - 1; i++) {
-      const xm = (upXs[i] + upXs[i + 1]) / 2, w = WuB(xm), wd = w - BINZ; if (wd < 0.15 || Math.abs(xm - UP_DOOR) < 0.6) continue;
+      const xm = (upXs[i] + upXs[i + 1]) / 2, w = WuB(xm), wd = w - BINZ; if (wd < 0.15 || Math.abs(xm - UP_DOOR) < 0.6 || (s < 0 && xm > 23.3 && xm < 25)) continue;
       const id = lidSet.add(mat([xm, UF + 0.52, s * w], [0, 0, 0], [(upXs[i + 1] - upXs[i]) - 0.01, 1, s * wd]), 'rot', X_AXIS, -1.25); imLid.count = lidSet.items.length;
       addInteract([upXs[i], UF + 0.3, Math.min(s * BINZ, s * w)], [upXs[i + 1], UF + 0.62, Math.max(s * BINZ, s * w)], 'Side stowage bin', () => { lidSet.toggle(id); emit('sfx', { name: 'latch', x: xm }); });
     }
@@ -625,7 +639,7 @@ export async function init(app) {
     add('sideWash', loftX(x => [[YB - 0.012, s * (zb(x) - 0.05)], [YB - 0.016, s * (zb(x) - 0.11)]], upXs, s < 0));
     add('wash', loftX(x => [[YB + 0.41, s * (zh(x) - 0.02)], [YB + 0.43, s * (zh(x) - 0.08)]], upXs, s < 0));
     for (let i = 0; i < upXs.length - 1; i++) {
-      const xm = (upXs[i] + upXs[i + 1]) / 2; if (Math.abs(xm - UP_DOOR) < 0.7 || xm > 24.9 || xm < CK_X1 + 1.3) continue;
+      const xm = (upXs[i] + upXs[i + 1]) / 2; if (Math.abs(xm - UP_DOOR) < 0.7 || xm > 24.9 || xm < CK_X1 + 1.3 || (s < 0 && xm > 23.3)) continue;
       const id = upSet.add(mat([xm, YB + 0.4, s * zh(xm)], [0, 0, 0], [(upXs[i + 1] - upXs[i]) - 0.012, 1, s]), 'rot', X_AXIS, 1.45);
       addInteract([upXs[i], YB - 0.02, Math.min(s * zh(xm), s * (zb(xm) - 0.4))], [upXs[i + 1], YB + 0.42, Math.max(s * zh(xm), s * (zb(xm) - 0.4))], 'Overhead bin', () => { emit('sfx', { name: upSet.toggle(id) ? 'latch' : 'bin_close', x: xm }); });
     }
@@ -635,6 +649,7 @@ export async function init(app) {
     add('greyPlastic', softLoft([{ p: [UP_DOOR - 0.5, UF + 0.44], ht: 0.3, hw: 0.2, zc: ez(UF + 0.4) - s * 0.28 }, { p: [UP_DOOR - 0.44, UF + 0.44], ht: 0.42, hw: 0.29, zc: ez(UF + 0.4) - s * 0.28, pw: 4 }, { p: [UP_DOOR + 0.44, UF + 0.44], ht: 0.42, hw: 0.29, zc: ez(UF + 0.4) - s * 0.28, pw: 4 }, { p: [UP_DOOR + 0.5, UF + 0.44], ht: 0.3, hw: 0.2, zc: ez(UF + 0.4) - s * 0.28 }], 10));
     add('black', cyl(0.09, 0.09, 0.02, UP_DOOR, UF + 1.35, ez(UF + 1.35) - s * 0.012, [Math.PI / 2 - s * 0.35, 0, 0], 14)); add('red', box(0.28, 0.045, 0.03, UP_DOOR, UF + 1.05, ez(UF + 1.05) - s * 0.03));
     addObstacle(UP_DOOR - 0.5, UP_DOOR + 0.5, UF, UF + 0.9, s * 1.1, s * 2.4);
+    addInteract([UP_DOOR - 0.2, UF + 0.95, Math.min(ez(UF + 1.05), ez(UF + 1.05) - s * 0.12)], [UP_DOOR + 0.2, UF + 1.15, Math.max(ez(UF + 1.05), ez(UF + 1.05) - s * 0.12)], 'Upper exit handle', () => { emit('sfx', { name: 'latch', x: UP_DOOR }); emit('msg', 'The exit is plugged shut by cabin pressure. It stays closed in flight.'); });
     { const e = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), exitMat); e.position.set(UP_DOOR, UF + 1.86, s * (wallZ(UP_DOOR, UF + 1.86) - 0.12)); e.rotation.y = s > 0 ? Math.PI : 0; e.rotation.x = s * 0.6; root.add(e); }
   }
   imUp.count = imUpL.count = upSet.items.length; fin(imUp, imUpL);

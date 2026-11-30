@@ -127,6 +127,7 @@ subprocess.run(['node', 'tools/ball.cjs'], check=True)   # JUNGLE COURT (src/bal
 subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): its own page, dist/duel.html, and its pictures, dist/duel-assets/
 subprocess.run(['node', 'tools/giant.cjs'], check=True)   # GIANT (src/giant/): its own page, dist/giant.html
 subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
+subprocess.run(['node', 'tools/ember.cjs'], check=True)   # EMBER BOWL (src/ember/, on src/cinder/'s engine and src/football/'s rules): its own page, dist/ember.html
 subprocess.run(['node', 'tools/sodium.cjs'], check=True)   # SODIUM LOOP (src/sodium/): its own page, dist/sodium.html
 subprocess.run(['node', 'tools/frontline.cjs'], check=True)   # TABLETOP FRONTLINE (src/frontline/): its own page, dist/frontline.html
 subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/

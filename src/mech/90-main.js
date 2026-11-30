@@ -16,7 +16,7 @@ function applyCamera() {
 }
 
 // ---- the controls on a screen: keys and a mouse, or two thumbs
-const UIN = { keys: {}, mx: 0, my: 0, b0: false, b2: false, touch: false, sticks: {}, mv: [0, 0], aim: [0, 0], aiming: false, tf2: false, tjump: false };
+const UIN = { pilot: false, thr: 0, b1: false, keys: {}, mx: 0, my: 0, b0: false, b2: false, touch: false, sticks: {}, mv: [0, 0], aim: [0, 0], aiming: false, tf2: false, tjump: false };
 const _ao = new THREE.Vector3();
 function groundRay(ox, oy, oz, dx, dy, dz, out) {
   let pt = 0; for (let t = 0; t < 330; t += .7) { const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; if (y < mwGround(x, z)) { let a = pt, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (oy + dy * m < mwGround(ox + dx * m, oz + dz * m)) b = m; else a = m; } out[0] = ox + dx * b; out[1] = oy + dy * b; out[2] = oz + dz * b; return true; } pt = t; }
@@ -26,13 +26,15 @@ const _aim = [0, 0, 0];
 function readInput(me) {
   const I = me.in, K = UIN.keys;
   if (XR.on) {
-    I.mx = XR.move.x; I.mz = XR.move.y; I.f1 = XR.fire1; I.f2 = XR.fire2; I.jump = XR.jump;
+    I.mx = XR.move.x; I.mz = XR.move.y; I.f1 = XR.fire1; I.f2 = XR.fire2; I.f3 = XR.alpha; I.jump = XR.jump; I.pilot = false; I.sprint = XR.move.x * XR.move.x + XR.move.y * XR.move.y > .9;
     if (XR.ray.has && groundRay(XR.ray.o.x, XR.ray.o.y, XR.ray.o.z, XR.ray.d.x, XR.ray.d.y, XR.ray.d.z, _aim)) setAim(me, _aim[0], _aim[1], _aim[2]);
     return;
   }
   let fx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + UIN.mv[0], fy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - UIN.mv[1];
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw); I.mx = cy * fx - sy * fy; I.mz = -sy * fx - cy * fy;
-  I.jump = !!K.Space || UIN.tjump; I.f1 = UIN.b0 || UIN.aiming; I.f2 = UIN.b2 || !!K.KeyF || UIN.tf2;
+  I.pilot = UIN.pilot && !UIN.touch;
+  if (I.pilot) { const dt = R.frameDt || 1 / 60; UIN.thr = clamp(UIN.thr + ((K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0)) * dt * 1.1, -.45, 1); if (K.KeyX) UIN.thr = 0; I.thr = Math.abs(UIN.thr) < .04 ? 0 : UIN.thr; I.turn = (K.KeyA || K.ArrowLeft ? 1 : 0) - (K.KeyD || K.ArrowRight ? 1 : 0); }
+  I.jump = !!K.Space || UIN.tjump; I.sprint = !!(K.ShiftLeft || K.ShiftRight); I.f1 = UIN.b0 || UIN.aiming || !!K.Digit1; I.f2 = UIN.b2 || !!K.Digit2 || UIN.tf2; I.f3 = UIN.b1 || !!K.KeyF;
   if (UIN.touch) { if (UIN.aiming) { const ax = cy * UIN.aim[0] + sy * UIN.aim[1], az = -sy * UIN.aim[0] + cy * UIN.aim[1]; setAim(me, me.x + ax * 20, mwGround(me.x + ax * 20, me.z + az * 20), me.z + az * 20); } return; }
   const nx = UIN.mx / R.cssW * 2 - 1, ny = 1 - UIN.my / R.cssH * 2, c = R.cam;
   _ao.copy(c.position).addScaledVector(_cr, nx * (c.right - c.left) / 2).addScaledVector(_cu, ny * (c.top - c.bottom) / 2);
@@ -43,14 +45,24 @@ function setAim(me, x, y, z) {
   for (const e of G.ents) { if (e === me || !e.alive) continue; const d = dist2(e.x, e.z, x, z); if (d < bd) { bd = d; I.ay = e.y + e.C.h * .55; } }
   UIN.ax = x; UIN.ay = y; UIN.az = z;
 }
+// the one-press controls, as the MechWarrior games have them
+function mechKey(code) {
+  const me = G.me; if (!me || !G.started) return;
+  if (code === 'KeyV') { UIN.pilot = !UIN.pilot; UIN.thr = 0; try { localStorage.setItem('cs-pilot', UIN.pilot ? '1' : ''); } catch (e) {} setBanner(UIN.pilot ? 'PILOT CONTROLS: THROTTLE AND TURN' : 'ARCADE CONTROLS', 1.6); HUD.hint = 8; }
+  if (code === 'KeyH') HUD.hint = HUD.hint > 0 ? 0 : 12;
+  if (!me.alive) return;
+  if (code === 'KeyR') mechTarget(me); if (code === 'KeyC') mechCoolant(me);
+  if (code === 'KeyO') { me.ovr = !me.ovr; setBanner(me.ovr ? 'SHUTDOWN OVERRIDE ON' : 'SHUTDOWN OVERRIDE OFF', 1.2); }
+  if (code === 'KeyB' || code === 'Backspace') { me.chain = !me.chain; setBanner(me.chain ? 'CHAIN FIRE' : 'GROUP FIRE', 1.2); }
+}
 function initInput() {
   const cv = R.canvas, down = e => { if (!AU.ready) AU.unlock(); UIN.mx = e.clientX; UIN.my = e.clientY; };
-  window.addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; UIN.keys[e.code] = true; if (e.code === 'KeyQ') CAM.yawT += PI / 4; if (e.code === 'KeyE') CAM.yawT -= PI / 4; if (e.code === 'Tab') { HUD.score = true; e.preventDefault(); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM') AU.setMuted(!AU.muted); if (!AU.ready) AU.unlock(); });
+  window.addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; UIN.keys[e.code] = true; if (e.code === 'KeyQ') CAM.yawT += PI / 4; if (e.code === 'KeyE') CAM.yawT -= PI / 4; if (e.code === 'Tab') { HUD.score = true; e.preventDefault(); } if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyM') AU.setMuted(!AU.muted); if (!e.repeat) mechKey(e.code); if (!AU.ready) AU.unlock(); });
   window.addEventListener('keyup', e => { UIN.keys[e.code] = false; if (e.code === 'Tab') HUD.score = false; });
-  window.addEventListener('blur', () => { UIN.keys = {}; UIN.b0 = UIN.b2 = false; });
+  window.addEventListener('blur', () => { UIN.keys = {}; UIN.b0 = UIN.b1 = UIN.b2 = false; });
   cv.addEventListener('mousemove', e => { UIN.mx = e.clientX; UIN.my = e.clientY; UIN.touch = false; });
-  cv.addEventListener('mousedown', e => { down(e); UIN.touch = false; if (e.button === 0) UIN.b0 = true; if (e.button === 2) UIN.b2 = true; });
-  window.addEventListener('mouseup', e => { if (e.button === 0) UIN.b0 = false; if (e.button === 2) UIN.b2 = false; });
+  cv.addEventListener('mousedown', e => { down(e); UIN.touch = false; if (e.button === 0) UIN.b0 = true; if (e.button === 2) UIN.b2 = true; if (e.button === 1) { UIN.b1 = true; e.preventDefault(); } });
+  window.addEventListener('mouseup', e => { if (e.button === 0) UIN.b0 = false; if (e.button === 2) UIN.b2 = false; if (e.button === 1) UIN.b1 = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => { CAM.zoomT = clamp(CAM.zoomT * Math.exp(-e.deltaY * .0012), .62, 2.2); e.preventDefault(); }, { passive: false });
   const tch = e => {
@@ -103,6 +115,8 @@ function step(dt) {
   if (me) { const F = G.focus, k = 1 - Math.exp(-dt * 9); F.x += (me.x - F.x) * k; F.z += (me.z - F.z) * k; F.y += (me.y - F.y) * (1 - Math.exp(-dt * 4)); }
   for (const e of G.ents) drawEnt(e);
   for (const b of G.hbars) { const c = b.me ? [.5, 1.6, .8] : b.f > .5 ? [1.7, 1.2, .4] : b.f > .25 ? [1.8, .8, .25] : [1.9, .35, .25]; FX.add.push(b.x, b.y, b.z, b.w * 1.06, .34, 0, 0, .12, .12, .14, 1, 6, 0, 0, 0); FX.add.push(b.x, b.y, b.z, b.w * Math.max(.05, b.f), .22, 0, 0, c[0], c[1], c[2], 1, 6, 0, 0, 0); }
+  for (const b of G.hbars) if (b.sp > 0) FX.add.push(b.x, b.y + .3, b.z, b.w * b.sp, .14, 0, 0, .4, 1.3, 2.4, 1, 6, 0, 0, 0);
+  if (me && me.alive) { const T = G.byId.get(me.lockId) || G.byId.get(me.tgt); if (T && T.alive && T.seen) { const lk = T.id === me.lockId ? me.lockT : 0, r = T.C.h * (2.2 - lk * .9), y = T.y + T.C.h * .5, on = lk >= 1; FX.add.push(T.x, y, T.z, r, r, G.t * (on ? 0 : 3), 0, 2.6, on ? .3 : 1.6, on ? .2 : .4, .9, 4, 0, .7, 0); } }
   if (me && me.alive && UIN.ax !== undefined && !G.over) { const y = mwGround(UIN.ax, UIN.az) + .12, ok = me.shut <= 0, r = 2.2 + .25 * Math.sin(G.t * 6); FX.add.push(UIN.ax, y, UIN.az, r, r, G.t, 0, ok ? 2.4 : 2.6, ok ? 1.5 : .3, ok ? .5 : .2, .9, 4, 0, .62, 1); FX.add.push(UIN.ax, y + .1, UIN.az, .5, .5, 0, 0, 2.6, 1.8, .8, .9, 0, 0, 0, 0); }
   updateDebris(dt, mwGround, () => {}); mwFalls(dt);
   const F = G.focus;
@@ -149,31 +163,50 @@ function startGame(o) {
   WLD = makeWorld(o.seed); R.scene.add(WLD.group); FX.groundAt = mwGround; initCrates();
   if (Array.isArray(o.fell)) for (const r of o.fell.slice(0, 300)) if (Array.isArray(r) && r[0] >= 0 && r[0] < MW.NC * MW.NC && Array.isArray(r[1])) WLD.fell.set(r[0] | 0, r[1].slice(0, 64).map(i => i | 0));
   if (Array.isArray(o.off)) for (const k of o.off) if (G.crates[k | 0]) G.crates[k | 0].on = false;
-  G.limit = clamp(o.limit | 0 || 15, 3, 50); G.clock = typeof o.clock === 'number' ? clamp(o.clock, 0, 600) : 600; G.t = 0;
-  const me = G.me = addEnt({ id: NET.id, ci: o.ci, name: o.name, local: true, own: NET.id }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0]);
-  if (NET.host) { for (let i = 0; i < o.bots; i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
+  G.mode = MODES[o.mode] ? o.mode : 'ffa'; G.skill = clamp(o.skill === undefined ? 1 : o.skill | 0, 0, 3); G.time = clamp(o.time | 0 || 600, 120, 1800); G.wave = clamp(o.wave | 0 || 1, 1, 99); G.waveK = 0; G.lives = typeof o.lives === 'number' ? o.lives | 0 : 5;
+  G.limit = clamp(o.limit | 0 || 15, 3, 50); G.clock = typeof o.clock === 'number' ? clamp(o.clock, 0, G.time) : G.time; G.t = 0;
+  const me = G.me = addEnt({ id: NET.id, ci: o.ci, lo: o.lo, name: o.name, local: true, own: NET.id, team: G.mode === 'ffa' ? 0 : clamp(o.team | 0 || 1, 1, 2) }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0]);
+  if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : o.bots); i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
   G.focus.x = CAM.x = me.x; G.focus.z = CAM.z = me.z; G.focus.y = me.y; me.in.ax = me.x; me.in.az = me.z + 5;
   LOOKS.bi = -1; updateLand(0, true); applyCamera();
   mwStream(me.x, me.z, (XR.on ? XR.clipR : G.viewR) + 4, 999); G.left = 0;
-  G.started = true; setBanner('FIRST TO ' + G.limit, 3); HUD.hint = 14;
+  G.started = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : 'FIRST TO ' + G.limit, 3); HUD.hint = 16;
   if (ld) ld.remove(); document.getElementById('menu').hidden = true; document.getElementById('xr').hidden = !(XR.can.ar || XR.can.vr); _last = performance.now();
 }
 function initMenu() {
-  const $ = id => document.getElementById(id), menu = $('menu'), st = $('mstat'); let ci = +(localStorage.getItem('cs-ci') || 1) % 3;
-  $('mname').value = (localStorage.getItem('cs-name') || '').slice(0, 10);
-  const cls = $('mcls'); MECH_CLS.forEach((c, i) => { const b = document.createElement('button'); b.innerHTML = '<b>' + c.name + '</b><small>' + c.blurb + '<br>' + WPN[c.w1].name + ' · ' + WPN[c.w2].name + '</small>'; b.onclick = () => { ci = i; pick(); }; cls.appendChild(b); });
-  const pick = () => { [...cls.children].forEach((b, i) => b.classList.toggle('on', i === ci)); }; pick();
-  const opts = () => { const name = ($('mname').value || 'PILOT').replace(/[^A-Za-z0-9 _\-]/g, '').slice(0, 10).toUpperCase() || 'PILOT'; try { localStorage.setItem('cs-name', name); localStorage.setItem('cs-ci', ci); } catch (e) {} return { ci, name, bots: clamp(+$('mbots').value | 0, 0, 9) }; };
-  const busy = t => { st.textContent = t; for (const b of menu.querySelectorAll('button.go')) b.disabled = !!t; };
+  const $ = id => document.getElementById(id), menu = $('menu'), st = $('mstat'), get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let ci = clamp(+get('cs-ci', 1) | 0, 0, 3), los = {}; try { los = JSON.parse(get('cs-lo', '{}')) || {}; } catch (e) { los = {}; }
+  $('mname').value = get('cs-name', '').slice(0, 10); UIN.pilot = !!get('cs-pilot', ''); $('mctl').value = UIN.pilot ? 'pilot' : 'arcade';
+  for (const [id, key, d] of [['mmode', 'cs-mode', 'ffa'], ['mskill', 'cs-skill', '1'], ['mbots', 'cs-bots', '5'], ['mlimit', 'cs-limit', '15'], ['mtime', 'cs-time', '10']]) { $(id).value = get(key, d); $(id).onchange = () => put(key, $(id).value); }
+  $('mctl').onchange = () => { UIN.pilot = $('mctl').value === 'pilot'; put('cs-pilot', UIN.pilot ? '1' : ''); };
+  const cls = $('mcls'), lab = $('mlab'), tons = $('mtons'); let over = false;
+  MECH_CLS.forEach((c, i) => { const b = document.createElement('button'); b.innerHTML = '<b>' + c.name + '</b><small>' + c.wt + ' · ' + c.tons + ' T<br>' + c.blurb + '</small>'; b.onclick = () => { ci = i; pick(); }; cls.appendChild(b); });
+  const cur = () => loadoutOf(ci, los[ci]);
+  const pick = () => {
+    [...cls.children].forEach((b, i) => b.classList.toggle('on', i === ci)); const lo = cur(); lab.innerHTML = '';
+    [['LEFT ARM', 'arm'], ['RIGHT ARM', 'arm'], ['TORSO MOUNT', 'rack'], ['SECOND MOUNT', 'rack'], ['EQUIPMENT', 'eq']].forEach(([label, kind], i) => {
+      if (i === 3 && ci !== 3) return; const d = document.createElement('div'), sel = document.createElement('select'); d.innerHTML = '<span>' + label + '</span>';
+      const list = kind === 'eq' ? Object.keys(EQP) : Object.keys(WPN).filter(k => WPN[k].mount === kind);
+      for (const k of list) { const o = document.createElement('option'), D = kind === 'eq' ? EQP[k] : WPN[k]; o.value = k; o.textContent = D.name + '  ' + D.tons + ' T' + (kind === 'eq' ? '' : '  ·  ' + D.dmg + (D.n > 1 ? '×' + D.n : '') + ' dmg  ' + (D.dmg * (D.n || 1) / D.cd).toFixed(0) + '/s  heat ' + D.heat + '  ' + Math.round(D.range * 5) + ' m'); sel.appendChild(o); }
+      sel.value = lo[i]; sel.onchange = () => { const n = cur(); n[i] = sel.value; los[ci] = n; put('cs-lo', JSON.stringify(los)); tally(); }; d.appendChild(sel); lab.appendChild(d);
+    });
+    tally();
+  };
+  const tally = () => { const raw = (los[ci] || MECH_CLS[ci].lo), t = loadoutTons(raw.map((k, i) => i === 3 && ci !== 3 ? '' : k)), cap = MECH_CLS[ci].tons, e = EQP[raw[4]]; over = t > cap; tons.textContent = t + ' / ' + cap + ' TONS' + (over ? '  ·  TOO HEAVY: IT WILL NOT DEPLOY' : '') + (e && e.blurb ? '  ·  ' + e.blurb : ''); tons.style.color = over ? '#ff5a3a' : '#a79e8a'; for (const b of menu.querySelectorAll('button.go')) b.disabled = over; };
+  pick();
+  const opts = () => { const name = ($('mname').value || 'PILOT').replace(/[^A-Za-z0-9 _\-]/g, '').slice(0, 10).toUpperCase() || 'PILOT'; put('cs-name', name); put('cs-ci', ci); return { ci, lo: cur(), name, bots: clamp(+$('mbots').value | 0, 0, 9), mode: $('mmode').value, skill: +$('mskill').value | 0, limit: +$('mlimit').value | 0, time: (+$('mtime').value | 0) * 60 }; };
+  const busy = t => { st.textContent = t; for (const b of menu.querySelectorAll('button.go')) b.disabled = !!t || over; };
   const go = (o) => { busy('Raising the land…'); setTimeout(() => { try { startGame(o); } catch (e) { busy(''); st.textContent = 'Could not start: ' + e.message; throw e; } }, 30); };
+  const seed = () => HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000), joined = m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, mode: m.mode, time: m.time, skill: m.skill, team: m.team, wave: m.wave, lives: m.lives, bots: 0 }));
   NET.fail = t => { netClose(); busy(''); st.textContent = t; };
-  $('msolo').onclick = () => { if (!AU.ready) AU.unlock(); netClose(); go(Object.assign(opts(), { seed: HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000) })); };
-  $('mhost').onclick = () => { if (!AU.ready) AU.unlock(); const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); busy('Opening game ' + code + '…'); netOpen('host', code, () => go(Object.assign(opts(), { seed: HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000) }))); };
-  $('mjoin').onclick = () => { if (!AU.ready) AU.unlock(); const code = $('mcode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.length !== 4) { st.textContent = 'Type the four-letter code your host sees.'; return; } busy('Looking for game ' + code + '…'); netOpen('join', code, m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, bots: 0 }))); };
+  $('msolo').onclick = () => { if (!AU.ready) AU.unlock(); netClose(); go(Object.assign(opts(), { seed: seed() })); };
+  $('mhost').onclick = () => { if (!AU.ready) AU.unlock(); const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); busy('Opening game ' + code + '…'); netOpen('host', code, () => go(Object.assign(opts(), { seed: seed() }))); };
+  $('mjoin').onclick = () => { if (!AU.ready) AU.unlock(); const code = $('mcode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.length !== 4) { st.textContent = 'Type the four-letter code your host sees.'; return; } busy('Looking for game ' + code + '…'); netOpen('join', code, joined); };
   menu.hidden = false;
-  if (HASH.solo) go(Object.assign(opts(), { ci: HASH.ci !== undefined ? +HASH.ci : ci, seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 5 }));
-  else if (HASH.host) netOpen('host', String(HASH.host), () => go(Object.assign(opts(), { seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 3 })));
-  else if (HASH.join) netOpen('join', String(HASH.join), m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, bots: 0 })));
+  const H = o => { const b = opts(); if (HASH.ci !== undefined) { b.ci = clamp(+HASH.ci | 0, 0, 3); b.lo = HASH.lo ? String(HASH.lo).split(',') : MECH_CLS[b.ci].lo; } if (HASH.mode) b.mode = HASH.mode; if (HASH.skill !== undefined) b.skill = +HASH.skill; if (HASH.pilot !== undefined) UIN.pilot = !!+HASH.pilot; return Object.assign(b, o); };
+  if (HASH.solo) go(H({ seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 5 }));
+  else if (HASH.host) netOpen('host', String(HASH.host), () => go(H({ seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 3 })));
+  else if (HASH.join) netOpen('join', String(HASH.join), joined);
 }
 
 function boot() {
@@ -190,7 +223,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault()); R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });
   window.addEventListener('pagehide', () => netClose());
-  window.__mw = { G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
+  window.__mw = { spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
   return mwFetchModels().then(() => {
     initKits(); initMechKits(); HUD.init(); XR.init(); initInput(); initMenu();
     const ld = document.getElementById('load'); if (ld && !G.started) ld.hidden = true;

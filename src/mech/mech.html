@@ -23,13 +23,14 @@ button:hover{background:#181b26}button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #menu{position:fixed;z-index:3;left:0;top:0;right:0;bottom:0;overflow:auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#141a2a,#020308 70%);touch-action:pan-y;user-select:text;-webkit-user-select:text}
-#menu>div{width:min(560px,92vw);padding:18px 0}
+#menu{align-items:flex-start}#menu>div{width:min(640px,94vw);margin:auto;padding:18px 0}
 #menu h1{margin:0;color:#ff8a3c;font-size:34px;letter-spacing:.16em}#menu p{margin:4px 0 14px;color:#a79e8a}
 #menu label{display:block;margin:12px 0 5px;color:#e8b04a;letter-spacing:.1em;font-size:12px}
 #menu input{font:700 15px ui-monospace,Menlo,Consolas,monospace;color:#ffe2a0;background:#090b11;border:2px solid #5a4a2a;padding:9px 10px;width:150px;text-transform:uppercase;letter-spacing:.1em}
-#mcls{display:flex;gap:8px}#mcls button{flex:1;text-align:left;border-color:#5a4a2a;padding:10px}#mcls button.on{border-color:#ff8a3c;background:#20160f}
+#mcls{display:flex;gap:8px;flex-wrap:wrap}#mcls button{min-width:120px}#mcls button{flex:1;text-align:left;border-color:#5a4a2a;padding:10px}#mcls button.on{border-color:#ff8a3c;background:#20160f}
 #mcls small{display:block;margin-top:5px;font-weight:400;letter-spacing:0;color:#a79e8a;font-size:11px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#mstat{min-height:20px;margin-top:12px;color:#8fd0ff}#mbots{width:54px}#mcode{width:92px}
+#menu select{font:700 12px ui-monospace,Menlo,Consolas,monospace;color:#ffe2a0;background:#090b11;border:2px solid #5a4a2a;padding:8px 6px;max-width:100%}#mlab div{display:flex;align-items:center;gap:8px;margin:4px 0}#mlab span{width:112px;font-size:12px;color:#a79e8a}#mlab select{flex:1;min-width:0}#mtons{margin-top:6px;font-size:12px;color:#a79e8a;min-height:18px}#mlimit,#mtime{width:54px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#mstat{min-height:20px;margin-top:12px;color:#8fd0ff}#menu #mbots{width:54px}#mcode{width:92px}
 </style>
 </head>
 <body>
@@ -37,13 +38,20 @@ button:hover{background:#181b26}button:disabled{opacity:.45;cursor:default}
 <canvas id="hud"></canvas>
 <div id="safe"></div>
 <div id="menu" hidden><div>
-<h1>CINDERSTRIDE</h1><p>War machines on a wide night land. First to fifteen kills.</p>
-<label>CALLSIGN</label><input id="mname" maxlength="10" placeholder="PILOT" autocomplete="off">
+<h1>CINDERSTRIDE</h1><p>War machines on a wide night land.</p>
+<div class="row"><div><label>CALLSIGN</label><input id="mname" maxlength="10" placeholder="PILOT" autocomplete="off"></div>
+<div><label>CONTROLS</label><select id="mctl"><option value="arcade">ARCADE: WASD walks where you press</option><option value="pilot">PILOT: throttle and turn, like a cockpit</option></select></div></div>
 <label>CHASSIS</label><div id="mcls"></div>
-<label>ALONE AGAINST BOTS</label><div class="row"><button class="go" id="msolo">DEPLOY</button><span>bots</span><input id="mbots" type="number" min="0" max="9" value="5"></div>
-<label>WITH FRIENDS (UP TO FOUR)</label><div class="row"><button class="go" id="mhost">HOST A GAME</button><span>or</span><input id="mcode" maxlength="4" placeholder="CODE" autocomplete="off"><button class="go" id="mjoin">JOIN</button></div>
+<label>MECH LAB</label><div id="mlab"></div><div id="mtons"></div>
+<label>THE MATCH</label><div class="row">
+<select id="mmode"><option value="ffa">FREE FOR ALL</option><option value="team">TEAM BATTLE</option><option value="hold">HOLDOUT: waves of bots</option></select>
+<select id="mskill"><option value="0">ROOKIE BOTS</option><option value="1">REGULAR BOTS</option><option value="2">VETERAN BOTS</option><option value="3">ELITE BOTS</option></select>
+<span>bots</span><input id="mbots" type="number" min="0" max="9" value="5">
+<span>kills</span><input id="mlimit" type="number" min="3" max="50" value="15">
+<span>minutes</span><input id="mtime" type="number" min="2" max="30" value="10"></div>
+<label>DEPLOY</label><div class="row"><button class="go" id="msolo">ALONE</button><button class="go" id="mhost">HOST A GAME</button><span>or</span><input id="mcode" maxlength="4" placeholder="CODE" autocomplete="off"><button class="go" id="mjoin">JOIN</button></div>
 <div id="mstat"></div>
-<p style="margin-top:14px;font-size:12px">In a headset, deploy first, then choose the room or VR button: the land becomes a table in front of you.</p>
+<p style="margin-top:14px;font-size:12px">Up to four pilots by a code; the host sets the match. In a headset, deploy first, then choose the room or VR button: the land becomes a table in front of you.</p>
 </div></div>
 <div id="xr" hidden><button id="xrar" hidden>PLAY IN YOUR ROOM</button><button id="xrvr" hidden>PLAY IN VR</button></div>
 <div id="load">Cinderstride<br><small>Warming the reactor</small></div>

@@ -21,11 +21,16 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 #load{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#e8b04a;font:600 20px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;pointer-events:none}
 #load small{color:#a79e8a;font-weight:400;font-size:13px;letter-spacing:.02em}
 #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#xr{position:fixed;z-index:2;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center;pointer-events:none}
+#xr button{pointer-events:auto;font:700 15px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#ffe2a0;background:rgba(9,11,17,.9);border:2px solid #e8b04a;padding:12px 16px;cursor:pointer}
+#xr button:hover{background:#181b26}
+#xr[hidden],#xr button[hidden]{display:none}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
+<div id="xr" hidden><button id="xrar" hidden>PLAY IN YOUR ROOM</button><button id="xrvr" hidden>PLAY IN VR</button></div>
 <div id="safe"></div>
 <div id="load">Emberfall<br><small>Raising the land</small></div>
 <script>__THREE170__</script>

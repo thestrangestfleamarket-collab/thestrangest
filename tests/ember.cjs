@@ -1,4 +1,4 @@
-// THE EMBERFALL CHECK: node tests/ember.cjs [dist/ember.html] [folder for pictures]. The page starts on a Cinderwatch land with the grid laid on it; your ten and the first wave stand on open tiles at the ground's height, a person about a tile tall; a click picks a unit, a click on a marked tile moves it, a click on a foe strikes; the horde takes its turn; then two computers play a whole stand to OVERRUN and PLAY AGAIN raises a new land.
+// THE EMBERFALL CHECK: node tests/ember.cjs [dist/ember.html] [folder for pictures]. The page starts on a Cinderwatch land with the grid laid on it; your ten and the first wave stand on open tiles at the ground's height, a person about a tile tall; a click picks a unit, a click on a marked tile moves it, a click on a foe strikes; the horde takes its turn; then two computers play a whole stand to OVERRUN and PLAY AGAIN raises a new land. Then in an emulated Quest 3, in VR and in passthrough: the land a table before you, a ray picks a unit and ends the turn on the board, a grip carries the table.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=ember::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 const PAGE = path.resolve(process.argv[2] || 'dist/ember.html'), OUT = process.argv[3];
@@ -83,6 +83,31 @@ const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content
   ok(again && again.fell === 'crumble' && again.phase === 'play' && again.seed !== stand.seed && again.bio !== stand.bio && again.mine === 10 && again.foes === 4 && again.wave === 1 && !again.over && again.ents === 14, 'PLAY AGAIN: the land falls and a new one rises (' + (again && again.bio) + '), your ten against a first wave again');
   await au.evaluate(() => { __ember.EM.haste = false; for (let i = 0; i < 30; i++) __ember.tick(1 / 30, false); __ember.tick(1 / 30, true); }); await shot(au, '07-again'); await au.close();
 
+  // in an emulated Quest 3 (IWER), in VR and in passthrough: the land is a table before you, a controller's ray picks a unit and presses END TURN on the board, a grip carries the table
+  for (const [mode, btn] of [['VR', '#xrvr'], ['passthrough', '#xrar']]) {
+    const vr = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(vr);
+    await vr.addInitScript(fs.readFileSync(require.resolve('iwer/build/iwer.js'), 'utf8') + ';window.__xrd=new IWER.XRDevice(IWER.metaQuest3);window.__xrd.installRuntime({forceInstall:true});window.__xrd.position.set(0,1.6,0);');
+    await vr.goto(URL + '#seed=4'); ok(await until(vr, btn => window.__ember && __ember.state && __ember.G.t > .9 && !document.querySelector(btn).hidden, btn), mode + ': its button shows in a headset');
+    await vr.click(btn); ok(await until(vr, () => __ember.XR.on && __ember.XR.placed && __ember.R.renderer.xr.isPresenting), mode + ': the session starts');
+    ok(await vr.evaluate(m => { const X = __ember.XR; return X.panel.visible && __ember.R.dw === X.W && __ember.R.renderer.getClearAlpha() === (m === 'VR' ? 1 : 0); }, mode), mode + ': the land is a table before you, the board behind it, ' + (mode === 'VR' ? 'the dark round it' : 'your room round it'));
+    const aim = what => vr.evaluate(what => {
+      const E = __ember, X = E.XR, c = __xrd.controllers.right, o = new THREE.Vector3(.2, 1.3, -.2); let t;
+      if (what === 'unit') { const n = E.ents().find(q => q.owner === 0 && q.type === 'strider'); t = new THREE.Vector3(n.x, n.y + .3, n.z).applyMatrix4(new THREE.Matrix4().copy(X.rig.matrixWorld).invert()); }
+      else { const bt = E.UI.btns.find(q => q.id === 'end'); t = new THREE.Vector3(((bt.x + bt.w / 2) / X.W - .5) * X.PW, (.5 - (bt.y + bt.h / 2) / X.H) * X.PH, 0).applyMatrix4(X.panel.matrix); }
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(o, t, new THREE.Vector3(0, 1, 0))); c.position.set(o.x, o.y, o.z); c.quaternion.set(q.x, q.y, q.z, q.w);
+    }, what);
+    const pull = async () => { await vr.evaluate(() => __xrd.controllers.right.updateButtonValue('trigger', 1)); await vr.waitForTimeout(250); await vr.evaluate(() => __xrd.controllers.right.updateButtonValue('trigger', 0)); };
+    await aim('unit'); ok(await until(vr, () => !!__ember.UI.tile), mode + ': the ray on the land finds a tile');
+    await pull(); ok(await until(vr, () => __ember.EM.sel != null && __ember.EM.moves.length > 0), mode + ': the trigger picks the unit there and marks where it can go');
+    await aim('end'); ok(await until(vr, () => __ember.UI.hot === 'end'), mode + ': the ray on the board lights END TURN');
+    await pull(); ok(await until(vr, () => __ember.state.turn === 1 || __ember.state.turnNo > 1), mode + ': the trigger on it ends the turn');
+    const x0 = await vr.evaluate(() => __ember.XR.pos.x);
+    await vr.evaluate(() => __xrd.controllers.right.updateButtonValue('squeeze', 1)); await vr.waitForTimeout(300); await vr.evaluate(() => { const c = __xrd.controllers.right; c.position.set(c.position.x + .2, c.position.y, c.position.z); });
+    ok(await until(vr, z => Math.abs(__ember.XR.pos.x - z - .2) < .02, x0), mode + ': a held grip carries the table with the hand'); await vr.evaluate(() => __xrd.controllers.right.updateButtonValue('squeeze', 0));
+    await shot(vr, '08-' + mode);
+    await vr.evaluate(() => __ember.XR.leave()); ok(await until(vr, () => !__ember.XR.on && __ember.R.dw === 640 && !__ember.R.renderer.xr.isPresenting), mode + ': leaving gives the screen back');
+    await vr.close();
+  }
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); srv.close(); if (fails.length) { console.log(fails.length + ' failed'); process.exit(1); } console.log('all ok');
 })();

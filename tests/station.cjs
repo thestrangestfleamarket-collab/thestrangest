@@ -1,0 +1,106 @@
+// THE STATION CHECK: node tests/station.cjs. The station's simulation with no page: a quiet day, the orbit, a breach, scrubbers, power, the reactor, coolant, fire, the airlock, contacts and weapons, docking, the computer, a saved state.
+const path = require('path'), { pathToFileURL } = require('url');
+const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=station::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
+
+(async () => {
+  const M = await import(pathToFileURL(path.resolve('src/station/sim.js')));
+  const { create, step, cmd, read, air, tracks, spawn, board, move, elements, TLM, CMDS, ALARMS, COMPS, EQUIP, SYSTEMS } = M;
+  const crewed = (o) => { const S = create(o); for (let i = 0; i < 8; i++) board(S, 'c' + i, ['ops', 'ops', 'ops', 'eng', 'eng', 'hab', 'hab', 'med'][i]); return S; };
+  const kPa = (S, c) => air(S, c).P / 1000, f = (x, n = 1) => x.toFixed(n), worst = S => Math.max(0, ...Object.keys(S.alarm).map(a => ALARMS[a].lvl));
+  const settled = () => step(crewed(), 7200);
+
+  { const S = settled(), cs = Object.keys(COMPS);
+    ok(cs.every(c => kPa(S, c) > 99 && kPa(S, c) < 103), 'two hours in, every compartment holds pressure (ops ' + f(kPa(S, 'ops')) + ' kPa)');
+    ok(cs.every(c => c === 'lock' || (air(S, c).o2 > 20e3 && air(S, c).o2 < 22.5e3)), 'oxygen holds (ops ' + f(air(S, 'ops').o2 / 1000, 2) + ' kPa)');
+    ok(cs.every(c => air(S, c).co2 < 700), 'carbon dioxide stays under the caution line (ops ' + f(air(S, 'ops').co2, 0) + ' Pa)');
+    ok(cs.every(c => S.comp[c].T > 289 && S.comp[c].T < 300), 'cabins sit near 22 C (' + cs.map(c => f(S.comp[c].T - 273.15, 0)).join(' ') + ')');
+    ok(S.lt.T > 275 && S.lt.T < 290 && S.rx.Tc > 600 && S.rx.Tc < 1100, 'the coolant loop and the core are in range (' + f(S.lt.T, 0) + ' K, ' + f(S.rx.Tc, 0) + ' K)');
+    ok(read(S, 'eps.load') > 100e3 && read(S, 'eps.load') < 200e3 && S.rx.pe >= S.rx.used && read(S, 'bat.soc') > 80, 'the reactor carries the load and the battery is charging (' + f(read(S, 'eps.load') / 1000, 0) + ' kW, battery ' + f(read(S, 'bat.soc'), 0) + '%)');
+    ok(worst(S) === 0, 'no alarm on a quiet station (' + Object.keys(S.alarm).join(' ') + ')'); }
+
+  { const S = create(), e0 = elements(S); let sun = 0; for (let i = 0; i < 5580; i++) { step(S, 1); sun += S.orb.sun; }
+    ok(e0.period > 5540 && e0.period < 5600 && Math.abs(e0.inc - 51.6) < 0.1, 'a 420 km orbit takes ' + f(e0.period / 60) + ' minutes at 51.6 degrees');
+    ok(sun / 5580 > 0.55 && sun / 5580 < 0.75, 'it is in sunlight ' + f(100 * sun / 5580, 0) + '% of an orbit');
+    const C = JSON.parse(JSON.stringify(S)); cmd(S, 'burn', 1); const m0 = S.prop.kg; step(S, 600); step(C, 600); const da = elements(S).a - elements(C).a;
+    ok(da > 1500 && da < 2100 && S.prop.dv === 0, 'a 1 m/s burn raises the orbit ' + f(da, 0) + ' m'); ok(m0 - S.prop.kg > 600 && m0 - S.prop.kg < 760, 'and costs ' + f(m0 - S.prop.kg, 0) + ' kg of propellant'); }
+
+  { const S = crewed(), w0 = S.atm.h2o; let amax = 0, amin = 1e9, a0 = 0, a1 = 0; const t0 = Date.now();
+    for (let i = 0; i < 86400 / 60; i++) { step(S, 60); const e = elements(S); if (i < 93) a0 += e.a / 93; if (i >= 1440 - 93) a1 += e.a / 93; if (i > 60) { amax = Math.max(amax, e.alt); amin = Math.min(amin, e.alt); } }
+    const drop = a0 - a1; ok(drop > 5 && drop < 150, 'drag lowers the orbit ' + f(drop, 0) + ' m in a day');
+    ok(Object.keys(COMPS).every(c => kPa(S, c) > 99 && air(S, c).o2 > 20e3 && air(S, c).co2 < 700), 'a whole day: the air holds'); ok(worst(S) === 0, 'a whole day: no alarm (' + Object.keys(S.alarm).join(' ') + ')');
+    ok(amin > 395e3 && amax < 445e3, 'the altitude stays between ' + f(amin / 1000, 0) + ' and ' + f(amax / 1000, 0) + ' km');
+    ok(w0 - S.atm.h2o > 5 && w0 - S.atm.h2o < 40, 'eight people and the oxygen generator use ' + f(w0 - S.atm.h2o) + ' kg of water');
+    console.log('     (a day in ' + (Date.now() - t0) + ' ms)'); }
+
+  { const S = settled(); M.breach(S, 'ops', 0.01); step(S, 30);
+    ok(S.atm.inhibit && !S.door['ops-spine'].open && S.alarm['eclss.inhibit'], 'a breach in ops: the doors close themselves and gas make-up stops');
+    step(S, 600); ok(kPa(S, 'ops') < 50 && kPa(S, 'hab') > 97, 'ten minutes on ops is at ' + f(kPa(S, 'ops')) + ' kPa, quarters at ' + f(kPa(S, 'hab')));
+    ok(S.alarm['pvlow.ops'] && M.hazard(S, 'ops') && !M.hazard(S, 'hab'), 'ops is not survivable, the rest is');
+    ok(!cmd(S, 'door.open', 'ops-spine').ok, 'the door will not open against the pressure');
+    cmd(S, 'patch', 'ops'); const ds = ['ops', 'eng', 'life', 'hab', 'med', 'dock'].map(d => d + '-spine'); for (const d of ds) cmd(S, 'door.auto', d, 0); ok(cmd(S, 'door.open', 'ops-spine', 1).ok, 'patched, it opens when forced'); for (const d of ds) cmd(S, 'door.open', d, 1); step(S, 120); cmd(S, 'atm.reset'); for (const d of ds) cmd(S, 'door.auto', d, 1);
+    const n0 = S.atm.n2; step(S, 8 * 3600); ok(kPa(S, 'ops') > 99 && air(S, 'ops').o2 > 20e3 && n0 - S.atm.n2 > 20, 'eight hours later the station is back to pressure on ' + f(n0 - S.atm.n2, 0) + ' kg of nitrogen'); }
+
+  { const S = settled(); for (let i = 0; i < 8; i++) move(S, 'c' + i, 'ops'); M.fail(S, 'cdraA'); M.fail(S, 'cdraB'); cmd(S, 'door.close', 'ops-spine'); let h = 0; while (!S.alarm['co2.ops'] && h < 48) { step(S, 3600); h++; }
+    ok(h > 1 && h < 24, 'eight people shut in ops with no scrubbing: the carbon dioxide alarm comes after ' + h + ' hours'); ok(air(S, 'ops').o2 < 20.8e3, 'and the oxygen is falling (' + f(air(S, 'ops').o2 / 1000, 2) + ' kPa)');
+    cmd(S, 'door.open', 'ops-spine'); cmd(S, 'repair', 'cdraA'); cmd(S, 'repair', 'cdraB'); step(S, 12 * 3600); ok(!S.alarm['co2.ops'] && S.eq.cdraA.run, 'door open and scrubbers repaired, it clears'); }
+
+  { const S = settled(); cmd(S, 'rx.scram'); step(S, 900); ok(S.rx.pe < 30e3 && S.bat.p < -20e3 && worst(S) >= 3, 'a scram: the battery takes the load (' + f(-S.bat.p / 1000, 0) + ' kW)');
+    let hrs = 0; while (!S.alarm['eps.shed'] && hrs < 20) { step(S, 600); hrs += 1 / 6; } const tr = Object.keys(S.eq).filter(e => S.eq[e].trip === 'undervoltage'), pris = tr.map(e => EQUIP[e].pri);
+    ok(hrs > 0.5 && hrs < 6, 'the battery is down to a fifth after ' + f(hrs) + ' hours'); step(S, 3 * 3600);
+    const shed = Object.keys(S.eq).filter(e => S.eq[e].trip === 'undervoltage'), kept = Object.keys(S.eq).filter(e => S.eq[e].run);
+    ok(tr.length && Math.min(...pris) === 3 && S0run(tr), 'comforts are shed first (' + tr.slice(0, 3).join(' ') + ')'); ok(shed.length > tr.length && shed.some(e => EQUIP[e].pri < 3), 'then the rest, in order, as it runs flat (' + shed.length + ' tripped, ' + kept.length + ' running)');
+    cmd(S, 'rx.reset'); step(S, 1200); for (const e of Object.keys(S.eq)) if (S.eq[e].trip) cmd(S, 'brk.close', e); step(S, 3600);
+    ok(!S.rx.scram && S.rx.pe > 100e3 && !S.alarm['eps.shed'] && S.eq.galley.run && S.bat.p >= 0, 'reactor reset and breakers closed: everything runs again (' + f(S.rx.pe / 1000, 0) + ' kW)'); }
+
+  { const S = settled(); cmd(S, 'laser.fire', 0); S.rx.auto = false; S.rx.rods = 1; step(S, 1800); const full = S.rx.pe; ok(full > 220e3 && full < 330e3 && S.rx.Tc < 1150, 'rods full out: ' + f(full / 1000, 0) + ' kW electrical at ' + f(S.rx.Tc, 0) + ' K');
+    M.fail(S, 'rx.pumpA'); M.fail(S, 'rx.pumpB'); let peak = 0, sc = 0; for (let i = 0; i < 3600; i++) { step(S, 1); peak = Math.max(peak, S.rx.Tc); if (S.rx.scram && !sc) sc = i; }
+    ok(S.rx.scram && sc > 5 && sc < 600, 'both primary pumps lost: the core scrams itself after ' + sc + ' s'); ok(peak < 1600 && S.rx.health === 1, 'decay heat peaks at ' + f(peak, 0) + ' K, short of damage');
+    const T = create(); T.rx.auto = false; T.rx.rods = 1; step(T, 600); M.fail(T, 'rx.pumpA'); M.fail(T, 'rx.pumpB'); T.rx.Tc = 1700; step(T, 60); ok(T.rx.health < 1 && T.alarm['rx.damage'], 'a core past 1600 K is damaged'); }
+
+  { const S = settled(); M.fail(S, 'lt.pumpA'); step(S, 1800); ok(S.alarm['tcs.pump'] && S.comp.ops.T < 303, 'one coolant pump lost: the cabins hold (' + f(S.comp.ops.T - 273.15) + ' C)');
+    M.fail(S, 'lt.pumpB'); step(S, 60); ok(S.eq.radar.trip === 'overtemperature' && !S.eq.radar.run, 'both lost: loop-cooled equipment trips'); step(S, 3600); ok(S.comp.ops.T > 308 && S.alarm['temp.ops'], 'and ops heats to ' + f(S.comp.ops.T - 273.15) + ' C'); }
+
+  { const S = settled(); cmd(S, 'door.close', 'med-spine'); M.ignite(S, 'med'); const o0 = S.comp.med.o2; step(S, 600);
+    ok(S.comp.med.fire > 0.3 && S.alarm['fire.med'] && S.comp.med.o2 < o0 * 0.9 && S.comp.med.T > 300, 'a fire in medical grows, eats oxygen and heats the room (' + f(S.comp.med.T - 273.15, 0) + ' C)');
+    cmd(S, 'fire.suppress', 'med'); step(S, 40); ok(S.comp.med.fire === 0 && S.comp.med.bottles === 1, 'a bottle puts it out');
+    const T = settled(); cmd(T, 'door.close', 'med-spine'); M.ignite(T, 'med', 0.5); M.breach(T, 'med', 0.05); step(T, 900); ok(T.comp.med.fire === 0 && kPa(T, 'med') < 20, 'so does venting the room to space'); }
+
+  { const S = settled(); ok(!cmd(S, 'door.open', 'lock-space').ok, 'the outer hatch will not open on a full airlock'); const d0 = moles(S, 'dock'); cmd(S, 'lock.depress'); step(S, 3600);
+    ok(S.alk.mode === 'idle' && kPa(S, 'lock') < 2.1 && moles(S, 'dock') > d0, 'the pump takes the airlock to ' + f(kPa(S, 'lock')) + ' kPa and saves the air'); ok(cmd(S, 'door.open', 'lock-space').ok, 'then the hatch opens'); step(S, 60); ok(kPa(S, 'lock') < 0.01 && !cmd(S, 'door.open', 'dock-lock').ok && !S.atm.inhibit, 'the inner door holds against vacuum and nothing alarms');
+    cmd(S, 'door.close', 'lock-space'); cmd(S, 'lock.repress'); step(S, 600); ok(S.alk.mode === 'idle' && kPa(S, 'lock') > 98 && cmd(S, 'door.open', 'dock-lock').ok, 'repressurised, the inner door opens'); }
+  function S0run(tr) { return !tr.includes('cpu.main') && !tr.includes('oga'); }
+  function moles(S, c) { const x = S.comp[c]; return x.o2 + x.n2 + x.co2; }
+
+  { const S = settled(); cmd(S, 'eq.off', 'radar'); step(S, 2); const m = spawn(S, 'missile', { p: [0, 40e3, 0], v: [0, -500, 0] }); step(S, 2);
+    ok(!tracks(S).length && !cmd(S, 'laser.target', m.id).ok, 'radar off: a missile is not seen and cannot be targeted'); cmd(S, 'eq.on', 'radar'); step(S, 2);
+    ok(tracks(S).length === 1 && S.alarm['def.missile'], 'radar on: it is tracked and the alarm sounds'); cmd(S, 'eq.on', 'laser'); cmd(S, 'laser.target', m.id); cmd(S, 'laser.fire', 1); const l0 = read(S, 'eps.load'), q0 = S.lt.T; step(S, 3);
+    ok(read(S, 'eps.load') > l0 + 250e3, 'the laser draws ' + f((read(S, 'eps.load') - l0) / 1000, 0) + ' kW'); step(S, 10); ok(!S.con.length && S.log.some(e => e.k === 'kill' && e.by === 'laser'), 'and burns the missile down');
+    const d = spawn(S, 'debris', { r: 2, mass: 500, p: [0, 20e3, 0], v: [0, 0, 0] }); step(S, 2); cmd(S, 'laser.target', d.id); step(S, 600); ok(S.lt.T > q0 + 1 && !S.con.some(c => c.id === d.id) === false, 'ten minutes of lasing warms the coolant loop ' + f(S.lt.T - q0) + ' K'); }
+
+  { const S = settled(); cmd(S, 'eq.on', 'pdc1'); cmd(S, 'eq.on', 'pdc2'); step(S, 2); const m = spawn(S, 'missile', { p: [30e3, 0, 0], v: [-800, 0, 0] }); step(S, 3); cmd(S, 'pdc.target', 'pdc1', m.id); cmd(S, 'pdc.target', 'pdc2', m.id); cmd(S, 'pdc.fire', 'pdc1', 1); cmd(S, 'pdc.fire', 'pdc2', 1); step(S, 60);
+    ok(S.log.some(e => e.k === 'kill' && e.by.startsWith('pdc')) && !S.log.some(e => e.k === 'hit'), 'two cannons stop a missile inside 5 km (' + (6000 - S.pdc.pdc1.rounds - S.pdc.pdc2.rounds).toFixed(0) + ' rounds)');
+    const m2 = spawn(S, 'missile', { p: [0, 0, 50e3], v: [0, 0, -500] }); step(S, 3); ok(cmd(S, 'icp.launch', m2.id).ok && S.icp.n === 11, 'an interceptor leaves'); step(S, 60); ok(S.log.some(e => e.k === 'kill' && e.by === 'interceptor'), 'and kills its missile');
+    spawn(S, 'missile', { p: [0, -30e3, 0], v: [0, 600, 0] }); step(S, 90); const h = S.log.find(e => e.k === 'hit'); ok(h && S.comp[h.comp].breach > 0 && S.atm.inhibit, 'a missile left alone holes the hull (' + (h && h.comp) + ')'); }
+
+  { const S = settled(); const h = spawn(S, 'hostile', { p: [0, 0, 120e3], v: [0, 0, -200] }); step(S, 900); ok(S.alarm['def.hostile'] && S.log.some(e => e.k === 'launch'), 'a hostile closes to stand off and launches');
+    cmd(S, 'eq.on', 'laser'); cmd(S, 'eq.on', 'pdc1'); cmd(S, 'eq.on', 'pdc2'); let n = 0; while (S.con.length && n++ < 3000) { const ts = tracks(S), ms = ts.filter(t => t.kind === 'missile').sort((a, b) => a.range - b.range), tg = ms[0] || ts.find(t => t.kind === 'hostile'); if (tg) { cmd(S, 'laser.target', tg.id); cmd(S, 'laser.fire', 1); if (ms[0]) for (const g of ['pdc1', 'pdc2']) { cmd(S, 'pdc.target', g, ms[0].id); cmd(S, 'pdc.fire', g, 1); } } step(S, 1); }
+    ok(!S.con.length && S.log.some(e => e.k === 'kill' && e.kind === 'hostile'), 'a crew that works the laser and cannons wins the fight in ' + n + ' s (loop ' + f(S.lt.T, 0) + ' K, battery ' + f(read(S, 'bat.soc'), 0) + '%)'); }
+
+  { const mk = () => { const S = settled(); spawn(S, 'debris', { r: 0.3, mass: 40, cat: true, hit: 1500, v: [0, -8, 0] }); return S; };
+    const A = mk(); step(A, 700); ok(A.alarm['def.conj'], 'catalogued debris on a collision course raises the alarm with ' + f(tracks(A)[0].tca / 60, 0) + ' minutes to go'); step(A, 900); ok(A.log.some(e => e.k === 'hit'), 'left alone it strikes');
+    const B = mk(); cmd(B, 'burn', 0.5); step(B, 1700); ok(!B.log.some(e => e.k === 'hit') && !B.atm.inhibit, 'a half metre a second burn moves the station out of its way'); }
+
+  { const S = settled(); const s = spawn(S, 'ship', { name: 'Tender 4', p: [0, -8000, 0], v: [0, 0, 0] }); step(S, 1200); ok(s.st === 'hold' && Math.abs(Math.hypot(...s.p) - 500) < 60, 'a ship comes in and holds at ' + f(Math.hypot(...s.p), 0) + ' m');
+    ok(cmd(S, 'dock.clear', s.id).ok, 'cleared'); step(S, 900); ok(s.st === 'docked' && !S.log.some(e => e.k === 'hit'), 'it docks gently'); cmd(S, 'dock.release', s.id); step(S, 3600); ok(!S.con.length, 'released, it leaves'); }
+
+  { const S = settled(); M.fail(S, 'cpu.main'); step(S, 5); ok(!S.cpu && S.alarm['cdh.cpu'], 'main computer lost: nothing automatic runs'); M.breach(S, 'hab', 0.02); step(S, 60); ok(S.door['hab-spine'].open, 'so no door closes on a breach'); cmd(S, 'eq.on', 'cpu.aux'); step(S, 5); ok(S.cpu && !S.alarm['cdh.cpu'], 'the backup computer takes over'); }
+
+  { const S = crewed({ seed: 7, wear: true }); spawn(S, 'hostile', { p: [0, 0, 50e3] }); M.ignite(S, 'eng'); step(S, 300); const C = JSON.parse(JSON.stringify(S)); step(S, 900); step(C, 900);
+    ok(JSON.stringify(S) === JSON.stringify(C), 'a saved state carries on exactly as the original'); }
+
+  { let bad = []; const S = settled(); for (const id in TLM) { const v = read(S, id); if (!(typeof v === 'string' || Number.isFinite(v))) bad.push(id); } ok(!bad.length, Object.keys(TLM).length + ' readings all read (' + bad.join(' ') + ')');
+    bad = []; for (const id in CMDS) { try { const r = cmd(S, id, 'nonsense', 'nonsense'); if (typeof r.ok !== 'boolean') bad.push(id); } catch (e) { bad.push(id + ':' + e.message); } } ok(!bad.length, Object.keys(CMDS).length + ' commands all refuse nonsense without breaking (' + bad.join(' ') + ')');
+    ok(Object.values(TLM).every(x => SYSTEMS[x.sys]) && Object.values(CMDS).every(x => SYSTEMS[x.sys] && x.doc) && Object.values(ALARMS).every(x => SYSTEMS[x.sys]) && Object.values(EQUIP).every(x => SYSTEMS[x.sys] && COMPS[x.comp]), 'every reading, command, alarm and piece of equipment belongs to a system the manual names'); }
+
+  console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nall ok'); process.exit(fails.length ? 1 : 0);
+})();

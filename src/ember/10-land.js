@@ -32,6 +32,7 @@ function emScan(B) {
 }
 function emLetter(B, sc, x, z) {
   const key = B.bio.key, H = B.heightAt;
+  for (const p of B.pads) if (dist2(x, z, p.x, p.z) < 1.1) return 'o';   // an old watch stone: cover
   if (B.dRoadAt(x, z) < 1.05) return emStreamD(B, x, z) < 1.7 ? 'b' : 'd';
   let lo = 1e9, hi = -1e9;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const h = H(x + i * .55, z + j * .55); if (h < lo) lo = h; if (h > hi) hi = h; }

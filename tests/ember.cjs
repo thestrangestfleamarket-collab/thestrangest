@@ -83,6 +83,14 @@ const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content
   ok(again && again.fell === 'crumble' && again.phase === 'play' && again.seed !== stand.seed && again.bio !== stand.bio && again.mine === 10 && again.foes === 4 && again.wave === 1 && !again.over && again.ents === 14, 'PLAY AGAIN: the land falls and a new one rises (' + (again && again.bio) + '), your ten against a first wave again');
   await au.evaluate(() => { __ember.EM.haste = false; for (let i = 0; i < 30; i++) __ember.tick(1 / 30, false); __ember.tick(1 / 30, true); }); await shot(au, '07-again'); await au.close();
 
+  { const bo = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(bo);   // a wave held earns one of three
+    await bo.goto(URL + '#seed=4'); await until(bo, () => window.__ember && __ember.state && __ember.G.t > .9);
+    const o = await bo.evaluate(() => { const E = __ember, s = E.state; s.units.find(u => u.owner === 0).hp = 5; const n = s.units.filter(u => u.owner === 0).length; E.offer(); E.tick(1 / 30, false); return { n, three: E.EM.boon.length, first: E.EM.boon[0].b.id, btn: E.UI.btns.filter(q => /^boon/.test(q.id)).map(q => [q.x + q.w / 2, q.y + q.h / 2]), kinds: E.EM.boon.map(q => q.b.id), mine: E.state.turn === 0 }; });
+    const d = await bo.evaluate(() => __ember.R.dpr || 1);
+    await bo.mouse.click(o.btn[0][0] / d, o.btn[0][1] / d); const took = await until(bo, () => !__ember.EM.boon, null, 20000);
+    const after = await bo.evaluate(() => { const E = __ember, s = E.state, hurt = s.units.filter(u => u.owner === 0).sort((p, q) => p.hp / E.SK.G.stats(p).hp - q.hp / E.SK.G.stats(q).hp)[0]; E.offer(); const i = E.EM.boon.findIndex(q => q.b.id !== 'rally'), id = E.EM.boon[i].b.id, n0 = s.units.filter(u => u.owner === 0).length; E.take(i); return { hp: hurt.hp, id, n: s.units.filter(u => u.owner === 0).length - n0, ups: s.units.filter(u => u.owner === 0 && u.up).length, ents: E.ents().filter(q => q.owner === 0).length, units: s.units.filter(u => u.owner === 0).length, ok: E.SK.G.apply(s, 0, { type: 'end' }).ok }; });
+    ok(o.three === 3 && o.first === 'rally' && o.btn.length === 3 && new Set(o.kinds).size === 3 && took && after.hp > 5 && (after.id === 'recruit' ? after.n === 1 : after.ups > 0) && after.ents === after.units && after.ok, 'a wave held earns one of three on a card: RALLY mends by a click on it, and a ' + after.id + ' changes your side in the rules, which go on from it');
+    await bo.close(); }
   // in an emulated Quest 3 (IWER), in VR and in passthrough: the land is a table before you, a controller's ray picks a unit and presses END TURN on the board, a grip carries the table
   for (const [mode, btn] of [['VR', '#xrvr'], ['passthrough', '#xrar']]) {
     const vr = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(vr);

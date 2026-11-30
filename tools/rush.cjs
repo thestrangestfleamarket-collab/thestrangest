@@ -1,6 +1,6 @@
-// builds SODIUM RUSH's page: node tools/rush.cjs  ->  dist/rush.html. The picture, world, cars, people and sound are SODIUM LOOP's own built script (src/sodium/game.js, never edited): it is read, given the hooks below, and joined to the racing (src/rush/); SODIUM LOOP's page is the page, with the racing's own menus and dash added (src/rush/ui.html)
+// builds SODIUM RUSH's page: node tools/rush.cjs  ->  dist/rush.html. The picture, world, cars, people and sound are its engine, src/rush/engine.js (the owner's built SODIUM LOOP script, RUSH's own since 30 Nov 2026): it is read, given the hooks below, and joined to the racing (src/rush/); src/rush/page.html is the page, with the racing's own menus and dash added (src/rush/ui.html)
 const fs = require('fs'), es = require('esbuild');
-let eng = es.transformSync(fs.readFileSync('src/sodium/game.js', 'utf8'), { minify: false, loader: 'js', charset: 'utf8' }).code;
+let eng = es.transformSync(fs.readFileSync('src/rush/engine.js', 'utf8'), { minify: false, loader: 'js', charset: 'utf8' }).code;
 // each hook: what is found (once) and what stands there instead; RUSH is the racing's own object (src/rush/pre.js)
 const HOOKS = [
   ['Px = [[0, 0, 2],', 'Px = RUSH.path || [[0, 0, 2],'],   // the road: another line of points makes another road
@@ -26,22 +26,23 @@ const HOOKS = [
   [/Bt\("ward"\)\.textContent = `\$\{Et\} [^`]*`/, m => 'Bt("ward").textContent = RUSH.on ? RUSH.ward(Et) : ' + m.slice(m.indexOf('`'))],
   ['at("Radio silence", "Paused", ', 'at("Radio silence", "Paused", RUSH.on ? RUSH.paused() : '],
   ['P.driver = Ue(P.driver | 0, 0, Qi.length - 1)', 'RUSH.cars(Ji), P.driver = Ue(P.driver | 0, 0, Qi.length - 1)'],   // more cars in the motor pool
-  ['function ju(i, t) {', 'RUSH.kit = () => ({ It, Ve, Ne, Ln, ln, Kt, gt, Ft, Se, pe, Di, Ys, Xs, je, kn, Ku, Cr, Pi, ue, Oe, hn, Ae, Dn, Vn, Pr, Qu, pn, Ke });\n  function ju(i, t) {'],   // the street (src/rush/street.js): SODIUM LOOP's own shapes, materials and road to build with
+  ['function ju(i, t) {', 'RUSH.kit = () => ({ It, Ve, Ne, Ln, ln, Kt, gt, Ft, Se, pe, Di, Ys, Xs, je, kn, Ku, Cr, Pi, ue, Oe, hn, Ae, Dn, Vn, Pr, Qu, pn, Ke, kc, Ji, so, Wt });\n  function ju(i, t) {'],   // the street (src/rush/street.js): SODIUM LOOP's own shapes, materials and road to build with
   [/\$ = st \/ B;(\s+)if \(C \+ \$ > Ae - 4\) break;/, m => '$ = st / B; { const _g = RUSH.gap(C, $, O); if (_g) { if (_g.skip !== void 0) { C = _g.skip; continue; } $ = _g.len; st = $ * B; } }' + m.slice(m.indexOf(';') + 1)],   // the side streets left open
   ['N = et + xt * tt + 0.5, $(st, It(C, N + Ot, V - mt, 0, (N - Ot) / 2, -(V + mt) / 2));', 'N = et + xt * tt + 0.5, RUSH.body($, st, C, N, Ot, V, mt, et, xt, tt, v, O, A, B) || $(st, It(C, N + Ot, V - mt, 0, (N - Ot) / 2, -(V + mt) / 2));'],   // shops hollowed, fire escapes, corner flanks
   ['for (let wt = 1; wt < at; wt++) $("frame", It(0.07, et - 0.6, 0.07, -C / 2 + wt * Ct, et / 2 - 0.1, -0.05));', 'const _k = $; RUSH.shop($, C, et, at, Ct, St, vt, qt, v, O) && ($ = () => {});\n for (let wt = 1; wt < at; wt++) $("frame", It(0.07, et - 0.6, 0.07, -C / 2 + wt * Ct, et / 2 - 0.1, -0.05));'],   // its own shopfronts in place of the one kind (the old one still drawn, unseen, so the town is laid out the same)
   ['for (let wt of [-1, 1]) $("frame", Ne(gt(wt * (C / 2 - 0.5), et - 1.5, 0), gt(wt * (C / 2 - 0.5), et - 0.62, 1.7), 0.04));', 'for (let wt of [-1, 1]) $("frame", Ne(gt(wt * (C / 2 - 0.5), et - 1.5, 0), gt(wt * (C / 2 - 0.5), et - 0.62, 1.7), 0.04));\n $ = _k;'],
   ['} else v !== "Stair Terraces" ? (', '} else RUSH.door($, C, v, O), v !== "Stair Terraces" ? ('],
   ['u.build(d, e);', 'RUSH.street(u, d, e), u.build(d, e);'],
+  ['o.position.copy(_), c.update(v.t, _, Y);', 'o.position.copy(_), c.update(v.t, _, Y), RUSH.frame(_);'],   // each frame, with the camera: what of the street is drawn near it (src/rush/street.js)
   ['window.__loop = { readPads: H,', 'window.__loop = { X: { je, kn, $i, Ws, Pi, Ji, kc, Ae, zu, Xs, Dn, Qi, ue, Oe, Yn, mt, Ot, Zt, at, qt, et, xt, D, M, z, rt, T, A, B, v, st, E, nt, h, I, f, m, x, vt, Lt, dt, Ct, St, U, Cr, In, He, Ue, sn }, readPads: H,'],
 ];
-for (const [from, to] of HOOKS) { const n = typeof from === 'string' ? eng.split(from).length - 1 : (eng.match(new RegExp(from.source, 'g')) || []).length; if (n !== 1) throw new Error('SODIUM LOOP\'s script has changed: a hook was found ' + n + ' times, not once: ' + String(from).slice(0, 70)); eng = eng.replace(from, to); }
+for (const [from, to] of HOOKS) { const n = typeof from === 'string' ? eng.split(from).length - 1 : (eng.match(new RegExp(from.source, 'g')) || []).length; if (n !== 1) throw new Error('the engine (src/rush/engine.js) has changed: a hook was found ' + n + ' times, not once: ' + String(from).slice(0, 70)); eng = eng.replace(from, to); }
 eng = eng.split('sodium-loop-').join('sodium-rush-');   // its own saved pick and best
 const mini = s => process.env.MIN === '0' ? s : es.transformSync(s, { minify: true, loader: 'js', charset: 'utf8', legalComments: 'none' }).code;
 const layer = es.buildSync({ entryPoints: ['src/rush/layer.js'], bundle: true, format: 'iife', target: 'es2022', charset: 'utf8', minify: process.env.MIN !== '0', legalComments: 'none', write: false, logLevel: 'error' }).outputFiles[0].text;
 const pre = es.buildSync({ entryPoints: ['src/rush/pre.js'], bundle: true, format: 'iife', target: 'es2022', charset: 'utf8', minify: process.env.MIN !== '0', legalComments: 'none', write: false, logLevel: 'error' }).outputFiles[0].text;
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
-let html = fs.readFileSync('src/sodium/sodium.html', 'utf8'); if (!html.includes('__SODIUM__') || !html.includes('</body>') || !/<title>[^<]*<\/title>/.test(html)) throw new Error('SODIUM LOOP\'s page has changed');
-html = html.replace(/<title>[^<]*<\/title>/, '<title>Sodium Rush</title>').replace(/<h1>Sodium Loop<\/h1>/g, '<h1>Sodium Rush</h1>').replace('Surveying the loop', 'Laying out the road').replace('__SODIUM__', () => safe(pre) + '\n' + safe(mini(eng)) + '\n' + safe(layer)).replace('</body>', () => fs.readFileSync('src/rush/ui.html', 'utf8') + '</body>');
+let html = fs.readFileSync('src/rush/page.html', 'utf8'); if (!html.includes('__RUSH__') || !html.includes('</body>')) throw new Error('src/rush/page.html has changed');
+html = html.replace('__RUSH__', () => safe(pre) + '\n' + safe(mini(eng)) + '\n' + safe(layer)).replace('</body>', () => fs.readFileSync('src/rush/ui.html', 'utf8') + '</body>');
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/rush.html', html); fs.rmSync('dist/rush-assets', { recursive: true, force: true });
 console.log('dist/rush.html', html.length, 'bytes');

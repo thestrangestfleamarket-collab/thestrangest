@@ -81,7 +81,7 @@ function makeWorld(seed) {
     for (const a of pois) for (const b of pois) if (find(a.id) !== find(b.id)) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (!best || d < best[0]) best = [d, a.id, b.id]; }
     if (!best) break; link(best[1], best[2]);
   }
-  const GN = 2 * W, dR = new Float32Array(GN * GN).fill(99), yR = new Float32Array(GN * GN), dP = new Float32Array(GN * GN).fill(99), yP = new Float32Array(GN * GN);
+  const GN = 2 * W, dR = new Float32Array(GN * GN).fill(99), yR = new Float32Array(GN * GN), dP = new Float32Array(GN * GN).fill(99), yP = new Float32Array(GN * GN), dB = new Float32Array(GN * GN).fill(99), yB = new Float32Array(GN * GN), bridgeCh = new Map();
   const roads = [], roadCh = new Map();
   for (const [i, j] of edges.values()) {
     const a = pois[i], b = pois[j], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), nmid = Math.max(1, Math.floor(L / 55)), way = [[a.x, a.z]];
@@ -89,10 +89,24 @@ function makeWorld(seed) {
     way.push([b.x, b.z]);
     const poly = relax(catmull(way, .5), 8), n = poly.length; let y = new Float32Array(n), t = new Float32Array(n);
     for (let k = 0; k < n; k++) { const e0 = k * .5, e1 = (n - 1 - k) * .5; y[k] = Math.max(hNat(poly[k][0], poly[k][1]), WL + .3); if (e0 < 16) y[k] = lerp(a.y, y[k], smooth(8, 16, e0)); if (e1 < 16) y[k] = lerp(b.y, y[k], smooth(8, 16, e1)); }
+    // a bridge where the road meets a river: the bed is left alone and a deck carries the road from bank to bank (a lake too wide for one keeps its causeway)
+    const br = new Uint8Array(n), spans = [];
+    for (let k = 40; k < n - 40; k++) {
+      if (hNat(poly[k][0], poly[k][1]) >= WL + .05) continue; let k1 = k; while (k1 < n - 41 && hNat(poly[k1 + 1][0], poly[k1 + 1][1]) < WL + .05) k1++;
+      if ((k1 - k) * .5 <= 70) { const s0 = Math.max(34, k - 6), s1 = Math.min(n - 35, k1 + 6), ya = Math.max(y[s0], WL + 1.3), yb = Math.max(y[s1], WL + 1.3); for (let q = s0; q <= s1; q++) { br[q] = 1; y[q] = lerp(ya, yb, (q - s0) / (s1 - s0)); } spans.push([s0, s1]); }
+      k = k1 + 7;
+    }
     for (let pass = 0; pass < 2; pass++) { for (let k = 0; k < n; k++) { let s = 0, c = 0; for (let q = -22; q <= 22; q++) { s += y[clamp(k + q, 0, n - 1)]; c++; } t[k] = s / c; } const sw = y; y = t; t = sw; }
     for (let k = 0; k < n; k++) y[k] = Math.max(y[k], WL + .3);
+    for (const [s0, s1] of spans) for (let q = Math.max(0, s0 - 30); q <= Math.min(n - 1, s1 + 30); q++) y[q] = Math.max(y[q], WL + 1.15 - .85 * smooth(0, 30, Math.max(s0 - q, q - s1, 0)));
     const rd = { pts: poly, y, a: i, b: j }; roads.push(rd);
+    for (const [s0, s1] of spans) for (let q = s0; q <= s1; q++) {
+      const u = (q - s0) / (s1 - s0), [x, z] = poly[q], yd = Math.max(y[q], WL + 1.1) + .5 * Math.sin(u * PI), gx = Math.round(x + W), gz = Math.round(z + W); y[q] = yd;
+      for (let v = -4; v <= 4; v++) for (let uu = -4; uu <= 4; uu++) { const cx = gx + uu, cz = gz + v; if (cx < 0 || cz < 0 || cx >= GN || cz >= GN) continue; const d = Math.hypot(cx - W - x, cz - W - z), o = cz * GN + cx; if (d < dB[o]) { dB[o] = d; yB[o] = yd; } }
+      if (q % 2 === 0) { const key = Math.floor((z + W) / MW.CH) * MW.NC + Math.floor((x + W) / MW.CH); let l = bridgeCh.get(key); if (!l) bridgeCh.set(key, l = []); l.push([x, z, Math.atan2(poly[q + 1][0] - poly[q - 1][0], poly[q + 1][1] - poly[q - 1][1]), yd, q === s0 || q === s1 || q + 1 === s1 ? 2 : (q - s0) % 12 === 6 ? 1 : 0]); }
+    }
     for (let k = 0; k < n; k++) {
+      if (br[k]) continue;
       const [x, z] = poly[k], gx = Math.round(x + W), gz = Math.round(z + W);
       for (let v = -7; v <= 7; v++) for (let u = -7; u <= 7; u++) { const cx = gx + u, cz = gz + v; if (cx < 0 || cz < 0 || cx >= GN || cz >= GN) continue; const d = Math.hypot(cx - W - x, cz - W - z), o = cz * GN + cx; if (d < dR[o]) { dR[o] = d; yR[o] = y[k]; } }
       if (k % 4 === 0 && k > 0 && k < n - 1) { const key = Math.floor((z + W) / MW.CH) * MW.NC + Math.floor((x + W) / MW.CH); let l = roadCh.get(key); if (!l) roadCh.set(key, l = []); l.push([x, z, poly[k + 1][0] - poly[k - 1][0], poly[k + 1][1] - poly[k - 1][1]]); }
@@ -107,15 +121,17 @@ function makeWorld(seed) {
     const dp = gridAt(dP, x, z); if (dp < 5.5) h = lerp(h, gridAt(yP, x, z), smooth(5.5, .5, dp));
     return h;
   };
+  // the ground to stand on: the land, or a bridge's deck over it
+  const hWalk = (x, z) => { const h = hAt(x, z); return gridAt(dB, x, z) < 2.05 ? Math.max(h, gridAt(yB, x, z)) : h; };
   // ---- what stands at each place
   for (const p of pois) mwDressPoi(p, makeRng(p.seed), hAt);
   const poiCh = new Map();
   for (const p of pois) for (const it of p.items) { const key = Math.floor((it.z + W) / MW.CH) * MW.NC + Math.floor((it.x + W) / MW.CH); let l = poiCh.get(key); if (!l) poiCh.set(key, l = []); l.push(it); }
   // ---- a coarse map for finding a way: 4-unit cells, the step between two cells tried when first asked
   const NN = 160, NS = 4, navH = new Float32Array(NN * NN), navE = new Int8Array(NN * NN * 8);
-  for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) navH[j * NN + i] = hAt(-W + (i + .5) * NS, -W + (j + .5) * NS);
+  for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) navH[j * NN + i] = hWalk(-W + (i + .5) * NS, -W + (j + .5) * NS);
   const D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-  const walk = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5); let hp = hAt(x0, z0); for (let k = 1; k <= n; k++) { const u = k / n, h = hAt(lerp(x0, x1, u), lerp(z0, z1, u)); if (h < WL - 1.15 || Math.abs(h - hp) > .62) return false; hp = h; } return true; };
+  const walk = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5); let hp = hWalk(x0, z0); for (let k = 1; k <= n; k++) { const u = k / n, h = hWalk(lerp(x0, x1, u), lerp(z0, z1, u)); if (h < WL - 1.15 || Math.abs(h - hp) > .62) return false; hp = h; } return true; };
   const navEdge = (i, j, d) => { const o = (j * NN + i) * 8 + d; let e = navE[o]; if (!e) { const ni = i + D8[d][0], nj = j + D8[d][1]; e = (ni < 1 || nj < 1 || ni >= NN - 1 || nj >= NN - 1) ? -1 : walk(-W + (i + .5) * NS, -W + (j + .5) * NS, -W + (ni + .5) * NS, -W + (nj + .5) * NS) ? 1 : -1; navE[o] = e; navE[(nj * NN + ni) * 8 + (d + 4) % 8] = e; } return e > 0; };
   const path = (x0, z0, x1, z1) => {
     const ci = v => clamp(Math.floor((v + W) / NS), 1, NN - 2), s = ci(z0) * NN + ci(x0), g = ci(z1) * NN + ci(x1); if (s === g) return [[x1, z1]];
@@ -134,11 +150,11 @@ function makeWorld(seed) {
   { const g = map.getContext('2d'), im = g.createImageData(NN, NN), px = im.data, key = [[.42, .44, .5], [.72, .78, .88], [.3, .46, .3], [.4, .26, .24], [.78, .64, .44]], wat = [[.16, .26, .4], [.6, .75, .88], [.14, .26, .16], [1, .42, .08], [.1, .38, .42]];
     for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) {
       const x = -W + (i + .5) * NS, z = -W + (j + .5) * NS, h = navH[j * NN + i], b = bioAt(x, z), sl = Math.abs(h - navH[j * NN + Math.min(NN - 1, i + 1)]) + Math.abs(h - navH[Math.min(NN - 1, j + 1) * NN + i]);
-      let c = h < WL ? wat[b] : mulC(key[b], clamp(.62 + h * .045 - sl * .09, .3, 1.15)); if (h >= WL && gridAt(dR, x, z) < 2.4) c = mixC(c, [.85, .8, .7], .7);
+      let c = h < WL ? wat[b] : mulC(key[b], clamp(.62 + h * .045 - sl * .09, .3, 1.15)); if ((h >= WL && gridAt(dR, x, z) < 2.4) || gridAt(dB, x, z) < 2.4) c = mixC(c, [.85, .8, .7], .7);
       const o = (j * NN + i) * 4; px[o] = c[0] * 255; px[o + 1] = c[1] * 255; px[o + 2] = c[2] * 255; px[o + 3] = 255;
     }
     g.putImageData(im, 0, 0); }
-  return { seed, sd, W, sites, bio2, bioAt, hNat, hAt, pois, roads, roadCh, poiCh, dRoad, dPoi, path, walk, map, chunks: new Map(), plans: new Map(), group: new THREE.Group(), shown: [], rivAt: (x, z) => { hNat(x, z); return _riv; } };
+  return { seed, sd, W, sites, bio2, bioAt, hNat, hAt, hWalk, bridgeCh, fell: new Map(), pois, roads, roadCh, poiCh, dRoad, dPoi, path, walk, map, chunks: new Map(), plans: new Map(), group: new THREE.Group(), shown: [], rivAt: (x, z) => { hNat(x, z); return _riv; } };
 }
 
 // what a place is made of, in its own turned frame: Cinderwatch's props ('p:') and the other games' models ('m:')
@@ -200,8 +216,9 @@ function mwDressPoi(p, rng, hAt) {
 // how wide and how tall a thing is to walk or shoot into: [radius, height] in units of its size 1 (a model's are read from its bounds)
 const MW_COLL = { 'p:tree': [.34, 4], 'p:pine': [.36, 4.4], 'p:willow': [.4, 3.6], 'p:charred': [.3, 3.6], 'p:palm': [.3, 3.6], 'p:rock': [.8, 1.1], 'p:well': [.85, 1.4], 'p:statue': [.75, 2.5], 'p:towerRuin': [1.75, 4.2], 'p:cart': [.9, 1.1], 'p:stores': [.7, .9], 'p:gibbet': [.25, 3], 'p:spire': [.3, 1], 'p:basalt': [.8, 1.5], 'p:cactus': [.3, 1.7], 'p:campfire': [.5, .4], 'p:ribcage': [1.2, 1.2], 'p:crystal': [.4, 1.2], 'p:stump': [.3, .5], 'p:log': [.6, .5] };
 const MW_NOCOLL = { 'm:hpad': 1, 'p:repair': 1, 'p:banner': 1, 'p:bones': 1, 'p:cairn': 1, 'p:signpost': 1, 'p:graves': 1, 'p:fence': 1, 'p:tuft': 1, 'p:drift': 1, 'p:reeds': 1, 'p:lily': 1, 'p:shroom': 1, 'p:vent': 1, 'p:jar': 1, 'p:web': 1, 'p:pebble': 1, 'p:lamp': 1 };
+const MW_TREE = { 'p:tree': 1, 'p:pine': 1, 'p:willow': 1, 'p:charred': 1, 'p:palm': 1, 'p:cactus': 1 };
 function mwColliders(it, y, out) {
-  const t = it.t, s = it.s || 1;
+  const t = it.t, s = it.s || 1; if (it.gone) return;
   if (MW_NOCOLL[t]) return;
   if (t === 'p:wall' || t === 'p:palisade') { const n = Math.max(2, Math.round(it.len / .9)), cs = Math.cos(it.ry), sn = Math.sin(it.ry); for (let k = 0; k < n; k++) { const u = (k + .5) / n - .5; out.push({ x: it.x + cs * u * it.len, z: it.z - sn * u * it.len, r: .55, y, h: t === 'p:wall' ? (it.hm || 2) * .8 : 1.5 }); } return; }
   if (t[0] === 'm') {
@@ -210,7 +227,7 @@ function mwColliders(it, y, out) {
     else out.push({ x: it.x, z: it.z, r: (lo + hi) * .23, y, h });
     return;
   }
-  const c = MW_COLL[t]; if (c) out.push({ x: it.x, z: it.z, r: c[0] * (t === 'p:rock' ? s : Math.max(1, s * .9)), y, h: c[1] * (it.h ? it.h / 4 : s) });
+  const c = MW_COLL[t]; if (c) out.push({ x: it.x, z: it.z, r: c[0] * (t === 'p:rock' ? s : Math.max(1, s * .9)), y, h: c[1] * (it.h ? it.h / 4 : s), tree: MW_TREE[t] ? it : null });
 }
 
 // what stands in one chunk: the places' own things, then the wild (trees by the land, rocks, tufts, each land's own dressing, wrecks by the road)
@@ -251,6 +268,7 @@ function mwPlan(cx, cz) {
     many(.7, () => beside('p:pebble', rng.range(.1, .4), { it: { s: rng.range(.08, .17) } }));
   }
   many(bio.tufts / 22, () => drop('p:tuft', .05, { maxSlope: .5, it: { s: rng.range(.8, 1.5) } }));
+  { const f = w.fell.get(key); if (f) for (const i of f) if (items[i]) items[i] = Object.assign({}, items[i], { gone: true }); }
   for (const it of items) {
     const y = H(it.x, it.z); mwColliders(it, y, coll);
     if (it.t === 'p:vent') fires.push({ x: it.x, y: y + .12, z: it.z, size: .5, layers: 0, smoke: 1.3, embers: 1.1, glow: .55 });
@@ -285,13 +303,13 @@ function mwItemSoup(it, T, rng, bi) {
 
 function mwBuild(pl) {
   const w = WLD, CH = MW.CH, CELL = MW.CELL, NV = CH / CELL + 1, x0 = pl.x0, z0 = pl.z0, WL = MW.WL, sd = w.sd, S = new Soup(), WS = new Soup();
-  const HG = new Float32Array(NV * NV), VX = new Float32Array(NV * NV), VY = new Float32Array(NV * NV), VZ = new Float32Array(NV * NV);
+  const HG = new Float32Array(NV * NV), TG = new Float32Array(NV * NV), VX = new Float32Array(NV * NV), VY = new Float32Array(NV * NV), VZ = new Float32Array(NV * NV);
   soupRng = makeRng(pl.key * 131 + 5);
   for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
     let x = x0 + i * CELL, z = z0 + j * CELL; const o = j * NV + i, gi = Math.round((x + w.W) / CELL), gj = Math.round((z + w.W) / CELL);
-    HG[o] = w.hAt(x, z);
+    TG[o] = w.hAt(x, z); HG[o] = w.hWalk(x, z);
     if (i % (NV - 1) !== 0) x += (h2(gi, gj, sd) - .5) * .26; if (j % (NV - 1) !== 0) z += (h2(gi, gj, sd + 1) - .5) * .26;
-    VX[o] = x; VZ[o] = z; VY[o] = (i % (NV - 1) !== 0 || j % (NV - 1) !== 0) ? w.hAt(x, z) : HG[o];
+    VX[o] = x; VZ[o] = z; VY[o] = (i % (NV - 1) !== 0 || j % (NV - 1) !== 0) ? w.hAt(x, z) : TG[o];
   }
   let wet = false;
   const tcol = (P, ST, bio, x, z, ny, h) => {
@@ -315,7 +333,7 @@ function mwBuild(pl) {
       if (wa < .995) { const m2 = tcol(MW_PAL[qb], MW_STRATA[qb], BIOMES[qb], mx, mz, ny, my); m = [mixC(m2[0], m[0], wa), m[1], m[2], lerp(m2[3], m[3], wa)]; }
       S.tri(t[0], t[1], t[2], m[0], m[1], m[2], m[3] ? { emis: m[3] } : undefined);
     }
-    if (Math.min(HG[oa], HG[oa + 1], HG[oa + NV], HG[oa + NV + 1]) < WL - .02) {
+    if (Math.min(TG[oa], TG[oa + 1], TG[oa + NV], TG[oa + NV + 1]) < WL - .02) {
       wet = true; const xa = x0 + i * CELL, za = z0 + j * CELL, fl = .04 + .5 * w.rivAt(xa, za);
       for (const [dx, dz] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) WS.v(xa + dx * CELL, WL, za + dz * CELL, 0, 1, 0, 1, 1, 1, (xa + dx * CELL) * .8, (za + dz * CELL) * .8, 0, .16, fl, 0);
     }
@@ -323,9 +341,21 @@ function mwBuild(pl) {
   const hLoc = (x, z) => { const fx = clamp((x - x0) / CELL, 0, NV - 1.001), fz = clamp((z - z0) / CELL, 0, NV - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * NV + i; return (HG[o] * (1 - u) + HG[o + 1] * u) * (1 - v) + (HG[o + NV] * (1 - u) + HG[o + NV + 1] * u) * v; };
   applyBiomePalette(BIOMES[pl.bi]);
   for (const it of pl.items) {
-    const T = new Soup(), t = it.t; mwItemSoup(it, T, makeRng(it.seed), pl.bi); if (!T.P.length) continue;
+    const T = new Soup(), t = it.t; if (it.gone) PROP.stump(T, makeRng(it.seed)); else mwItemSoup(it, T, makeRng(it.seed), pl.bi); if (!T.P.length) continue;
     const inside = it.x >= x0 && it.x <= x0 + CH && it.z >= z0 && it.z <= z0 + CH, y = (t === 'p:lily' ? WL + .012 : inside ? hLoc(it.x, it.z) : w.hAt(it.x, it.z)) + (it.dy || 0) - (t[0] === 'm' ? .06 : 0);
     S.merge(T, { p: [it.x, y, it.z], ry: it.ry, s: t[0] === 'm' || t === 'p:rock' || t === 'p:pebble' || t === 'p:drift' ? 1 : it.s, ao: t[0] === 'm' || t === 'p:tuft' || t === 'p:bones' || t === 'p:lily' || t === 'p:repair' ? null : [0, .55, .6] });
+  }
+  const brg = w.bridgeCh.get(pl.key);
+  if (brg) for (const [x, z, ry, y, kind] of brg) {
+    const cs = Math.cos(ry), sn = Math.sin(ry), wd = () => mulC(COL.wood, .75 + .35 * soupRng());
+    S.box(3.9, .16, 1.04, x, y - .08, z, wd(), { l: L_WOOD, r: [0, ry, 0] });
+    for (const sd of [-1, 1]) {
+      const px = x + cs * sd * 1.85, pz = z - sn * sd * 1.85;
+      S.box(.14, .14, 1.06, px, y + .78, pz, COL.woodD, { l: L_WOOD, r: [0, ry, 0] }); S.box(.2, .26, 1.06, px, y - .2, pz, COL.woodD, { l: L_WOOD, r: [0, ry, 0] });
+      if (kind) S.box(.2, 1.0, .2, px, y + .42, pz, COL.woodD, { l: L_WOOD, r: [0, ry, 0] });
+      if (kind) { const g = Math.min(w.hAt(px, pz), y - .5) - .6, h = y - .3 - g; S.box(kind === 2 ? .9 : .6, h, kind === 2 ? 1.5 : .8, px - cs * sd * .1, g + h / 2, pz + sn * sd * .1, mixC(COL.stoneD, COL.stone, soupRng()), { l: L_MASON, r: [0, ry, 0] }); if (kind === 2) S.box(.3, .3, .3, px, y + 1.05, pz, COL.ember, { emis: .35, jit: 0 }); }
+    }
+    if (kind === 1) S.box(4.3, .22, .3, x, y - .28, z, COL.woodD, { l: L_WOOD, r: [0, ry, 0] });
   }
   applyBiomePalette(BIOMES[0]);
   const mesh = new THREE.Mesh(S.build(), MW.matWorld); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
@@ -336,7 +366,7 @@ function mwBuild(pl) {
 // the ground under a point: from the built chunk if there is one (cheap), else worked out
 function mwGround(x, z) {
   const w = WLD, CH = MW.CH, c = w.chunks.get(Math.floor((z + w.W) / CH) * MW.NC + Math.floor((x + w.W) / CH));
-  if (!c) return w.hAt(x, z);
+  if (!c) return w.hWalk(x, z);
   const fx = clamp((x - c.x0) / MW.CELL, 0, c.NV - 1.001), fz = clamp((z - c.z0) / MW.CELL, 0, c.NV - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * c.NV + i, H = c.HG;
   return (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + c.NV] * (1 - u) + H[o + c.NV + 1] * u) * v;
 }
@@ -368,4 +398,29 @@ function mwStream(fx, fz, rad, budget) {
     const src = []; for (const c of w.shown) for (const e of c.pl.env) src.push(e); src.sort((a, b) => dist2(a.x, a.z, fx, fz) - dist2(b.x, b.z, fx, fz)); LT.envSrc = src.slice(0, 3); LT.envK = 1;
   }
   return left;
+}
+
+// a tree goes down: gone from what is solid and from its chunk (a stump stays), and, near the eye, seen to fall
+const MW_FALLS = [];
+function mwFell(key, i, ang) {
+  const w = WLD, pl = w.plans.get(key) || mwPlan(key % MW.NC, Math.floor(key / MW.NC)), it = pl.items[i]; if (!it || it.gone || !MW_TREE[it.t]) return false;
+  let f = w.fell.get(key); if (!f) w.fell.set(key, f = []); if (f.length < 64) f.push(i);
+  const gone = pl.items[i] = Object.assign({}, it, { gone: true }); pl.coll = pl.coll.filter(c => c.tree !== it);
+  const c = w.chunks.get(key);
+  if (c) { const n = mwBuild(pl); n.used = c.used; n.shown = c.shown; n.flames = c.flames; n.mesh.updateMatrixWorld(true); if (c.shown) { w.group.remove(c.mesh); w.group.add(n.mesh); } c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.set(key, n); }
+  if (dist2(it.x, it.z, G.focus.x, G.focus.z) < G.far * G.far && MW_FALLS.length < 24) {
+    const T = new Soup(); applyBiomePalette(BIOMES[pl.bi]); soupRng = makeRng(it.seed); mwItemSoup(it, T, makeRng(it.seed), pl.bi); applyBiomePalette(BIOMES[0]);
+    const g = new THREE.Group(), tilt = new THREE.Group(), m = new THREE.Mesh(T.build(), MW.matWorld), y = mwGround(it.x, it.z); m.castShadow = true; m.rotation.y = it.ry - ang; m.scale.setScalar(it.s || 1); tilt.add(m); g.add(tilt); g.position.set(it.x, y, it.z); g.rotation.y = ang; w.group.add(g);
+    MW_FALLS.push({ g, tilt, m, t: 0, x: it.x, y, z: it.z, ang, h: it.h || 3, hit: false });
+    fxDust(it.x, y, it.z, 4, .8, { speed: 1.6 }); mwSfx('hammer', it.x, it.z, .8, .6);
+  }
+  return true;
+}
+function mwFalls(dt) {
+  for (let i = MW_FALLS.length - 1; i >= 0; i--) {
+    const f = MW_FALLS[i]; f.t += dt; f.tilt.rotation.x = Math.min(1.5, 2.6 * f.t * f.t);
+    if (!f.hit && f.tilt.rotation.x >= 1.5) { f.hit = true; const dx = Math.sin(f.ang), dz = Math.cos(f.ang); for (let k = 1; k <= 3; k++) fxDust(f.x + dx * f.h * k / 3, f.y, f.z + dz * f.h * k / 3, 3, .9, { speed: 1.8 }); mwSfx('crumble', f.x, f.z, .35, 1.5); FX.shake = Math.min(1, FX.shake + .08); }
+    if (f.t > 5) f.g.position.y = f.y - (f.t - 5) * .5;
+    if (f.t > 7.5) { WLD.group.remove(f.g); f.m.geometry.dispose(); MW_FALLS.splice(i, 1); }
+  }
 }

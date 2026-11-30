@@ -33,7 +33,7 @@ function netRx(m) {
   if (!NET.on || !m || typeof m !== 'object' || typeof m.f !== 'string' || m.f === NET.id) return;
   const from = m.f.slice(0, 8);
   switch (m.t) {
-    case 'hi': if (NET.host && G.started) NET.send({ t: 'wel', to: from, seed: WLD.seed, limit: G.limit, clock: G.clock, off: G.crates.filter(c => !c.on).map(c => c.id) }); break;
+    case 'hi': if (NET.host && G.started) NET.send({ t: 'wel', to: from, seed: WLD.seed, limit: G.limit, clock: G.clock, off: G.crates.filter(c => !c.on).map(c => c.id), fell: [...WLD.fell].slice(0, 300) }); break;
     case 'wel': if (!NET.host && !NET.joined && m.to === NET.id && fin(m.seed)) { NET.joined = true; NET.status = 'CODE ' + NET.code; if (NET.onWelcome) NET.onWelcome(m); } break;
     case 'full': if (!NET.joined) { NET.status = 'THAT GAME IS FULL'; if (NET.fail) NET.fail(NET.status); } break;
     case 's': {
@@ -57,6 +57,7 @@ function netRx(m) {
     case 'hit': { const e = G.byId.get(m.to); if (G.started && e && e.local && fin(m.d)) applyDamage(e, clamp(m.d, 0, 320), typeof m.by === 'string' ? m.by.slice(0, 8) : null); break; }
     case 'die': { const e = G.byId.get(m.id); if (G.started && e && !e.local && e.own === from) onDie({ id: m.id, by: typeof m.by === 'string' ? m.by : null }); break; }
     case 'take': if (NET.host && G.started) { const c = G.crates[m.k | 0], e = G.byId.get(m.id); if (c && c.on && e && e.own === from && dist2(e.x, e.z, c.x, c.z) < 60) { const ev = { t: 'pk', k: c.id, id: e.id }; onCrate(ev); NET.send(ev); } } break;
+    case 'tree': if (G.started && fin(m.k) && fin(m.i) && fin(m.a) && m.k >= 0 && m.k < MW.NC * MW.NC && m.i >= 0 && m.i < 400) mwFell(m.k | 0, m.i | 0, m.a); break;
     case 'pk': if (from === 'h' && G.started) onCrate(m); break;
     case 'end': if (from === 'h' && G.started && !G.over) onEnd(m); break;
     case 'new': if (from === 'h' && G.started) newMatch(); break;

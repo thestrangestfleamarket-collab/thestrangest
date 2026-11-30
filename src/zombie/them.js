@@ -49,7 +49,7 @@ const FIT = { crawl: [.85, .42], ceilcrawl: [.85, H - .42], stand: [1.18, 1.13],
 function make(id, kind) {
   const S = 1, res = LOW ? 30 : 44;
   const mc = new MarchingCubes(res, slime(), false, false, 22000); mc.isolation = 80; mc.castShadow = true; mc.receiveShadow = true; mc.frustumCulled = false;
-  const root = new THREE.Group(); root.add(mc); root.visible = false; scene.add(root);
+  const root = new THREE.Group(); root.add(mc); root.visible = false; root.userData.dyn = true; scene.add(root);
   const nEyes = kind === 'many' ? 6 : kind === 'wide' ? 4 : pick([2, 2, 3]), eyes = [];
   const lidM = skin(), em = EYE_M[kind === 'many' || kind === 'thin' ? 1 : 0];
   for (let i = 0; i < nEyes; i++) { const e = new THREE.Group(), w = new THREE.Mesh(EYE_G, em), lid = new THREE.Mesh(LID_G, lidM); const r = kind === 'small' ? .013 : rnd(.014, .02); w.scale.setScalar(r); lid.scale.setScalar(r * 1.05); lid.position.z = r * .55; e.add(w, lid); e.userData = { r, w, lid, wide: 1 }; root.add(e); eyes.push(e); }
@@ -129,8 +129,10 @@ function setSpot(C, id) {
 function away(C) { C.creepIn = undefined; C.state = 'away'; C.spot = null; C.root.visible = false; C.test = null; C.approach = null; }
 
 // redraw the surface; far or unseen ones less often
+// a frame redraws at most two bodies (one in a late headset), the ones waiting longest first, so the cost never piles onto one frame
+const BUD = { n: 2 };
 function render(C, dt, force) {
-  C.t += dt; const fast = C.vis > 0 || C.state === 'hunt' || C.test === 'approach' || C.state === 'creep'; C.upd -= dt; if (!force && C.upd > 0) return; C.upd = fast ? 1 / 30 : 1 / 6;
+  C.t += dt; const fast = C.vis > 0 || C.state === 'hunt' || C.test === 'approach' || C.state === 'creep'; C.upd -= dt; if (!force && (C.upd > 0 || BUD.left <= 0)) { if (!C.root.position.equals(C.pos) || C.root.rotation.y !== C.yaw) { C.root.position.copy(C.pos); C.root.rotation.y = C.yaw; CLOCK.moved = true; } return; } if (!force) BUD.left--; C.upd = fast ? 1 / 30 : 1 / 6; CLOCK.moved = true;
   const { B, head } = shape(C, C.t), mc = C.mc, F = FIT[C.pose] || FIT.stand, S = F[0] * (C.kind === 'small' && C.pose === 'stand' ? .8 : 1), cy = F[1];
   mc.scale.setScalar(S); mc.position.set(0, cy, 0); mc.reset();
   const sh = mc.material.userData.sh; if (sh) sh.uniforms.zT.value = C.t;
@@ -144,7 +146,8 @@ function render(C, dt, force) {
 
 /* the core rule: are you looking into its eyes */
 const head = V(), gaze = V(), toE = V(), mir = V();
-function eyesWorld(C, out) { out.length = 0; for (const e of C.eyes) { e.getWorldPosition(_a); out.push(_a.clone()); } return out; }
+const EWP = Array.from({ length: 6 }, () => V());
+function eyesWorld(C, out) { out.length = 0; C.eyes.forEach((e, i) => out.push(e.getWorldPosition(EWP[i]))); return out; }
 // a point you are looking at directly: within the cone, nearer than 12 m, nothing in the way
 function looked(p, cone) { toE.subVectors(p, head); const d = toE.length(); if (d > 12) return 99; toE.divideScalar(d); const ang = Math.acos(clamp(toE.dot(gaze), -1, 1)); if (ang > cone) return ang; if (!clear(head, p, .14)) return 99; return ang; }
 function inView(p, half = .62) { toE.subVectors(p, head); const d = toE.length(); toE.divideScalar(d); return Math.acos(clamp(toE.dot(gaze), -1, 1)) < half && clear(head, p, .2); }
@@ -154,7 +157,7 @@ function inMirror(p) { const M = ROOM.mirror; if (!M || !M.rf.visible) return nu
 
 const EW = [];
 function update(dt, me) {
-  camera.getWorldPosition(head); camera.getWorldDirection(gaze); const eyesShut = me.eyesShut, cone = THEM.contactCone * (renderer.xr.isPresenting ? 1.35 : 1);
+  BUD.left = BUD.n; camera.getWorldPosition(head); camera.getWorldDirection(gaze); const eyesShut = me.eyesShut, cone = THEM.contactCone * (renderer.xr.isPresenting ? 1.35 : 1);
   for (const C of THEM.list) {
     if (C.state === 'away') { C.vis = 0; C.contact = Math.max(0, C.contact - dt * 3); continue; }
     if (C.state === 'creep') creepStep(C, dt, me);
@@ -166,7 +169,7 @@ function update(dt, me) {
     if (C.vis && !was) { C.seenT = CLOCK.t; C.glances++; THEM.onEvent && THEM.onEvent('seen', C); }
     if (C.vis) C.lastSeen = CLOCK.t;
     // the eyes: straight at one of them, or at its reflection
-    let best = 99; if (!eyesShut) for (const p of EW) { best = Math.min(best, looked(p, cone)); const m = inMirror(p); if (m) best = Math.min(best, looked(m.clone(), cone)); }
+    let best = 99; if (!eyesShut) for (const p of EW) { best = Math.min(best, looked(p, cone)); const m = inMirror(p); if (m) best = Math.min(best, looked(m, cone)); }
     const onEye = best < cone;
     if (onEye && C.state !== 'hunt') { C.contact += dt; if (C.contact > .3 && !C.noticed) { C.noticed = true; THEM.onEvent && THEM.onEvent('notice', C); } if (C.contact > .85) { THEM.onEvent && THEM.onEvent('contact', C); } }
     else { if (C.noticed && C.contact > 0) { C.sus += .42; C.noticed = false; THEM.onEvent && THEM.onEvent('escaped', C); } C.contact = 0; }
@@ -226,11 +229,11 @@ function creepStep(C, dt, me) {
   _b.subVectors(nxt, C.pos).setY(0); const d = _b.length(); if (d < .06) { C.path.shift(); return; }
   const sp = (C.pose === 'ceilcrawl' ? 1.25 : 1.5) * (1 + (C.sus || 0) * .5), st = Math.min(d, sp * dt); C.pos.addScaledVector(_b.normalize(), st); C.gait = (C.gait || 0) + st * 5.5; C.moving = true;
   let dy = Math.atan2(_b.x, _b.z) - C.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.yaw += clamp(dy, -dt * 6, dt * 6);
-  C.root.position.copy(C.pos); C.root.rotation.y = C.yaw;
+  C.root.position.copy(C.pos); C.root.rotation.y = C.yaw; CLOCK.moved = true;
   C.scrape = (C.scrape || 0) - dt; if (C.scrape < 0) { C.scrape = rnd(.5, 1.1); THEM.onEvent && THEM.onEvent('scrape', C); }
 }
 
 // the face test: it comes to stand in front of yours
 function approach(C, len = 7) { C.test = 'approach'; C.approach = { t: 0, len }; C.pose = 'face'; C.root.visible = true; C.state = 'test'; C.flinchT = CLOCK.t; C.upd = 0; }
 
-export { THEM, KINDS, NAV, build, update, setSpot, away, render, approach, inView, head, gaze, creep, navBuild, navPath };
+export { BUD, THEM, KINDS, NAV, build, update, setSpot, away, render, approach, inView, head, gaze, creep, navBuild, navPath };

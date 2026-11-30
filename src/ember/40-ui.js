@@ -168,6 +168,13 @@ const UI = (() => {
       if (hint && x0 + tw(hint) + pad * 2 < (yUp > yE - g3 ? xE : xHint) - g3) { const w = tw(hint) + pad * 2, h = LH + pad * 2 - s; plate(x0, yUp - h, w, h); text(hint, x0 + pad, yUp - h + pad - s, COLR.dim); }
     }
 
+    if (EM.boon && play && !EM.over) {
+      const t1 = 'WAVE ' + (EM.wave - 1) + ' HELD', t2 = 'Choose one', rows = EM.boon.map(o => [o.b.name, o.b.text(o)]), bh = LH * 2 + pad * 2 + s;
+      const w = Math.max(PX.measure(t1) * (s + 1), ...rows.map(r => Math.max(tw(r[0]), tw(r[1])) + pad * 4)) + pad * 4, h = PX.LINE * (s + 1) + LH + (bh + 2 * s) * rows.length + pad * 3, px = Math.round(W / 2 - w / 2), py = Math.round(H * .22);
+      plate(px, py, w, h, { bd: COLR.ember }); PX.text(c, t1, W / 2, py + pad, s + 1, '#ffd9a8', { align: 'c' }); text(t2, W / 2, py + pad + PX.LINE * (s + 1) + s, COLR.dim, { align: 'c' });
+      rows.forEach((r, i) => { const bx = px + pad * 2, bw2 = w - pad * 4, by = py + pad * 2 + PX.LINE * (s + 1) + LH + i * (bh + 2 * s), dy = button('boon' + i, bx, by, bw2, bh, () => emTake(i), true);
+        text(r[0], W / 2, by + dy + pad, '#ffe2a0', { align: 'c' }); text(r[1], W / 2, by + dy + pad + LH, COLR.tx, { align: 'c' }); });
+    }
     if (EM.over && play) {
       const k = s + 1, t1 = 'OVERRUN IN WAVE ' + EM.over.wave, t2 = EM.over.held === 1 ? 'You held one wave' : 'You held ' + EM.over.held + ' waves', t3 = EM.best > 0 ? 'Best: wave ' + EM.best : '', bl = 'PLAY AGAIN';
       const w = Math.max(PX.measure(t1) * k, tw(t2), tw(t3), tw(bl) + pad * 4) + pad * 4, bh = LH + pad * 2 + 2 * s, h = PX.LINE * k + LH * (t3 ? 2 : 1) + bh + pad * 3 + 4 * s, px = Math.round(W / 2 - w / 2), py = Math.round(H * .3);

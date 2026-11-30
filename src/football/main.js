@@ -96,7 +96,7 @@ function click(id) {
   if (k === 'tab') { G.tab = a; G.page = 0; } else if (k === 'more') G.page = (G.page || 0) + 1; else if (k === 'play') { sim.pick(USER, +a); } else if (k === 'auto') G.auto = !G.auto; else if (k === 'room') { G.room = !G.room; env(); } else if (k === 'wx') { const K = Object.keys(WEATHER); sky(K[(K.indexOf(world.kind) + 1) % K.length], world.hour); } else if (k === 'hour') { const K = Object.keys(HOURS); sky(world.kind, K[(K.indexOf(world.hour) + 1) % K.length]); }
   else if (k === 'view') setMode(G.mode === 'table' ? 'first' : 'table'); else if (k === 'again') newGame(); else if (k === 'snap') sim.snap(); else if (k === 'audible') { sim.audible(); view.showRoutes(sim, false); }
   else if (k === 'wrist') { G.wrist = !G.wrist; try { localStorage.setItem('fb-wrist', G.wrist ? '1' : '0'); } catch (e) { /* storage blocked */ } }
-  else if (k === 'kit') G.kit = !G.kit; else if (k === 'kc') { const [, part, i] = id.split(':'); if (PARTS.includes(part) && SWATCH[+i] !== undefined) { setKit(USER, part, SWATCH[+i]); view.repaint(); mask.userData.m.color.set(KIT[USER].mask); G.kitKey = (G.kitKey || 0) + 1; try { localStorage.setItem('fb-kit', JSON.stringify(Object.fromEntries(PARTS.map(p => [p, PARTS.indexOf(p) >= 0 && SWATCH.findIndex(c => (typeof KIT[USER][p] === 'string' ? parseInt(KIT[USER][p].slice(1), 16) : KIT[USER][p]) === c)])))); } catch (e) { /* storage blocked */ } } }
+  else if (k === 'kit') G.kit = !G.kit; else if (k === 'kc') { const [, part, i] = id.split(':'); if (PARTS.includes(part) && SWATCH[+i] !== undefined) { (MINE ||= {})[part] = +i; try { localStorage.setItem('fb-kit', JSON.stringify(MINE)); } catch (e) { /* storage blocked */ } kits(); sendKit(); G.kitKey = (G.kitKey || 0) + 1; } }
   else if (k === 'menu') G.menu = !G.menu; else if (k === 'timeout') { if (sim.timeout(USER)) snd.whistle(); } else if (k === 'lvl') { OPT.lvl = (OPT.lvl + 1) % LEVELS.length; sim.lvl = OPT.lvl; sim.K = LEVELS[OPT.lvl]; } else if ((k === 'gmode' || k === 'qlen') && VS.role !== 'solo') snd.tone(220, 0.1); else if (k === 'gmode') { OPT.mode = { game: 'drill', drill: 'practice', practice: 'game' }[OPT.mode]; newGame(); G.menu = true; } else if (k === 'qlen') { OPT.qlen = { 60: 180, 180: 300, 300: 60 }[OPT.qlen] || 180; newGame(); G.menu = true; }
   else if (k === 'hot' && G.sel >= 0) { sim.order(G.sel, { route: a }); view.showRoutes(sim, true); }
 }
@@ -105,10 +105,10 @@ function fresh() { VS.ev.length = 0; VS.ph = ''; env(); G.sel = -1; G.mode = '';
 
 // ---- 1 v 1: everyone at /football is in its one public room; the first in runs the game, the second takes the other side; alone, or when the other leaves, you play the computer ----
 const VS = { role: 'solo', slot: 0, ev: [], at: 0, ph: '', phT: 0 }, say = (t) => { if ($('status')) $('status').textContent = t; if ($('vs')) { $('vs').textContent = t; $('vs').hidden = !t; } };
-function pair() { if (VS.slot === 0) { VS.role = 'host'; USER = 0; newGame(); } else { VS.role = 'guest'; USER = 1; sim = new Remote({ qlen: +(qs.get('q') || 180), names: ['RIVAL', 'YOU'] }, (c, a) => net.send({ t: 'c', c, a })); fresh(); } say('1 v 1: another player is on the field against you.'); snd.tone(880, 0.12); }
+function pair() { if (VS.slot === 0) { VS.role = 'host'; USER = 0; newGame(); } else { VS.role = 'guest'; USER = 1; sim = new Remote({ qlen: +(qs.get('q') || 180), names: ['RIVAL', 'YOU'] }, (c, a) => net.send({ t: 'c', c, a })); fresh(); } kits(); sendKit(); say('1 v 1: another player is on the field against you.'); snd.tone(880, 0.12); }
 function unpair() { if (VS.role === 'solo') return; const was = VS.role; VS.role = 'solo'; say('Your rival left: the computer plays the other side.');
-  if (was === 'host') { sim.human = [true, false]; sim.ctls[1] = -1; sim.names = ['HOME', 'AWAY']; if (sim.phase === 'call') sim.pick(0, -1); } else { USER = 0; newGame(); } }
-const net = new Net({ welcome: (m) => { VS.slot = m.slot | 0; if (m.peers && m.peers.length) pair(); }, 'peer-join': () => pair(), 'peer-leave': () => unpair(), down: () => unpair(), full: () => say('Two are already playing here: you play the computer.'),
+  if (was === 'host') { sim.human = [true, false]; sim.ctls[1] = -1; sim.names = ['HOME', 'AWAY']; if (sim.phase === 'call') sim.pick(0, -1); } else { USER = 0; newGame(); } THEIRS = null; kits(); }
+const net = new Net({ welcome: (m) => { VS.slot = m.slot | 0; if (m.peers && m.peers.length) pair(); }, 'peer-join': () => pair(), 'peer-leave': () => unpair(), down: () => unpair(), k: (m) => { if (Array.isArray(m.k) && m.k.length === PARTS.length) { THEIRS = Object.fromEntries(PARTS.map((p, i) => [p, m.k[i]])); kits(); } }, full: () => say('Two are already playing here: you play the computer.'),
   s: (m) => { if (VS.role === 'guest') { sim.read(m.s); events(); } }, c: (m) => { if (VS.role === 'host' && typeof m.c === 'string') sim.cmd(m.c, Array.isArray(m.a) ? m.a : []); } });
 function versus(dt) { if (VS.role === 'solo') return; VS.at += dt;
   if (VS.role === 'guest') { if (VS.at >= 0.05) { VS.at = 0; const I = sim.in; net.send({ t: 'c', c: 'in', a: [+I.x.toFixed(2), +I.z.toFixed(2), I.sprint ? 1 : 0] }); } return; }
@@ -125,6 +125,7 @@ function controls(dt) {
   const hit = pointer(), canPass = off && sim.canThrow() && sim.ctl === sim.qb; panel.hover = hit.btn ? hit.btn.id : '';
   G.hover = hit.player >= 0 && (sim.P[hit.player].team === USER || G.sel >= 0) && (ph === 'pre' || ph === 'live') ? hit.player : -1; G.spot = G.sel >= 0 && hit.player < 0 && !hit.btn ? hit.ground : null;
   beam.visible = G.xr && hit.on; if (beam.visible) { beam.position.copy(ray.ray.origin); beam.quaternion.setFromUnitVectors(v3.set(0, 0, -1), ray.ray.direction); beam.scale.set(1, 1, hit.len || 6); }
+  if (G.watch && G.mode !== 'first') G.watch = false; if (G.watch && ph !== 'live') { G.watch = false; setMode('table'); } if (G.watch && !hit.btn && (P.trig || P.a || P.b || P.x || P.y)) { G.watch = false; setMode('table'); P.trig = P.a = P.b = P.x = P.y = false; }
   // the trigger: a button, a throw, a pick, an order
   if (P.trig) { buzz('right', 0.3, 15); if (hit.btn) click(hit.btn.id);
     else if (ph === 'pre' || ph === 'live') { const p = hit.player >= 0 ? sim.P[hit.player] : null;
@@ -168,7 +169,8 @@ function events() {
   for (const e of sim.ev) { const off = sim.poss === USER; view.event(e, sim);
     if (e.t === 'lineup') { if (!sim.isKO) snd.call(); G.sel = -1; view.showRoutes(sim, off && !sim.isKO); if (G.auto && off && !sim.isKO && !sim.play.kick) setMode('first'); }
     else if (e.t === 'snap') { snd.snap(); if (off) setTimeout(() => buzz('', 0.7, 60), 230); view.showRoutes(sim, false); G.sel = -1; if (G.auto && off && !sim.run && !sim.play.sneak) setMode('first'); }
-    else if (e.t === 'throw') { snd.swish(); if (G.auto) setMode('table'); } else if (e.t === 'handoff') { if (G.auto) setMode('table'); }
+    // after a pass the thrower keeps his own eyes and watches it fly: a trigger or a button gives the whole field back
+    else if (e.t === 'throw') { snd.swish(); if (sim.run) { if (G.auto) setMode('table'); } else G.watch = G.mode === 'first'; } else if (e.t === 'handoff') { if (G.auto) setMode('table'); }
     else if (e.t === 'catch') { snd.catch(); snd.cheer(0.12, 1); world.cheer(0.25); if (off) buzz('', 0.5, 50); } else if (e.t === 'tackle' || e.t === 'miss') { snd.hit(e.f ?? (e.t === 'tackle' ? 0.85 : 0.3)); if (e.t === 'tackle' || e.id === sim.ctl) buzz('', e.t === 'tackle' ? 1 : 0.5, 120); } else if (e.t === 'kick' || e.t === 'kickoff') { snd.kick(); view.showRoutes(sim, false); if (e.t === 'kickoff') world.cheer(0.4); } else if (e.t === 'flag' || e.t === 'timeout') snd.whistle(true); else if (e.t === 'swat') snd.catch(); else if (e.t === 'inc' || e.t === 'drop' || e.t === 'fgno') snd.groan(e.t === 'fgno' ? 0.5 : 0.25);
     else if (e.t === 'fumble') { snd.groan && snd.groan(0.3); world.cheer(0.5); buzz('', 0.6, 80); } else if (e.t === 'recover') snd.catch();
     else if (e.t === 'td' || e.t === 'fgood') { snd.cheer(0.5, 4); world.cheer(1); } else if (e.t === 'first') { snd.cheer(0.2, 1.5); world.cheer(0.45); } else if (e.t === 'int') { snd.catch(); world.cheer(0.6); if (off) snd.groan(0.6); else snd.cheer(0.3, 2); } else if (e.t === 'whistle') { snd.whistle(); if (G.auto) setMode('table'); } }
@@ -203,8 +205,10 @@ function hint() { if (G.xr) return ''; const ph = sim.phase, off = sim.poss === 
   if (ph !== 'live' || !me) return ''; if (me.id === sim.qb && sim.canThrow()) return 'Click a receiver to throw (hold for a bullet)   E throw it away   WASD move   SHIFT sprint   V view';
   return me.id === sim.carrier ? 'WASD run   SHIFT sprint   SPACE juke   E spin   Q dive   R hurdle   arrows: juke left/right, up stiff arm' : 'WASD move   SHIFT sprint   SPACE dive tackle   Q hit   R jump   E switch player'; }
 
-// your uniform as you last left it, on the side you play
-function myKit() { try { const k = JSON.parse(localStorage.getItem('fb-kit') || 'null'); if (k) { for (const p of PARTS) if (SWATCH[k[p]] !== undefined) setKit(USER, p, SWATCH[k[p]]); view.repaint(); } } catch (e) { /* storage blocked */ } }
+// the uniforms: yours as you last left it, on the side you play; in a game of two the other side wears what its player chose and sent
+const DEF = KIT.map(k => ({ ...k })); let MINE = null, THEIRS = null; try { MINE = JSON.parse(localStorage.getItem('fb-kit') || 'null'); } catch (e) { /* storage blocked */ }
+function kits() { [0, 1].forEach((s) => { Object.assign(KIT[s], DEF[s]); const k = s === USER ? MINE : THEIRS; if (k) for (const p of PARTS) if (SWATCH[k[p]] !== undefined) setKit(s, p, SWATCH[k[p]]); setKit(s, 'helmet', KIT[s].helmet); }); view.repaint(); mask.userData.m.color.set(KIT[USER].mask); }
+function sendKit() { if (VS.role !== 'solo') net.send({ t: 'k', k: PARTS.map(p => MINE && Number.isInteger(MINE[p]) ? MINE[p] : -1) }); }
 // ---- starting ----
 async function enter() {
   snd.start(); let kind = 'immersive-ar'; if (!(await navigator.xr.isSessionSupported(kind).catch(() => false))) kind = 'immersive-vr';
@@ -213,11 +217,11 @@ async function enter() {
   session.addEventListener('end', () => { G.xr = false; G.slow = 0; G.started = false; setMode('table'); $('lobby').classList.remove('hidden'); env(); });
 }
 function begin() { G.started = true; $('lobby').classList.add('hidden'); $('hint').hidden = G.xr; setMode('table'); env(); }
-sky(qs.get('wx') in WEATHER ? qs.get('wx') : 'CLEAR', qs.get('hour') in HOURS ? qs.get('hour') : 'DAY'); place(); renderer.setAnimationLoop(frame); myKit(); view.people().then(ok => { G.people = ok; if (ok) world.staff(); });
+sky(qs.get('wx') in WEATHER ? qs.get('wx') : 'CLEAR', qs.get('hour') in HOURS ? qs.get('hour') : 'DAY'); place(); renderer.setAnimationLoop(frame); kits(); view.people().then(ok => { G.people = ok; if (ok) world.staff(); });
 $('screen').onclick = () => { snd.start(); begin(); };
 (async () => { const ok = navigator.xr && ((await navigator.xr.isSessionSupported('immersive-ar').catch(() => false)) || (await navigator.xr.isSessionSupported('immersive-vr').catch(() => false))); const b = $('enter'); b.disabled = !ok; b.textContent = ok ? 'ENTER HEADSET' : 'No headset found'; if (ok) b.onclick = enter; if (qs.has('screen')) begin(); })();
 if (qs.has('local')) net.connect({ local: true, slot: +(qs.get('slot') || 0) }); else if (!qs.has('solo') && location.protocol !== 'file:') net.connect();
-window.__fb = { VS, net, get user() { return USER; }, pointer, mouse, world, sky, COST, govern, OPT, get sim() { return sim; }, G, view, W, camera, scene, renderer, panel, hands, THREE, OFFENSE, DEFENSE, setMode, click, enter,
+window.__fb = { VS, net, KIT, SWATCH, get user() { return USER; }, pointer, mouse, world, sky, COST, govern, OPT, get sim() { return sim; }, G, view, W, camera, scene, renderer, panel, hands, THREE, OFFENSE, DEFENSE, setMode, click, enter,
   simulate(s) { for (let i = 0, n = Math.round(s * 60); i < n; i++) { sim.step(1 / 60); events(); } }, tap(...n) { virt.tap = n; }, hold(n, on) { (virt.hold ||= {})[n] = on; }, stick(x, y) { virt.stick = x || y ? [x, y] : null; }, point(id) { virt.point = id; },
   spot(id) { panel.draw({ sim, user: USER, page: G.page, wx: world.kind, hour: world.hour, menu: G.menu, kit: G.kit, kitKey: G.kitKey, wrist: G.wrist, lvlName: LEVELS[OPT.lvl].name, qlen: OPT.qlen, tab: G.tab, sel: G.sel, selRoute: false, auto: G.auto, room: G.room, xr: G.xr, mode: G.mode }); const b = panel.btns.find(b => b.id === id); return b ? panel.mesh.localToWorld(new THREE.Vector3(((b.x + b.w / 2) / 1024 - 0.5) * 0.9, (0.5 - (b.y + b.h / 2) / 640) * 0.5625, 0)) : null; },
   screenOf(id) { const p = sim.P[id]; v1.set(p.x, 1.2, p.z); W.localToWorld(v1).project(camera); return [(v1.x + 1) / 2 * innerWidth, (1 - v1.y) / 2 * innerHeight]; } };

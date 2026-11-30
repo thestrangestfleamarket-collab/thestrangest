@@ -83,11 +83,14 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k cwar    'src/cinderwar/|src/cinder/|tools/cinderwar\.cjs|tests/cinderwar\.cjs'
           k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
           k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
+          k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
+          k rush    'src/rush/|src/sodium/|tools/rush\.cjs|tests/rush\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
           k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
@@ -372,6 +375,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Cinderwar (the strategy game at /cinderwar; the land, the mouse's orders, a whole war between two computer commanders)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' cwar')
+        run: node tests/cinderwar.cjs dist/cinderwar.html
       - name: Emberfall (the stand against the horde at /ember; the land, the grid and the units on it, a unit picked, moved and striking by the pointer, the horde's turn, a whole stand between two computers)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' ember')
@@ -396,6 +403,14 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' ionfall')
         run: node tests/ionfall.cjs dist/ionfall.html
+      - name: Ember Bowl (football on Cinderwatch's engine at /bowl; a play called, snapped and played out on a screen, then in an emulated Quest 3, in VR and in passthrough, a table and then life size on the grass)
+        timeout-minutes: 12
+        if: contains(steps.f.outputs.run, ' bowl')
+        run: node tests/bowl.cjs dist/bowl.html
+      - name: Sodium Rush (street racing at /rush on SODIUM LOOP's street; the depot, a whole race, another road, then DRIVE IN VR in an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' rush')
+        run: node tests/rush.cjs dist/rush.html
       - name: Living Room Grand Prix (the toy-car race at /race; a whole race on a screen, then an emulated Quest 3 in passthrough)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' race')

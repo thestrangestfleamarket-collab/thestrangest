@@ -1,13 +1,13 @@
 // EYES DOWN: New York, 1985, your apartment after eleven. Do your evening as always while black things wait where your chores make you look; never meet their eyes. This file is the night (chores, the clock, the phone, sleep), the visitors' director and mind, hunts, the signs you read, and the loop
-import { THREE, Q, LOW, clamp, lerp, rnd, pick, renderer, scene, camera, rig, P, CLOCK, initPhysics, loadAssets, mergeStatics, RAPIER, ray } from './core.js';
-import { CITY, build as buildCity, update as cityUpdate } from './city.js';
+import { THREE, Q, LOW, clamp, lerp, rnd, pick, renderer, scene, camera, rig, P, CLOCK, initPhysics, loadAssets, mergeStatics, RAPIER, ray, AIR, EPH } from './core.js';
+import { CITY, STREET, build as buildCity, update as cityUpdate } from './city.js';
 import { ROOM, build as buildRoom, update as roomUpdate } from './room.js';
-import { THEM, build as buildThem, update as themUpdate, setSpot, away, approach, inView, head as HEAD, creep, navBuild } from './them.js';
+import { BUD, THEM, build as buildThem, update as themUpdate, setSpot, away, approach, inView, head as HEAD, creep, navBuild } from './them.js';
 import { PL } from './player.js';
 import { A } from './sound.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { BokehShader } from 'three/addons/shaders/BokehShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -80,20 +80,47 @@ const FILM = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, amt: { va
     void main(){ vec2 d = vUv - .5; float r2 = dot(d,d); vec2 o = d * ca * (1. + r2*4.);
       vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
       c *= mix(1., smoothstep(.85, .1, r2 * vig * 1.6), .92); c = clamp(c, 0., 1.); float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, .75); c = max(c - .01, 0.) * 1.04; c = c * c * (3. - 2. * c) * .3 + c * .7; c += (h(vUv) - .5) * amt * (1. - l * .6); gl_FragColor = vec4(c, 1.); }` };
-function post() { if (comp || Q.get('post') === '0') return; comp = new EffectComposer(renderer); comp.addPass(new RenderPass(scene, camera));
-  bokeh = new BokehPass(scene, camera, { focus: 2, aperture: .0006, maxblur: .0045 }); comp.addPass(bokeh); const br = bokeh.render.bind(bokeh); bokeh.render = (...a) => { const rf = ROOM.mirror && ROOM.mirror.rf, v = rf && rf.visible; if (rf) rf.visible = false; br(...a); if (rf) rf.visible = v; };
-  comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .16, .4, 1.0)); comp.addPass(new OutputPass()); grain = new ShaderPass(FILM); comp.addPass(grain);
-  addEventListener('resize', () => comp.setSize(innerWidth, innerHeight)); }
+// the lens reads the depth the first picture already made (no second drawing of the room for it); the glow is worked out at half size
+function post() { if (comp || Q.get('post') === '0') return; comp = new EffectComposer(renderer);
+  for (const rt of [comp.renderTarget1, comp.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height);
+  comp.addPass(new RenderPass(scene, camera));
+  bokeh = new ShaderPass({ ...BokehShader, defines: { DEPTH_PACKING: 0, PERSPECTIVE_CAMERA: 1 } }, 'tColor'); bokeh.uniforms.nearClip.value = camera.near; bokeh.uniforms.farClip.value = camera.far; bokeh.uniforms.aperture.value = .0006; bokeh.uniforms.maxblur.value = .0045; comp.addPass(bokeh);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .16, .4, 1.0), bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.max(64, w / 2 | 0), Math.max(64, h / 2 | 0)); comp.addPass(bloom);
+  comp.addPass(new OutputPass()); grain = new ShaderPass(FILM); comp.addPass(grain); fitPost();
+  addEventListener('resize', fitPost); }
+function fitPost() { if (!comp) return; comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(innerWidth, innerHeight); for (const rt of [comp.renderTarget1, comp.renderTarget2]) if (rt.depthTexture.image.width !== rt.width) { rt.depthTexture.dispose(); rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height); } bokeh.uniforms.aspect.value = innerWidth / innerHeight; }
+
+/* the frame's cost: shadows drawn again only when something in the room has moved (in the headset at most 36 a second, the window's and the lamps' far less often), and a governor that sheds cost a step at a time when frames run late and gives it back when there is room (?lean=n holds a level) */
+const GOV = { level: 0, hold: Q.has('lean'), ema: 1 / 72, js: 0, slow: 0, good: 0, warm: 0, top: Math.min(devicePixelRatio, 2) };
+function lean(L) { L = clamp(L | 0, 0, 3); GOV.level = L; ROOM.lean = L; BUD.n = L >= 2 ? 1 : 2; const xr = renderer.xr.isPresenting;
+  if (xr) renderer.xr.setFoveation(L >= 1 ? 1 : .6);
+  else { const pr = GOV.top * [1, .8, .66, .55][L]; if (Math.abs(renderer.getPixelRatio() - pr) > .01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); fitPost(); } if (bokeh) bokeh.enabled = L < 3; } }
+function govern(raw) { const xr = renderer.xr.isPresenting; GOV.ema += (clamp(raw, 0, .25) - GOV.ema) * .05; if (GOV.hold || G.mode === 'title' || G.paused || document.hidden) return;
+  GOV.warm += raw; if (GOV.warm < 3) return; const want = xr ? 1 / 66 : 1 / 45;
+  if (GOV.ema > want) { GOV.slow += raw; GOV.good = 0; } else { GOV.slow = Math.max(0, GOV.slow - raw * 2); if (GOV.ema < want * .72) GOV.good += raw; }
+  if (GOV.slow > 2 && GOV.level < 3) { GOV.slow = 0; GOV.warm = 1; lean(GOV.level + 1); } else if (GOV.good > 10 && GOV.level > 0) { GOV.good = 0; GOV.warm = 1; lean(GOV.level - 1); } }
+const SH = []; let shT = 0, shT2 = 0;
+function shadowsInit() { for (const L of [ROOM.lights.main, ROOM.lights.tv, ROOM.lights.bed]) SH.push({ L: L.L, near: true, stale: true }); for (const L of [ROOM.lights.out.pink, ROOM.lights.out.cyan]) SH.push({ L, near: false, stale: true }); for (const S of SH) { S.L.shadow.autoUpdate = false; S.L.shadow.needsUpdate = true; } }
+function shade(dt) { const xr = renderer.xr.isPresenting, moved = CLOCK.moved; CLOCK.moved = false; shT += dt; shT2 += dt;
+  const a = shT >= (xr ? (GOV.level >= 3 ? 1 / 18 : 1 / 36) : 0), b = shT2 >= (xr || GOV.level >= 2 ? 1 : .2); if (a) shT = 0; if (b) shT2 = 0;
+  for (const S of SH) { if (moved) S.stale = true; if (S.stale && S.L.intensity > 0 && S.L.castShadow && (S.near ? a : b)) { S.L.shadow.needsUpdate = true; S.stale = false; } } }
+
+/* the night outside: the real moon over midtown that week of November 1985, a glow somewhere in the overcast, and THE MARKET's haze, thick down at the street and thin up here */
+const _m = new THREE.Vector3();
+function airTick() { const jd = EPH.jdOf(Date.UTC(1985, 10, 18 + G.night, 4) + G.min * 60000), m = EPH.seen('moon', jd), c = Math.cos(m.alt * Math.PI / 180);
+  _m.set(c * Math.sin(m.az * Math.PI / 180), Math.sin(m.alt * Math.PI / 180), -c * Math.cos(m.az * Math.PI / 180)); const k = clamp((m.alt + 2) / 10, 0, 1) * (.25 + .75 * m.lit);
+  AIR.sun[0] = _m.x; AIR.sun[1] = _m.y; AIR.sun[2] = _m.z; AIR.sun[3] = .7; AIR.sunC[0] = .05 * k; AIR.sunC[1] = .055 * k; AIR.sunC[2] = .07 * k;
+  AIR.mist[0] = .003; AIR.mist[1] = 1 / 30; AIR.mist[2] = STREET; AIR.mist[3] = .9; if (CITY.skyM) { CITY.skyM.uniforms.moon.value.copy(_m); CITY.skyM.uniforms.moonK.value = k; } }
 
 /* physics, and what bumping sounds like */
 let eq = null; const KS = { plate: 1.4, metal: 1.1, book: .8, soft: .3, wood: .9, plastic: 1.2, carton: .6 };
 function physics(dt) { P.world.timestep = dt; P.world.step(eq); eq.drainContactForceEvents(e => { const T = P.byCol.get(e.collider1()) || P.byCol.get(e.collider2()); if (!T || T.fixed || CLOCK.t - (T.lastHit || 0) < .15) return; T.lastHit = CLOCK.t; const f = clamp(e.totalForceMagnitude() / (T.mass * 60), .05, 1); A.play(T.kind === 'plate' ? 'glass' : 'hit', T.b.translation(), f * (KS[T.kind] || .8)); T.plT = CLOCK.t; });
-  for (const T of P.things) { const t = T.b.translation(), q = T.b.rotation(); T.o.position.set(t.x, t.y, t.z); T.o.quaternion.set(q.x, q.y, q.z, q.w); if (t.y < -2) { T.b.setTranslation(T.home.p, true); T.b.setLinvel({ x: 0, y: 0, z: 0 }, true); } } }
+  for (const T of P.things) { if (T.b.isSleeping()) continue; CLOCK.moved = true; const t = T.b.translation(), q = T.b.rotation(); T.o.position.set(t.x, t.y, t.z); T.o.quaternion.set(q.x, q.y, q.z, q.w); if (t.y < -2) { T.b.setTranslation(T.home.p, true); T.b.setLinvel({ x: 0, y: 0, z: 0 }, true); } } }
 
 /* the night */
 function startNight(n) {
   G.night = n; const N = NIGHTS[n]; G.chores = [...N.chores]; G.done = {}; G.hold = {}; G.min = 0; G.mode = 'play'; G.hunt = null; G.sleep = null; G.flinches = 0; G.close = 0; G.composure = 100; G.hideMem = null; G.thoughts = []; G.log = []; G.why = ''; G.t = 0; G.red = 0; G.cutDone = !N.cut; G.knockDone = !N.knock; G.stayer = null;
-  G.phone = { at: rnd(40, 70), ringing: false, rings: 0, call: null, fake: false }; G.messes = {}; G.ignored = 0;
+  G.phone = { at: rnd(40, 70), ringing: false, rings: 0, call: null, fake: false }; G.messes = {}; G.ignored = 0; if (ROOM.calendar) ROOM.calendar(n); CLOCK.moved = true;
   ROOM.radio.on = false; ROOM.blender.on = false; ROOM.tap.on = false; ROOM.lights.bath.on = true;
   ROOM.power = true; ROOM.lights.main.on = true; ROOM.lights.bed.on = false; ROOM.tv.on = false; ROOM.tv.msg = ''; ROOM.fridge.open = false; ROOM.bathDoor.shut = false; ROOM.chain = false; ROOM.chainMesh.visible = false; ROOM.chainLoose.visible = true; ROOM.stove.on = false; ROOM.stove.heat = 0; ROOM.closet.want = .18;
   for (const T of P.things) { T.b.setTranslation(T.home.p, true); T.b.setRotation(T.home.q, true); T.b.setLinvel({ x: 0, y: 0, z: 0 }, true); T.b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
@@ -281,9 +308,9 @@ function tick(dt) {
   if (G.mode === 'hunt') huntTick(dt);
   if (G.mode === 'play' || G.mode === 'sleep' || G.mode === 'hunt') themUpdate(dt, PL);
   G.mindT -= dt; if (G.mindT < 0) { G.mindT = 6; think(); }
-  cityUpdate(dt, PL.head); roomUpdate(dt, CLOCK.t);
+  cityUpdate(dt, PL.head); roomUpdate(dt, CLOCK.t); if ((CLOCK.n = (CLOCK.n || 0) + 1) % 30 === 0) airTick();
   if (CITY.onThunder === undefined) CITY.onThunder = () => A.play('thunder', null, .9);
-  const tense = Math.max(0, ...THEM.list.map(C => C.state === 'away' ? 0 : C.sus + (C.contact > 0 ? .5 : 0)), G.mode === 'hunt' ? 1 : 0); ROOM.lights.main.dip = clamp((tense - .6) * .5, 0, .35) * (Math.random() < .3 ? 1 : .4);
+  let tense = G.mode === 'hunt' ? 1 : 0; for (const C of THEM.list) if (C.state !== 'away') tense = Math.max(tense, C.sus + (C.contact > 0 ? .5 : 0)); ROOM.lights.main.dip = clamp((tense - .6) * .5, 0, .35) * (Math.random() < .3 ? 1 : .4);
   A.update(dt, clamp(tense, 0, 1), ROOM.tv.on && ROOM.power, ROOM.tv.k, G.mode === 'sleep'); A.devices(dt, { radio: ROOM.radio.on && ROOM.power, blender: ROOM.blender.on && ROOM.power, tap: ROOM.tap.on }); A.listen(PL.head, PL.fwd);
   if (G.mode === 'sleep' && G.sleep) PL.busy = true;
   sub.t -= dt; prompt = ''; if (G.mode === 'play' || G.mode === 'sleep') { const U = PL.pointed(); if (U && U.label) prompt = (renderer.xr.isPresenting ? 'trigger: ' : 'E: ') + U.label; }
@@ -291,29 +318,34 @@ function tick(dt) {
 function draw(dt) {
   const shut = PL.shutK; lid.material.opacity = Math.max(shut, G.mode === 'hunt' && G.hunt && G.hunt.phase === 'search' && PL.covered ? .93 : 0, G.fade || 0); G.red = Math.max(0, G.red - dt * .5); blood.material.opacity = G.red * .6;
   drawHud(); if (renderer.xr.isPresenting) { if ((step++ % 10) === 0) drawWatch(); }
-  if (comp && !renderer.xr.isPresenting) { const h = board.m.visible ? 1.3 : ray0(); focus = lerp(focus, h, 1 - Math.exp(-dt * 5)); bokeh.uniforms.focus.value = focus; bokeh.uniforms.aperture.value = PL.eyesShut ? .003 : .0006; grain.uniforms.t.value = CLOCK.t; grain.uniforms.amt.value = .07 + (G.mode === 'hunt' ? .05 : 0); comp.render(dt); }
+  shade(dt); if (comp && !renderer.xr.isPresenting) { const h = board.m.visible ? 1.3 : ray0(); focus = lerp(focus, h, 1 - Math.exp(-dt * 5)); bokeh.uniforms.focus.value = focus; bokeh.uniforms.tDepth.value = comp.readBuffer.depthTexture; bokeh.uniforms.aperture.value = PL.eyesShut ? .003 : .0006; grain.uniforms.t.value = CLOCK.t; grain.uniforms.amt.value = .07 + (G.mode === 'hunt' ? .05 : 0); comp.render(dt); }
   else renderer.render(scene, camera);
 }
 // what you look at, for the lens: through the window you look at the city, not the glass
 function ray0() { const h = ray(PL.head, PL.fwd, 30); if (!h) return 60; const T = P.byCol.get(h.col.handle); return T && T.kind === 'glass' ? 60 : Math.max(.3, h.t); }
-function frame(time) { const dt = clamp((time - last) / 1000 || .016, .001, 1 / 20); last = time; if (G.mode !== 'title' && !G.paused) tick(dt); else if (G.mode === 'title') { cityUpdate(dt, PL.head); roomUpdate(dt, CLOCK.t += dt); } draw(dt); }
+function frame(time) { const raw = (time - last) / 1000 || .016, dt = clamp(raw, .001, 1 / 20), a = performance.now(); last = time; govern(raw); if (G.mode !== 'title' && !G.paused) tick(dt); else if (G.mode === 'title') { cityUpdate(dt, PL.head); roomUpdate(dt, CLOCK.t += dt); } draw(dt); GOV.js += (performance.now() - a - GOV.js) * .05; }
 
 // after a card: on to the next night, or again
 function onCard() { if (!G.card) return false; const c = G.card; G.card = null; showBoard(false); if (c === 'dead') startNight(G.night); else if (c === 'won') startNight(Math.min(5, G.night + 1)); else if (c === 'end') startNight(1); return true; }
 
 const _use = PL.use; PL.use = H => { if (onCard()) return; _use(H); };
-renderer.xr.addEventListener('sessionstart', () => { const L = PL.hands.find(h => h.src && h.src.handedness === 'left') || PL.hands[0]; watch.m.position.set(0, .03, .05); watch.m.rotation.set(-Math.PI / 2 + .3, 0, 0); L.grip.add(watch.m); });
+const mainMap = n => { const S = ROOM.lights.main.L.shadow; if (S.mapSize.x === n) return; S.mapSize.set(n, n); if (S.map) { S.map.dispose(); S.map = null; } S.needsUpdate = true; };
+renderer.xr.addEventListener('sessionend', () => { mainMap(LOW ? 1024 : 2048); GOV.warm = 0; lean(GOV.hold ? GOV.level : 0); });
+renderer.xr.addEventListener('sessionstart', () => { mainMap(1024); GOV.warm = 0; GOV.ema = 1 / 72; lean(GOV.hold ? +Q.get('lean') : 0); const L = PL.hands.find(h => h.src && h.src.handedness === 'left') || PL.hands[0]; watch.m.position.set(0, .03, .05); watch.m.rotation.set(-Math.PI / 2 + .3, 0, 0); L.grip.add(watch.m); });
 
 /* start */
 async function boot() {
   const note = $('note'), bar = $('bar');
   try { await initPhysics(); eq = new RAPIER.EventQueue(true); await loadAssets(p => { bar.style.transform = 'scaleX(' + p + ')'; }); }
   catch (e) { note.textContent = 'It would not load: ' + e.message; return; }
-  buildCity(); buildRoom(); buildThem(); PL.init(); mergeStatics(); navBuild(); ROOM.sfx = (n, p) => A.play(n, p, .8);
+  buildCity(); buildRoom(); buildThem(); PL.init(); board.m.userData.dyn = true; rig.userData.dyn = true; GOV.merged = mergeStatics(); navBuild(); ROOM.sfx = (n, p) => A.play(n, p, .8); shadowsInit(); airTick();
   // reflections: the room itself, pictured once from its middle with its lights on
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(scene, .02, .1, 100, { position: new THREE.Vector3(3.3, 1.5, 2.5) }).texture; scene.environmentIntensity = .12; pm.dispose();
-  if (!LOW) post(); PL.place(.75, 4.3, Math.PI * .9); renderer.setAnimationLoop(frame);
-  window.__zombie = { G, PL, THEM, ROOM, CITY, P, THREE, A, renderer, scene, camera, rig, startNight, startHunt, die, draw, mess, moveThing, creep, setSpot, away, approach, CHORES, NIGHTS, finish, goToBed, dawn, think, onCard,
+  if (!LOW) post(); PL.place(.75, 4.3, Math.PI * .9);
+  // every surface's program is made now, the visitors' too (hidden until they come), so nothing stalls the first time one is seen
+  for (const C of THEM.list) C.root.visible = true; board.m.visible = true; try { await renderer.compileAsync(scene, camera); } catch (e) {} for (const C of THEM.list) C.root.visible = false; board.m.visible = false;
+  lean(+Q.get('lean') || 0); renderer.setAnimationLoop(frame);
+  window.__zombie = { G, PL, THEM, ROOM, CITY, P, THREE, A, renderer, scene, camera, rig, GOV, lean, get comp() { return comp; }, startNight, startHunt, die, draw, mess, moveThing, creep, setSpot, away, approach, CHORES, NIGHTS, finish, goToBed, dawn, think, onCard,
     sim: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) tick(dt); }, look: (p) => { const d = new THREE.Vector3().subVectors(p, PL.head); PL.yaw = Math.atan2(-d.x, -d.z); PL.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); } };
   G.night = await loadProgress(); $('night').textContent = G.night > 1 ? 'Continue: night ' + G.night + ' of 5' : 'Night 1 of 5';
   $('bdesk').disabled = false; $('bdesk').onclick = () => { go(); renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock(); };

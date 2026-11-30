@@ -213,6 +213,9 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // CINDERWAR (src/cinderwar/): its own page at /cinderwar, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/cinderwar") return page(env, url, "/cinderwar", request, "no-cache");
+    if (p === "/cinderwar/") return Response.redirect(url.origin + "/cinderwar" + url.search, 301);
     // EMBERFALL (src/ember/): its own page at /ember, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
     if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
@@ -234,12 +237,18 @@ export default {
     // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
     if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
+    // SODIUM RUSH (src/rush/): street racing on SODIUM LOOP's street, its own page at /rush, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/rush") return page(env, url, "/rush", request, "no-cache");
+    if (p === "/rush/") return Response.redirect(url.origin + "/rush" + url.search, 301);
     // LIVING ROOM GRAND PRIX (src/race/): its own page at /race, to anyone with the link; its cars and sounds under /race-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/race") return page(env, url, "/race", request, "no-cache");
     if (p === "/race/") return Response.redirect(url.origin + "/race" + url.search, 301);
     if ((request.method === "GET" || request.method === "HEAD") && RACEA.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", RACET[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // EMBER BOWL (src/bowl/): its own page at /bowl, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/bowl") return page(env, url, "/bowl", request, "no-cache");
+    if (p === "/bowl/") return Response.redirect(url.origin + "/bowl" + url.search, 301);
     // SAVANO LANE NIGHT DRIVE (src/drive/): its own page at /drive, to anyone with the link; its map, cars, people, surfaces and sounds under /drive-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/drive") return page(env, url, "/drive", request, "no-cache");
     if (p === "/drive/") return Response.redirect(url.origin + "/drive" + url.search, 301);

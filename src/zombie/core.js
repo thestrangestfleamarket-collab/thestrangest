@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { AIR, installAir } from '../sushi/air.js';
+import * as EPH from '../sushi/ephem.js';
+installAir(); EPH.site(40.758, -73.985);   // THE MARKET's air (a haze worked out in each material's own fog step), over midtown Manhattan
 
 const Q = new URLSearchParams(location.search), LOW = Q.get('q') === 'low';
 const ASSET = 'zombie-assets/';
@@ -23,17 +26,17 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 50
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 const CLOCK = { t: 0 };
-const STATICS = [];
 const P = { world: null, things: [], byCol: new Map() };
 async function initPhysics() { await RAPIER.init({}); P.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); }
 
-const TEX = {}, MODELS = {}, texL = new THREE.TextureLoader();
-const TEXN = ['herringbone_parquet', 'plastered_wall_04', 'dark_paneled_wood', 'long_white_tiles', 'fabric_pattern_05', 'poly_wool_herringbone', 'rusty_painted_metal', 'interior_tiles', 'painted_plaster_wall', 'brown_leather', 'concrete_wall_006'];
-const MODN = ['television_02', 'vintage_microwave', 'electric_stove', 'sofa_02', 'mid_century_lounge_chair', 'boombox', 'desk_lamp_arm_01', 'old_bed_frame', 'classicnightstand_01', 'alarm_clock_01', 'wall_clock', 'modern_ceiling_lamp_01', 'throw_pillows_01', 'potted_plant_02',
+const TEX = {}, MODELS = {}, ART = {}, ARTN = ['p20', 'p12'], texL = new THREE.TextureLoader();
+const TEXN = ['herringbone_parquet', 'plastered_wall_04', 'dark_paneled_wood', 'long_white_tiles', 'fabric_pattern_05', 'poly_wool_herringbone', 'rusty_painted_metal', 'interior_tiles', 'painted_plaster_wall'];
+const MODN = ['television_02', 'vintage_microwave', 'electric_stove', 'sofa_02', 'mid_century_lounge_chair', 'boombox', 'desk_lamp_arm_01', 'old_bed_frame', 'classicnightstand_01', 'alarm_clock_01', 'wall_clock', 'modern_ceiling_lamp_01', 'potted_plant_02',
   'round_wooden_table_01', 'dining_chair_02', 'pot_enamel_01', 'jug_01', 'long_life_food', 'book_encyclopedia_set_01', 'ornate_mirror_01', 'hanging_picture_frame_02', 'modern_wooden_cabinet', 'food_apple_01', 'wooden_bowl_01', 'ottoman_01', 'cassette_player', 'vintage_electric_kettle', 'painted_wooden_cabinet'];
 async function loadAssets(onp) {
   let done = 0; const total = TEXN.length * 3 + MODN.length, tick = () => onp(++done / total), L = new GLTFLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), jobs = [];
   for (const n of TEXN) for (const k of 'dna') jobs.push(texL.loadAsync(ASSET + 'tex/' + n + '_' + k + '.jpg').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (k === 'd') t.colorSpace = THREE.SRGBColorSpace; (TEX[n] = TEX[n] || {})[k] = t; tick(); }));
+  for (const n of ARTN) jobs.push(texL.loadAsync(ASSET + 'art/' + n + '.jpg').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; ART[n] = t; }));
   for (const n of MODN) jobs.push(L.loadAsync(ASSET + 'm/' + n + '.glb').then(g => { MODELS[n] = g; tick(); }));
   await Promise.all(jobs);
 }
@@ -52,7 +55,7 @@ const quat = (ry = 0, rx = 0, rz = 0) => new THREE.Quaternion().setFromEuler(new
 // something fixed: a box you see and cannot pass (min corner x0,y0,z0 to max x1,y1,z1)
 function stat(x0, y0, z0, x1, y1, z1, m, o = {}) {
   const w = x1 - x0, h = y1 - y0, d = z1 - z0, x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2; let mesh = null;
-  if (m) { mesh = new THREE.Mesh(wbox(w, h, d, m.userData.tile || 2), m); mesh.position.set(x, y, z); mesh.castShadow = !o.noShadow; mesh.receiveShadow = true; (o.parent || scene).add(mesh); if (!o.parent && !o.keep) STATICS.push(mesh); }
+  if (m) { mesh = new THREE.Mesh(wbox(w, h, d, m.userData.tile || 2), m); mesh.position.set(x, y, z); mesh.castShadow = !o.noShadow; mesh.receiveShadow = true; (o.parent || scene).add(mesh); if (o.keep) mesh.userData.dyn = true; }
   if (!o.ghost) { const c = P.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setFriction(.8).setCollisionGroups(grp(G.SOLID))); P.byCol.set(c.handle, { kind: o.kind || 'wood', fixed: true }); }
   return mesh;
 }
@@ -63,15 +66,24 @@ function dyn(obj, shapes, o) {
   const b = P.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, o.y, o.z).setRotation(quat(o.ry, o.rx, o.rz)).setLinearDamping(.3).setAngularDamping(.6).setCcdEnabled(true));
   const T = { b, o: obj, kind: o.kind || 'wood', name: o.name || o.kind, lastHit: 0, home: null }; let vol = 0; for (const s of shapes) vol += s.vol;
   for (const s of shapes) { const c = P.world.createCollider(s.desc.setDensity((o.mass || 1) / vol).setFriction(o.fr ?? .7).setRestitution(o.re ?? .1).setCollisionGroups(grp(G.SOLID)).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold((o.mass || 1) * 12), b); P.byCol.set(c.handle, T); }
-  T.mass = b.mass(); T.home = { p: { ...b.translation() }, q: { ...b.rotation() } }; obj.position.copy(b.translation()); obj.quaternion.copy(b.rotation()); scene.add(obj); P.things.push(T); return T;
+  obj.userData.dyn = true; T.mass = b.mass(); T.home = { p: { ...b.translation() }, q: { ...b.rotation() } }; obj.position.copy(b.translation()); obj.quaternion.copy(b.rotation()); scene.add(obj); P.things.push(T); return T;
 }
 const sBox = (w, h, d, x = 0, y = 0, z = 0) => ({ desc: RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z), vol: w * h * d });
 const sCyl = (r, h, x = 0, y = 0, z = 0) => ({ desc: RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y, z), vol: Math.PI * r * r * h });
 const sBall = (r, x = 0, y = 0, z = 0) => ({ desc: RAPIER.ColliderDesc.ball(r).setTranslation(x, y, z), vol: 4.19 * r * r * r });
-// everything fixed that shares a surface becomes one mesh
-function mergeStatics() { const by = new Map(); for (const m of STATICS) { const k = m.material.uuid + (m.castShadow ? 's' : 'n'); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
-  for (const L of by.values()) { if (L.length < 2) continue; const g = mergeGeometries(L.map(m => { m.updateMatrixWorld(true); return m.geometry.clone().applyMatrix4(m.matrixWorld); }), false); if (!g) continue;
-    const o = new THREE.Mesh(g, L[0].material); o.castShadow = L[0].castShadow; o.receiveShadow = true; scene.add(o); for (const m of L) { scene.remove(m); m.geometry.dispose(); } } STATICS.length = 0; }
+// everything fixed that shares a surface becomes one mesh: the boxes, and every part of the models that never moves (what moves, opens, deforms or is switched on and off is marked userData.dyn and kept)
+function mergeStatics() {
+  scene.updateMatrixWorld(true); const by = new Map();
+  const walk = o => { for (const m of o.children) { if (m.userData.dyn || !m.visible) continue;
+    if (m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && !m.isReflector && !Array.isArray(m.material) && !m.children.length && m.frustumCulled && !m.renderOrder && !m.material.transparent && !m.material.isShaderMaterial && !Object.keys(m.geometry.morphAttributes).length) {
+      const k = m.material.uuid + (m.castShadow ? 's' : 'n') + (m.receiveShadow ? 'r' : '') + Object.keys(m.geometry.attributes).sort().join(); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+    else if (!m.isMesh && !m.isLight && !m.isPoints && !m.isLine && m.children.length) walk(m); } };
+  walk(scene); let saved = 0;
+  for (const L of by.values()) { if (L.length < 2) continue;
+    const gs = L.map(m => { let g = m.geometry.clone().applyMatrix4(m.matrixWorld); if (!g.index) { const n = g.attributes.position.count, ix = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); } return g; });
+    const g = mergeGeometries(gs, false); if (!g) continue; for (const x of gs) x.dispose();
+    const o = new THREE.Mesh(g, L[0].material); o.castShadow = L[0].castShadow; o.receiveShadow = L[0].receiveShadow; scene.add(o); for (const m of L) m.removeFromParent(); saved += L.length - 1; }
+  return saved; }
 // a Poly Haven model stood on the floor at its centre, scaled so its height (or longest side) is as asked
 function model(name, o = {}) {
   const src = MODELS[name].scene.clone(true), bx = new THREE.Box3().setFromObject(src), sz = bx.getSize(new THREE.Vector3()), c = bx.getCenter(new THREE.Vector3());
@@ -87,4 +99,4 @@ const ray = (() => { let r; return (o, d, max, groups = SIGHT, notBody) => { r =
 const _d = new THREE.Vector3();
 function clear(a, b, slack = .05) { _d.subVectors(b, a); const L = _d.length(); if (L < .01) return true; _d.divideScalar(L); const h = ray(a, _d, L); return !h || h.t > L - slack; }
 
-export { THREE, RAPIER, Q, LOW, ASSET, G, ALL, grp, SIGHT, clamp, lerp, rnd, pick, renderer, scene, camera, rig, CLOCK, P, initPhysics, TEX, MODELS, loadAssets, mat, wbox, quat, stat, block, dyn, sBox, sCyl, sBall, mergeStatics, model, place, ray, clear };
+export { AIR, EPH, THREE, RAPIER, Q, LOW, ASSET, G, ALL, grp, SIGHT, clamp, lerp, rnd, pick, renderer, scene, camera, rig, CLOCK, P, initPhysics, TEX, MODELS, ART, loadAssets, mat, wbox, quat, stat, block, dyn, sBox, sCyl, sBall, mergeStatics, model, place, ray, clear };

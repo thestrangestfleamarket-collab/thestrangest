@@ -50,6 +50,15 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     ok((await G()).phase === 'play' && await ev(() => { const g = __game; return g.ball.y > g.game.hole.tee.y - 0.3; }), 'the ball stays on hole ' + (n + 1));
     await ev(() => { const g = __game, h = g.game.hole; Object.assign(g.ball, { x: h.cup.x, z: h.cup.z + 0.3, y: h.cup.y + g.ball.r + 0.002, vx: 0, vy: 0, vz: 0, atRest: false, restT: 0 }); });
     await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {}); await ev(() => __game.hit(0, -1, 1)); await pg.waitForFunction(() => __game.ball.holed, null, { timeout: 120000 }).catch(() => {}); ok((await G()).holed, 'hole ' + (n + 1) + ' is holed out'); }
+  { const w = await ev(() => { const e = __game.game.env, W = e.pool, p0 = W.peak; e.splash(14.3, -17.0, 0.05); let n = 0; __game.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aSw) n += o.count; }); return { p0, n, koi: e.koi.length, hid: e.koi.every(k => !k.g.visible) }; }); await pg.waitForTimeout(600);
+    const p1 = await ev(() => __game.game.env.pool.peak);
+    ok(w.p0 > 0 && p1 > w.p0 && p1 > 0.004, 'the plunge pool is live water: the falls keep it moving and a ball makes a wave (' + w.p0.toFixed(4) + ' to ' + p1.toFixed(4) + ' m)');
+    ok(w.n === w.koi && w.hid, 'the koi are THE MARKET\'s own models (' + w.n + ' of ' + w.koi + ')'); }
+  { await pg.waitForFunction(() => __game.game.env.life.ready, null, { timeout: 60000 }).catch(() => {});
+    const l0 = await ev(() => __game.game.env.life.list.map(c => [c.kind, c.x, c.z])); await pg.waitForTimeout(3000);
+    const l1 = await ev(() => { const e = __game.game.env; return e.life.list.map(c => ({ k: c.kind, x: c.x, z: c.z, wet: e.waterAt(c.x, c.z) > e.terrainH(c.x, c.z), vis: c.P.root.visible })); });
+    const kinds = new Set(l1.map(c => c.k)), moved = l1.filter((c, i) => Math.hypot(c.x - l0[i][1], c.z - l0[i][2]) > 0.003).length;
+    ok(['duck', 'crow', 'deer', 'frog', 'hare', 'butterfly'].every(k => kinds.has(k)) && l1.filter(c => c.k === 'duck').every(c => c.wet) && l1.filter(c => c.k === 'deer' || c.k === 'hare').every(c => !c.wet) && moved >= 5, 'wildlife: THE MARKET\'s ducks on the pool, crows, deer, a hare, frogs and butterflies, and they move (' + l1.length + ', ' + moved + ' moved)'); }
   { const k0 = await ev(() => __game.game.env.koi.map(k => [k.x, k.z])); await pg.waitForTimeout(8000);
     const k1 = await ev(() => { const e = __game.game.env; return e.koi.map(k => ({ x: k.x, z: k.z, wet: e.waterAt(k.x, k.z) > -100, pool: k.pool })); });
     ok(k1.length >= 8 && k1.every(k => k.wet) && k1.filter((k, i) => Math.hypot(k.x - k0[i][0], k.z - k0[i][1]) > 0.005).length >= k1.length - 1 && k1.some(k => k.pool) && k1.some(k => !k.pool), k1.length + ' koi swim, in the pool and in the stream, and keep to the water'); }
@@ -58,6 +67,13 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   s = await G(); ok(s.phase === 'done' && s.menu && await vis('result') && /par/.test(await pg.textContent('#rTitle')) && /The Meander 2 · The Far Bank 2 · The Long Way Round 2 — 6 strokes, par 12/.test(await pg.textContent('#rLine')), 'the card follows the third hole: ' + await pg.textContent('#rTitle') + ' | ' + await pg.textContent('#rLine')); await shot('result');
   await pg.click('#bAgain'); await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
   s = await G(); ok(s.phase === 'play' && !s.menu && s.strokes === 0 && !s.holed && Math.abs(s.z - z0) < 0.05 && await vis('putt'), 'PLAY AGAIN starts the hole over from the tee');
+  {
+    const roll = (x, z) => ev(async ([x, z]) => { const g = __game, b = g.ball; g.gotoHole(2); b.x = x; b.z = z; b.y = g.game.hole.world.heightAt(x, z, 5) + b.r + 0.002; b.vx = 1.6; b.vy = 0; b.vz = 0.65; b.atRest = false; g.game.moving = true; await new Promise(r => setTimeout(r, 3500)); return { d: Math.hypot(b.x - x, b.z - z), surf: b.surf, marks: g.sand.marks }; }, [x, z]);
+    const onSand = await roll(2.75, -14.2), onGreen = await roll(-0.2, -13.2); await ev(() => __game.gotoHole(0));
+    ok(onSand.surf === 1 && onSand.marks > 0 && onSand.d < onGreen.d * 0.6, 'sand: hole three has a stretch of it, a ball stops far sooner there than on the green and leaves its furrow (' + onSand.d.toFixed(2) + ' m against ' + onGreen.d.toFixed(2) + ', ' + onSand.marks + ' marks)'); }
+  { await ev(() => { const w = __game.game.env.weather; w.left = 40; }); await pg.waitForTimeout(5000);
+    const r = await ev(() => { const e = __game.game.env; let vis = false; __game.scene.traverse(o => { if (o.isLineSegments && o.visible && o.geometry.drawRange.count > 50) vis = true; }); return { rain: e.weather.rain, vis }; });
+    ok(r.rain > 0.03 && r.vis, 'a shower comes over: rain falls round you (' + r.rain.toFixed(2) + ')'); await ev(() => { __game.game.env.weather.left = 0; }); }
   // ---- an emulated Quest 3: PLAY IN VR starts the hole with the putter in hand and the first card by the ball; B opens the board
   { const IWER = fs.readFileSync(require.resolve('iwer/build/iwer.min.js'), 'utf8'), q = await b.newPage({ viewport: { width: 960, height: 540 } });
     q.on('pageerror', e => errs.push('vr: ' + e.message.slice(0, 300))); q.on('console', m => { if (m.type() === 'error') errs.push('vr console: ' + m.text().slice(0, 300)); });

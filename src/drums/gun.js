@@ -75,7 +75,6 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
       else if (what && what.piece) { const p = what.piece, u = what.rho / p.radius; hooks.kit(p.name, 0.75 + Math.random() * 0.25, p.kind === 'cymbal' ? (u < 0.24 ? 'bell' : u > 0.82 ? 'edge' : 'bow') : 'head', u); S.hits.kit++; }
       else if (what) { what.rest = false; what.v.copy(d).multiplyScalar(5 + Math.random() * 3).add(_d.set((Math.random() - 0.5) * 2, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 2)); what.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20); S.hits.can++; }
     }
-    street.scare(o.x, o.z);
     return true;
   }
 

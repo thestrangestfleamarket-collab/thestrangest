@@ -1,4 +1,4 @@
-// THE GOLF CHECK: node tests/golf.cjs [dist/golf.html] [folder for screenshots]. HALCYON GREENS loads its pictures, the start card shows, PLAY starts the hole with its three steps, PUTT held and let go rolls the ball, the menu pauses and resumes, a putt from beside the cup holes out, the result card follows on its own and PLAY AGAIN starts over; no page errors.
+// THE GOLF CHECK: node tests/golf.cjs [dist/golf.html] [folder for screenshots]. HALCYON GREENS loads its pictures, the start card shows, PLAY starts the first of three holes with its three steps, PUTT held and let go rolls the ball, the menu pauses and resumes, each hole holed out leads to the next and the card follows the third, the koi swim and keep to the water, the frame stays light, PLAY AGAIN starts over; then an emulated Quest 3; no page errors.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=golf::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 const PAGE = path.resolve(process.argv[2] || 'dist/golf.html'), ROOT = path.dirname(PAGE), OUT = process.argv[3]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -35,10 +35,22 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   await ev(() => { const g = __game, h = g.game.hole; Object.assign(g.ball, { x: h.cup.x, z: h.cup.z + 0.3, y: h.cup.y + g.ball.r + 0.002, vx: 0, vy: 0, vz: 0, atRest: false, restT: 0 }); });
   await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
   ok(await ev(() => __game.hit(0, -1, 1)), 'a short putt at the cup');
-  await pg.waitForFunction(() => __game.game.phase === 'holed' || __game.game.phase === 'done', null, { timeout: 120000 }).catch(() => {});
+  await pg.waitForFunction(() => __game.ball.holed, null, { timeout: 120000 }).catch(() => {});
   s = await G(); ok(s.holed && s.strokes === 2, 'it drops in for a two'); await shot('holed');
+  for (const n of [1, 2]) {
+    await pg.waitForFunction(k => __game.game.holeIdx === k && __game.game.phase === 'play' && __game.ball.atRest, n, { timeout: 240000 }).catch(() => {});
+    const h = await ev(() => { const g = __game, h = g.game.hole; return { i: g.game.holeIdx, par: h.par, len: Math.hypot(h.cup.x - h.tee.x, h.cup.z - h.tee.z), strokes: g.game.strokes, top: document.getElementById('top').textContent }; });
+    ok(h.i === n && h.strokes === 0 && new RegExp('Hole ' + (n + 1) + ' of 3').test(h.top), 'hole ' + (n + 1) + ' follows on its own, par ' + h.par + ', ' + h.len.toFixed(1) + ' m from tee to cup'); await shot('hole' + (n + 1));
+    ok(await ev(() => __game.hit(-Math.sin(__game.orbit.yaw), -Math.cos(__game.orbit.yaw), 1.6)), 'a putt along its green'); await pg.waitForFunction(() => __game.ball.atRest && !__game.game.moving, null, { timeout: 240000 }).catch(() => {});
+    ok((await G()).phase === 'play' && await ev(() => { const g = __game; return g.ball.y > g.game.hole.tee.y - 0.3; }), 'the ball stays on hole ' + (n + 1));
+    await ev(() => { const g = __game, h = g.game.hole; Object.assign(g.ball, { x: h.cup.x, z: h.cup.z + 0.3, y: h.cup.y + g.ball.r + 0.002, vx: 0, vy: 0, vz: 0, atRest: false, restT: 0 }); });
+    await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {}); await ev(() => __game.hit(0, -1, 1)); await pg.waitForFunction(() => __game.ball.holed, null, { timeout: 120000 }).catch(() => {}); ok((await G()).holed, 'hole ' + (n + 1) + ' is holed out'); }
+  { const k0 = await ev(() => __game.game.env.koi.map(k => [k.x, k.z])); await pg.waitForTimeout(8000);
+    const k1 = await ev(() => { const e = __game.game.env; return e.koi.map(k => ({ x: k.x, z: k.z, wet: e.waterAt(k.x, k.z) > -100, pool: k.pool })); });
+    ok(k1.length >= 8 && k1.every(k => k.wet) && k1.filter((k, i) => Math.hypot(k.x - k0[i][0], k.z - k0[i][1]) > 0.005).length >= k1.length - 1 && k1.some(k => k.pool) && k1.some(k => !k.pool), k1.length + ' koi swim, in the pool and in the stream, and keep to the water'); }
+  { const r = await ev(() => { const i = __game.renderer.info.render; return { calls: i.calls, tris: i.triangles }; }); ok(r.calls < 160 && r.tris < 330000, 'the frame stays light on LOW: ' + r.calls + ' draws, ' + r.tris + ' triangles'); }
   await pg.waitForFunction(() => __game.game.phase === 'done', null, { timeout: 240000 }).catch(() => {});
-  s = await G(); ok(s.phase === 'done' && s.menu && await vis('result') && /Birdie/.test(await pg.textContent('#rTitle')) && /2 strokes/.test(await pg.textContent('#rLine')), 'the result card follows on its own: ' + await pg.textContent('#rTitle') + ' ' + await pg.textContent('#rLine')); await shot('result');
+  s = await G(); ok(s.phase === 'done' && s.menu && await vis('result') && /par/.test(await pg.textContent('#rTitle')) && /The Meander 2 · The Far Bank 2 · The Long Way Round 2 — 6 strokes, par 12/.test(await pg.textContent('#rLine')), 'the card follows the third hole: ' + await pg.textContent('#rTitle') + ' | ' + await pg.textContent('#rLine')); await shot('result');
   await pg.click('#bAgain'); await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {});
   s = await G(); ok(s.phase === 'play' && !s.menu && s.strokes === 0 && !s.holed && Math.abs(s.z - z0) < 0.05 && await vis('putt'), 'PLAY AGAIN starts the hole over from the tee');
   // ---- an emulated Quest 3: PLAY IN VR starts the hole with the putter in hand and the first card by the ball; B opens the board

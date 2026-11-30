@@ -22,7 +22,7 @@ const SHOT = { chop: [['chop1', 'chop2', 'chop3'], 0.75, 0.94, 1.06], plop: [['p
   shatter: [['shatter'], 0.8, 0.92, 1.05], crash: [['crash'], 0.8, 0.9, 1.05], clank: [['clank'], 0.6, 0.9, 1.05], coin: [['coin1', 'coin2'], 0.5, 0.95, 1.05],
   step: [['step1', 'step2', 'step3', 'step4'], 0.4, 0.92, 1.08], slurp: [['slurp'], 0.3, 0.92, 1.08], sticks: [['sticks'], 0.3, 0.95, 1.08], stool: [['stool'], 0.3, 0.92, 1.05], cash: [['register'], 0.5, 0.98, 1.02], bell: [['bell'], 0.45, 1, 1] };
 // where a sound comes from when its caller names no place: the bell on the ticket rail, the register on the back counter
-const HOME = { bell: new THREE.Vector3(0, 1.95, -0.53), cash: new THREE.Vector3(0.2, 1.05, 1.68) };
+const HOME = { bell: new THREE.Vector3(0, 1.95, -0.53), cash: new THREE.Vector3(0.16, 1.1, 1.6) };
 // the alley: listener and sources between two brick backs (3.4 m behind the cart, 5.6 m across); a short slap off each and a small tail, open to the sky
 function alleyIR(c) {
   const n = (c.sampleRate * 1.1) | 0, b = c.createBuffer(2, n, c.sampleRate);

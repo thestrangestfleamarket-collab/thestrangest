@@ -145,7 +145,7 @@ let toastTimer = 0, vrToast = null;
 function toast(msg, secs = 2.6) {
   $('toast').textContent = msg; $('toast').classList.add('show'); toastTimer = secs;
   if (vrToast) { camera.remove(vrToast); vrToast.material.map.dispose(); vrToast.material.dispose(); vrToast = null; }
-  if (renderer.xr.isPresenting) { vrToast = textSprite(msg, { height: 0.085 }); vrToast.position.set(0, 0.22, -1.4); camera.add(vrToast); }
+  if (renderer.xr.isPresenting) { note.say = msg; note.t = secs; }   // in the headset a notice goes on the card beside the ball, never across the view
 }
 const scoreName = (d, strokes) => strokes === 1 ? 'Hole in one!' : d <= -3 ? 'Albatross!' : d === -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par' : d === 1 ? 'Bogey' : d === 2 ? 'Double bogey' : `+${d}`;
 let hudKey = '';
@@ -158,7 +158,7 @@ function updateHud() {
     wrist = `${h.index + 1}|${h.par}|${game.strokes}|${tot.d}`;
   }
   const key = html + game.phase + ball.atRest + charging + tried;
-  if (key === hudKey) return; hudKey = key;
+  if (key === hudKey) return; hudKey = key; panel.dirty = true;
   $('top').innerHTML = html; $('top').style.display = html ? '' : 'none';
   const play = game.phase === 'play', can = play && ball.atRest;
   $('bBall').style.display = play ? '' : 'none';
@@ -229,7 +229,7 @@ function gotoHole(i) {
   sendScore();
 }
 function startCourse(i, fromNet = false) {
-  game.phase = 'play'; game.menu = false; tried = false;
+  game.phase = 'play'; game.menu = false; tried = false; xrm.float = false; game.page = 'main'; panel.dirty = true;
   if (game.course === i && game.env) { for (const sc of game.scores.values()) sc.s = []; gotoHole(0); } else loadCourse(i, 0);
   syncUi();
   if (!fromNet) net.send({ t: 'goto', course: i, hole: 0 });
@@ -287,12 +287,12 @@ function sendScore() { const me = game.scores.get('me'); net.send({ t: 'score', 
 // ------------------------------------------------------------------ menu panel
 const panel = new Panel(1024, 768, 1.0);
 scene.add(panel.mesh);
-function openMenu(page = 'main') { game.menu = true; game.page = page; panel.dirty = true; placePanel = true; charging = false; syncUi(); }
-function closeMenu() { if (game.phase === 'menu' || game.phase === 'done') return; game.menu = false; syncUi(); }
+function openMenu(page = 'main') { if (renderer.xr.isPresenting) { game.page = page; xrm.float = true; xrm.place = true; panel.dirty = true; return; } game.menu = true; game.page = page; panel.dirty = true; placePanel = true; charging = false; syncUi(); }
+function closeMenu() { if (renderer.xr.isPresenting) { xrm.float = false; game.page = 'main'; panel.dirty = true; return; } if (game.phase === 'menu' || game.phase === 'done') return; game.menu = false; syncUi(); }
 // on a screen the menus are the page's own cards; in the headset the board you point at
 function syncUi() {
   const xr = renderer.xr.isPresenting, on = game.menu && !xr, start = on && game.phase === 'menu', result = on && game.phase === 'done';
-  panel.mesh.visible = game.menu && xr;
+  if (!xr) panel.mesh.visible = false;
   $('start').classList.toggle('off', !start); $('result').classList.toggle('off', !result); $('pause').classList.toggle('off', !on || start || result);
   $('hud').classList.toggle('off', game.menu || xr || game.phase === 'menu');
   for (const b of document.querySelectorAll('.seg[data-q]')) b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality));
@@ -300,6 +300,8 @@ function syncUi() {
   hudKey = '';
 }
 let placePanel = true, tried = false, shadowT = 9;
+// the headset's menu lives on the off hand's wrist and shows when you turn it to your face; B or Y lifts it off to float, and a grip carries any card anywhere
+const xrm = { float: false, place: false }, WRIST_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.0, 0, 0)), headP = new V3(), tmpM = new THREE.Matrix4();
 const cyc = (key, list) => { settings[key] = list[(list.indexOf(settings[key]) + 1) % list.length]; save(); applySettings(key); };
 function applySettings(key) {
   Object.assign(audio.vol, { master: settings.master, ambience: settings.ambience, music: settings.music }); audio.applyVolumes();
@@ -316,15 +318,15 @@ function drawMenu() {
   const inGame = game.phase !== 'menu';
   if (game.page === 'main') {
     p.text('HALCYON GREENS', W / 2, 110, 76, '#fff', 'center', '700');
-    p.text('VR MINI GOLF', W / 2, 172, 28, p.accent, 'center', '600');
+    p.text(game.hole && inGame ? `Hole ${game.holeIdx + 1} of ${game.holes.length}  ·  Par ${game.hole.par}  ·  Strokes ${game.strokes}` : 'VR MINI GOLF', W / 2, 172, 34, p.accent, 'center', '600');
     const L = 92, R = 532, bw = 400, bh = 96; let y = 250;
-    if (inGame && game.phase !== 'done') p.button('Resume', L, y, bw, bh, closeMenu, { active: true }); else p.button('Play', L, y, bw, bh, () => startCourse(0), { active: true });
+    if (inGame && game.phase !== 'done') p.button(xrm.float ? 'Back on my wrist' : 'Scorecard', L, y, bw, bh, xrm.float ? closeMenu : () => { game.page = 'score'; }, { active: true }); else p.button('Play', L, y, bw, bh, () => startCourse(0), { active: true });
     p.button('Restart hole', R, y, bw, bh, () => startCourse(0), { disabled: !inGame }); y += 120;
     p.button('Reset ball (+1)', L, y, bw, bh, () => { resetBall(true, 'Ball reset'); closeMenu(); }, { disabled: game.phase !== 'play' });
     p.button('Settings', R, y, bw, bh, () => { game.page = 'settings'; }); y += 120;
     p.button('How to play', L, y, bw, bh, () => { game.page = 'help'; });
     p.button('Leave VR', R, y, bw, bh, () => { const x = renderer.xr.getSession(); if (x) x.end(); });
-    p.text('Point at a button and pull the trigger.', W / 2, 660, 24, '#8fa0b5', 'center');
+    p.text('Point and pull the trigger. B or Y lifts this off your wrist; a grip moves it.', W / 2, 660, 24, '#8fa0b5', 'center');
   } else if (game.page === 'courses') {
     back(); p.text('Choose a course', W / 2, 70, 44, '#fff', 'center', '700');
     COURSES.forEach((c, i) => {
@@ -571,33 +573,35 @@ function updateXR(dt) {
     u.down = (i) => u.btn[i] && !u.was[i]; u.up = (i) => !u.btn[i] && u.was[i];
     c.updateMatrixWorld(true);
   }
-  for (const c of ctrls) if (c.userData.src && c.userData.down(5)) { game.menu ? closeMenu() : openMenu(); break; }
-  if (offC && wrist.parent !== offC) offC.add(wrist);
-  wrist.visible = !!offC && game.phase !== 'menu';
+  for (const c of ctrls) if (c.userData.src && c.userData.down(5)) { xrm.float ? closeMenu() : openMenu(game.phase === 'done' ? 'score' : 'main'); break; }
+  wrist.visible = false;
   if (domC && putter.parent !== domC) domC.add(putter);
-
-  if (game.menu) {
-    putter.visible = false; arc.visible = marker.visible = false; fitCard.mesh.visible = false;
-    if (placePanel) {
-      camera.getWorldPosition(tmpV); camera.getWorldDirection(tmpV2); tmpV2.y = 0; tmpV2.normalize();
-      panel.mesh.position.copy(tmpV).addScaledVector(tmpV2, 1.25); panel.mesh.position.y -= 0.08; panel.mesh.lookAt(tmpV); placePanel = false;
-    }
-    let any = null;
-    for (const c of ctrls) {
-      const u = c.userData; u.laser.visible = !!u.src; if (!u.src) continue;
-      tmpV.setFromMatrixPosition(c.matrixWorld); tmpV2.set(0, 0, -1).transformDirection(c.matrixWorld);
-      ray.set(tmpV, tmpV2); const h = ray.intersectObject(panel.mesh)[0];
-      u.laser.scale.z = h ? h.distance : 2;
-      if (h && !any) any = { h, c };
-    }
-    panel.point(any ? any.h.uv : null);
-    if (any && any.c.userData.down(0) && panel.click()) { audio.click(); pulse(any.c, 0.4, 30); }
-    return;
+  camera.getWorldPosition(headP);
+  if (!xrm.float) {
+    panel.mesh.visible = false;
+    if (offC) { panel.mesh.scale.setScalar(0.24); panel.mesh.position.set(0, 0.09, 0.06).applyMatrix4(offC.matrixWorld); panel.mesh.quaternion.setFromRotationMatrix(offC.matrixWorld).multiply(WRIST_Q);
+      tmpV.copy(headP).sub(panel.mesh.position); const d = tmpV.length(); tmpV2.set(0, 0, 1).applyQuaternion(panel.mesh.quaternion); panel.mesh.visible = d < 0.8 && tmpV.dot(tmpV2) / d > 0.7; }
+  } else { panel.mesh.visible = true;
+    if (xrm.place) { xrm.place = false; panel.mesh.scale.setScalar(0.7); camera.getWorldDirection(tmpV2); tmpV2.y = 0; tmpV2.normalize();   // low and to the left, clear of the hole ahead
+      panel.mesh.position.copy(headP).addScaledVector(tmpV2, 1.0); panel.mesh.position.x += tmpV2.z * 0.6; panel.mesh.position.z -= tmpV2.x * 0.6; panel.mesh.position.y -= 0.4; panel.mesh.lookAt(headP); } }
+  // each controller: a card it holds goes with it; else its ray on a card shows, the trigger presses the menu and a grip takes the card up
+  let any = null;
+  for (const c of ctrls) {
+    const u = c.userData; u.laser.visible = false; u.onCard = false; if (!u.src) { u.hold = null; continue; }
+    if (u.hold) { if (!u.btn[1] || !u.hold.mesh.visible) u.hold = null; else { tmpM.multiplyMatrices(c.matrixWorld, u.hold.rel).decompose(u.hold.mesh.position, u.hold.mesh.quaternion, u.hold.mesh.scale); u.onCard = true; continue; } }
+    tmpV.setFromMatrixPosition(c.matrixWorld); tmpV2.set(0, 0, -1).transformDirection(c.matrixWorld); ray.set(tmpV, tmpV2); ray.far = 4;
+    let best = null;
+    for (const cd of [panel, note]) { if (!cd.mesh.visible || (cd === panel && !xrm.float && c === offC)) continue; cd.mesh.updateMatrixWorld(true); const h = ray.intersectObject(cd.mesh)[0]; if (h && (!best || h.distance < best.h.distance)) best = { h, cd }; }
+    ray.far = Infinity; if (!best) continue;
+    u.laser.visible = true; u.laser.scale.z = best.h.distance; u.onCard = true;
+    if (u.down(1) && (best.cd !== panel || xrm.float)) { u.hold = { mesh: best.cd.mesh, rel: new THREE.Matrix4().copy(c.matrixWorld).invert().multiply(best.cd.mesh.matrixWorld) }; best.cd.pinned = true; pulse(c, 0.3, 20); }
+    else if (best.cd === panel && !any) any = { h: best.h, c };
   }
-  for (const c of ctrls) c.userData.laser.visible = false;
+  panel.point(any ? any.h.uv : null);
+  if (any && any.c.userData.down(0) && panel.click()) { audio.click(); pulse(any.c, 0.4, 30); }
 
   // --- locomotion ---
-  if (domC && !domC.userData.btn[1]) {
+  if (domC && (!domC.userData.btn[1] || domC.userData.hold)) {
     const u = domC.userData, x = u.ax[0];
     if (settings.turn === 'smooth') { if (Math.abs(x) > 0.2) turnRig(-x * 1.8 * dt); }
     else { const step = settings.turn === 'snap30' ? Math.PI / 6 : Math.PI / 4; if (Math.abs(x) > 0.7 && Math.abs(u.stickX) <= 0.7) turnRig(-Math.sign(x) * step); }
@@ -616,7 +620,7 @@ function updateXR(dt) {
   }
   // teleport aim: putter-hand stick forward, or other-hand trigger
   let aimC = null;
-  if (domC && domC.userData.ax[1] < -0.7 && !domC.userData.btn[1]) aimC = domC; else if (offC && offC.userData.btn[0]) aimC = offC;
+  if (domC && domC.userData.ax[1] < -0.7 && !domC.userData.btn[1]) aimC = domC; else if (offC && offC.userData.btn[0] && !offC.userData.onCard) aimC = offC;
   const wasAiming = ctrls.find(c => c.userData.aiming);
   if (aimC) {
     aimC.userData.aiming = true;
@@ -641,7 +645,7 @@ function updateXR(dt) {
   hitCooldown -= dt;
   if (!domC) { havePrev = false; return; }
   domC.updateMatrixWorld(true);
-  const du = domC.userData, fit = !!du.btn[1], ghost = fit || !!du.aiming;
+  const du = domC.userData, fit = !!du.btn[1] && !du.hold && !(du.onCard && !fitDirty), ghost = fit || !!du.aiming;
   // the club is yours to fit: grip held, the stick sets its length (up, down) and the shaft's angle (left, right); with the trigger too, left and right turn the face; the stick pressed puts it back
   if (fit) {
     const dz = (v) => Math.abs(v) > 0.18 ? (v - Math.sign(v) * 0.18) / 0.82 : 0, sx = dz(du.ax[0]), sy = dz(du.ax[1]);
@@ -672,7 +676,7 @@ function updateXR(dt) {
   if (fit) {
     const txt = `${settings.autoPutter ? 'Length fits the ground' : 'Length ' + putterL.toFixed(2) + ' m'}   Angle ${Math.round(settings.putterTilt * 57.3)}°   Face ${Math.round(settings.putterTwist * 57.3)}°`;
     if (txt !== fitTxt) { fitTxt = txt; fitCard.begin(); fitCard.text(txt, 512, 62, 40, '#fff', 'center', '700'); fitCard.text('Stick: length and angle   + trigger: face   press: reset', 512, 130, 30, '#cfd8e3', 'center'); fitCard.end(); }
-    camera.getWorldPosition(tmpV); fitCard.mesh.position.copy(HEAD_B).lerp(tmpV, 0.35); fitCard.mesh.position.y += 0.12; fitCard.mesh.lookAt(tmpV);
+    camera.getWorldDirection(tmpV2); tmpV2.y = 0; tmpV2.normalize(); fitCard.mesh.position.copy(HEAD_B); fitCard.mesh.position.x -= tmpV2.z * 0.42; fitCard.mesh.position.z += tmpV2.x * 0.42; fitCard.mesh.position.y += 0.2; fitCard.mesh.lookAt(headP);   // beside the club head, off the ball
   }
   const mid = HEAD_A.clone().add(HEAD_B).multiplyScalar(0.5);
   headHist.push({ p: mid, t: performance.now() / 1000 }); if (headHist.length > 5) headHist.shift();
@@ -701,9 +705,11 @@ renderer.xr.addEventListener('sessionend', () => { rig.position.set(0, 0, 0); ri
 let needTp = false, tipsOn = false;
 const fitCard = new Panel(1024, 180, 0.62); fitCard.mesh.visible = false; scene.add(fitCard.mesh);
 // the headset's first card, by the ball until the first putt
-const tips = new Panel(1024, 420, 1.1); tips.mesh.visible = false; scene.add(tips.mesh);
-{ tips.begin(); tips.text('Swing the putter through the ball', 512, 90, 50, '#fff', 'center', '700'); tips.text('A or X: go to your ball      B or Y: menu', 512, 190, 34, '#cfd8e3', 'center'); tips.text('Stick forward: teleport      Other stick: walk', 512, 250, 34, '#cfd8e3', 'center'); tips.text('Hold the grip and move the stick to fit the club: length, angle, face', 512, 330, 30, '#8fa0b5', 'center'); tips.end(); }
-function placeTips() { const h = game.hole; if (!h) return; let ax = h.cup.x - ball.x, az = h.cup.z - ball.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l; tips.mesh.position.set(ball.x + ax * 1.7, ball.y + 1.15, ball.z + az * 1.7); camera.getWorldPosition(tmpV); tips.mesh.lookAt(tmpV.x, tips.mesh.position.y, tmpV.z); }
+const tips = new Panel(1024, 420, 0.85), note = tips; tips.mesh.visible = false; scene.add(tips.mesh); Object.assign(note, { say: '', t: 0, pinned: false, shown: '' });
+const TIPS = [['Swing the putter through the ball', 50, '#fff', '700'], ['A or X: go to your ball      B or Y: lift the menu off your wrist', 30, '#cfd8e3', '500'], ['Stick forward: teleport      Other stick: walk', 30, '#cfd8e3', '500'], ['Turn your other wrist to your face for the menu', 30, '#cfd8e3', '500'], ['Grip + stick fits the club. A grip on a card like this one moves it.', 28, '#8fa0b5', '500']];
+function drawNote(lines) { const k = lines.map(l => l[0]).join('|'); if (k === note.shown) return; note.shown = k; note.begin(); const y0 = 210 - (lines.length - 1) * 37; lines.forEach((l, i) => note.text(l[0], 512, y0 + i * 74, l[1], l[2], 'center', l[3])); note.end(); }
+// the card stands low beyond the ball from where you are, off the line to the cup, until you move it yourself
+function placeTips() { if (note.pinned) return; let ax = ball.x - headP.x, az = ball.z - headP.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l; note.mesh.position.set(ball.x + ax * 1.5, ball.y + 0.5, ball.z + az * 1.5); note.mesh.lookAt(headP.x, note.mesh.position.y + 0.9, headP.z); }
 
 // ------------------------------------------------------------------ multiplayer avatars
 const avatars = new Map();
@@ -841,7 +847,8 @@ const startLoop = () => renderer.setAnimationLoop(() => {
     if (needTp && camera.position.lengthSq() > 0.01) { needTp = false; if (game.phase === 'menu') placeHead(game.holes[0].tee.x, game.holes[0].tee.y, game.holes[0].tee.z + 0.8); else teleportToBall(); placePanel = true; }
     panel.mesh.scale.setScalar(1);
     updateXR(dt);
-    tips.mesh.visible = tipsOn && !game.menu && game.phase === 'play' && game.strokes === 0; if (tips.mesh.visible) placeTips();
+    { const first = tipsOn && game.phase === 'play' && game.strokes === 0 && game.holeIdx === 0 && !tried; if (note.t > 0) note.t -= dt;
+      note.mesh.visible = first || note.t > 0; if (note.mesh.visible) { drawNote(note.t > 0 ? [[note.say, 56, '#fff', '700']] : TIPS); if (!ctrls.some(c => c.userData.hold && c.userData.hold.mesh === note.mesh)) placeTips(); } }
   } else desktopCamera(dt);
   // ball beacon when far away
   camera.getWorldPosition(tmpV);
@@ -859,7 +866,7 @@ const startLoop = () => renderer.setAnimationLoop(() => {
   audio.update(dt);
   sendPose(dt); updateAvatars(dt);
   updateHud();
-  if (game.menu && xr && panel.dirty) drawMenu();
+  if (xr && panel.mesh.visible && panel.dirty) drawMenu();
   govern(nowMs / 1000, xr);
   if ((shadowT += dt) > (game.moving || xr ? 0.03 : 0.6)) { shadowT = 0; renderer.shadowMap.needsUpdate = true; }
   if (xr || !Q().bloom) renderer.render(scene, camera); else post.render(dt);
@@ -885,4 +892,4 @@ game.phase = 'menu'; syncUi();
 startLoop();
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 700);
 if (MP && params.get('room')) { settings.room = clamp(parseInt(params.get('room')) || 1, 1, 99); net.join(String(settings.room), settings.name, '#' + new THREE.Color(BALLS[settings.ball][1]).getHexString()); }
-window.__game = { scene, camera, sand, SURF, game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };
+window.__game = { scene, camera, sand, SURF, game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, xrm, note, ctrls, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };

@@ -296,7 +296,7 @@ c('lock.repress', 'str', '', 'Let docking bay air into the airlock.', S => S.doo
 c('lock.stop', 'str', '', 'Stop the airlock cycle.', S => void (S.alk.mode = 'idle'));
 c('fire.suppress', 'eclss', 'compartment', 'Discharge a suppression bottle.', (S, id) => { const x = S.comp[id]; if (!x) return 'no such compartment'; if (!x.bottles) return 'no bottles left'; x.bottles--; x.supp = 30; ev(S, 'suppress', { comp: id }); });
 c('patch', 'str', 'compartment', 'Seal a compartment\'s hull breach.', (S, id) => S.comp[id] ? void (S.comp[id].breach = 0, ev(S, 'patched', { comp: id })) : 'no such compartment');
-c('repair', 'str', 'id', 'Start a five-minute repair.', (S, id) => S.eq[id] || special(S, id) ? void (S.rep[id] = 300) : 'nothing by that name');
+c('repair', 'str', 'id [hand]', 'Start a repair: five minutes sent from a console, one minute by someone at the machine.', (S, id, by) => S.eq[id] || special(S, id) ? void (S.rep[id] = Math.min(S.rep[id] || 1e9, by === 'hand' ? 60 : 300)) : 'nothing by that name');
 c('burn', 'gnc', 'm/s', 'Change speed along the orbit: positive raises it.', (S, x) => !num(x) || Math.abs(x) > 50 ? 'a speed change up to 50 m/s' : S.prop.kg <= 0 ? 'no propellant' : void (S.prop.dv = x, ev(S, 'burn', { dv: x })));
 c('pdc.target', 'def', 'pdc1|pdc2 track', 'Point a cannon at a track.', (S, g, t) => !S.pdc[g] ? 'no such cannon' : !live(S, t) ? 'no such track' : void (S.pdc[g].tgt = t));
 c('pdc.fire', 'def', 'pdc1|pdc2 on|off', 'Fire a cannon while its target is inside 5 km.', (S, g, v) => S.pdc[g] ? void (S.pdc[g].fire = flag(v)) : 'no such cannon');

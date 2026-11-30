@@ -2,7 +2,7 @@
 
 The game's engine is Vanilla Conquer (github.com/TheAssemblyArmada/Vanilla-Conquer, commit 9103a8e), the portable form of the Tiberian Dawn source Electronic Arts released (github.com/electronicarts/CnC_Remastered_Collection), under the GNU General Public License v3 with the additional terms in that repository's `LICENSE.md`. `data/war/tdengine.js` and `tdengine.wasm` are that engine's Remastered interface built with Emscripten as a simulation with no screen. Its source as built here is `tools/war-engine/`: the patch against that commit, the two added files, and `build.sh`, which rebuilds it.
 
-The game's pictures, sounds and missions are Electronic Arts' and are not in this repository or on the website: each player brings their own copy, which stays in their browser.
+The game's pictures, sounds and missions are Electronic Arts' and are not in this repository and are not kept on the website: the page fetches the freeware release Electronic Arts gave away in 2007 from the Internet Archive (archive.org/details/gdi-95), passed on through the website as it is asked for, and it stays in the player's browser. Electronic Arts released it free to download, not under a licence to pass on.
 
 WAR TABLE is not made or endorsed by Electronic Arts. Command & Conquer is a trademark of Electronic Arts Inc.
 

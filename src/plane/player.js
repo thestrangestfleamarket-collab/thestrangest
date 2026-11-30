@@ -1,7 +1,7 @@
 // First-person player: desktop (mouse + keys) and WebXR (Quest controllers). Collision, sitting, interaction.
 import { THREE, clamp, canvasTex, merge, box, cyl } from './util.js';
 import { state, updaters, obstacles, interactables, rayBox, emit, on } from './sys.js';
-import { UF, CAB_X0, CAB_X1, UP_X1 } from './airframe.js';
+import { UF, CAB_X0, CAB_X1, UP_X1, wallZ } from './airframe.js';
 import { STAIR, mainHalfWidth, upperHalfWidth } from './cabin.js';
 
 const RAD = 0.22, EYE = 1.62;
@@ -51,7 +51,7 @@ function textSprite(w = 512, h = 96) {
 export async function init(app) {
   const { camera, rig, renderer, scene } = app;
   const $ = id => document.getElementById(id);
-  const P = { yaw: Math.PI / 2, pitch: 0, seated: null, fly: false, saved: null, spot: 0, flySpot: 0, walked: 0, view: 'first', eyeY: EYE, fov: 72, dist3: 1.7, oYaw: 0.6, oPitch: 0.18, oDist: 85 };
+  const P = { yaw: Math.PI / 2, pitch: 0, seated: null, fly: false, saved: null, spot: 0, flySpot: 0, walked: 0, view: 'first', eyeY: EYE, fov: 72, vy: 0, jy: 0, jy0: 0, dist3: 1.7, oYaw: 0.6, oPitch: 0.18, oDist: 85 };
   rig.position.set(18.8, 0, 1.6); rig.rotation.y = P.yaw; camera.position.set(0, EYE, 0); camera.rotation.order = 'YXZ';
   if (app.Q.get('cam')) return;
   const keys = {}, head = new THREE.Vector3(), fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -59,7 +59,7 @@ export async function init(app) {
 
   // --- desktop input
   const canvas = renderer.domElement;
-  addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE') use(camRay()); if (e.code === 'KeyF') toggleFly(); if (e.code === 'KeyT') nextSpot(); if (e.code === 'KeyB') emit('turbulence'); if (e.code === 'KeyV') nextView(); if (e.code === 'KeyG') toggleGiant(); if (e.code === 'Equal' || e.code === 'NumpadAdd') zoom(-1); if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoom(1); if (e.code === 'KeyL') { state.cabinMode = (state.cabinMode + 1) % 4; } });
+  addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' && !e.repeat) jump(); if (e.code === 'KeyE') use(camRay()); if (e.code === 'KeyF') toggleFly(); if (e.code === 'KeyT') nextSpot(); if (e.code === 'KeyB') emit('turbulence'); if (e.code === 'KeyV') nextView(); if (e.code === 'KeyG') toggleGiant(); if (e.code === 'Equal' || e.code === 'NumpadAdd') zoom(-1); if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoom(1); if (e.code === 'KeyL') { state.cabinMode = (state.cabinMode + 1) % 4; } });
   addEventListener('keyup', e => { keys[e.code] = false; });
   canvas.addEventListener('click', () => { if (xr()) return; if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.()?.catch?.(() => { }); } else use(camRay()); });
   addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas && !(e.buttons & 1)) return;
@@ -127,11 +127,12 @@ export async function init(app) {
 
   // --- sitting / flying / teleport
   on('sit', (S) => {
-    if (P.seated === S) return; if (!P.seated) P.saved = rig.position.clone(); P.seated = S; P.standLock = 0.6;
+    if (P.seated === S) return; if (!P.seated) { rig.position.y -= P.jy0; P.jy = P.jy0 = P.vy = 0; P.saved = rig.position.clone(); } P.seated = S; P.standLock = 0.6;
     if (xr()) { camera.getWorldPosition(head); rig.position.x += S.eye[0] - head.x; rig.position.y += S.eye[1] - head.y; rig.position.z += S.eye[2] - head.z; }
     else { rig.position.set(S.eye[0], S.fy, S.eye[2]); P.eyeY = S.eye[1] - S.fy; if (S.yaw !== undefined) { P.yaw = Math.PI / 2 + S.yaw; P.pitch = 0; } }
     emit('msg', xr() ? 'Seated. Push the left stick to stand up.' : 'Seated. Press a movement key to stand up.');
   });
+  function jump() { if (P.seated || P.fly || P.giant || P.jy > 0 || app.menu?.open) return; P.vy = 2.7; P.jy = 1e-4; }
   function stand() { if (!P.seated) return; P.seated = null; rig.position.copy(P.saved); P.eyeY = EYE; }
   function toggleFly() {
     if (P.giant) return toggleGiant();
@@ -146,7 +147,21 @@ export async function init(app) {
     if (P.fly) return goFly(P.flySpot + 1);
     if (P.seated) stand(); P.spot = (P.spot + 1) % SPOTS.length; const s = SPOTS[P.spot]; rig.position.set(s[1], s[2], s[3]); setYaw(s[4]); emit('msg', s[0]);
   }
-  app.player = { P, toggleFly, nextSpot, pick, camRay };
+  // your head may not leave the room you are in: through the hull, the floor, the ceiling or a wall the picture goes black
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 10), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); veil.renderOrder = 9998; veil.visible = false; veil.frustumCulled = false; camera.add(veil);
+  const veilT = textSprite(512, 96); veilT.scale.set(0.3, 0.056, 1); veilT.position.set(0, 0, -0.35); veilT.renderOrder = 9999; camera.add(veilT);
+  const hp = new THREE.Vector3();
+  function oob(h) {
+    if (P.fly || P.giant || (!xr() && P.view !== 'first') || app.Q.get('cam')) return false;
+    if (h.x > STAIR.x0 - 0.4 && h.x < STAIR.x1 + 0.4 && h.z > STAIR.z0 - 0.3 && h.z < STAIR.z1 + 0.3) return false;
+    const up = rig.position.y - P.jy0 > UF - 0.6, fl = up ? UF : 0;
+    if (h.y < fl + 0.08 || h.y > fl + (up ? 2.05 : 2.45)) return true;
+    if (Math.abs(h.z) > wallZ(h.x, h.y) + 0.03) return true;
+    for (const o of obstacles) if (o.on && o.max[1] - o.min[1] > 1.3 && h.x > o.min[0] + 0.02 && h.x < o.max[0] - 0.02 && h.z > o.min[2] + 0.02 && h.z < o.max[2] - 0.02 && h.y > o.min[1] && h.y < o.max[1]) return true;
+    return false; }
+  updaters.push((dt) => { camera.getWorldPosition(hp); const out = oob(hp), m = veil.material; P.oob = out;
+    m.opacity = clamp(m.opacity + (out ? dt * 9 : -dt * 5), 0, 1); veil.visible = m.opacity > 0.001; veilT.userData.set(out || m.opacity > 0.5 ? 'OUT OF BOUNDS' : null); });
+  app.player = { P, toggleFly, nextSpot, pick, camRay, oob, jump };
 
   const move = new THREE.Vector3(), headXZ = { x: 0, z: 0 }; let mag0 = 0;
   updaters.push((dt) => {
@@ -168,13 +183,13 @@ export async function init(app) {
           if (P.fly && Math.abs(ay) > 0.2) my -= ay;
         }
         const pressed = i => b[i] && b[i].pressed, edge = i => { const p = pressed(i), was = o.prev[i]; o.prev[i] = p; return p && !was; };
-        if (edge(5)) toggleFly(); if (edge(4)) { if (P.giant) toggleCut(); else nextSpot(); } if (edge(3)) { if (o.hand === 'left' && app.menu) app.menu.toggle(); else toggleGiant(); }
+        if (edge(5)) toggleFly(); if (edge(4)) { if (P.giant) toggleCut(); else if (o.hand === 'right' && !P.fly) jump(); else nextSpot(); } if (edge(3)) { if (o.hand === 'left' && app.menu) app.menu.toggle(); else toggleGiant(); }
         const h = pick(ctrlRay(o)); o.line.scale.z = h ? h.d : (P.fly ? 0.01 : 0.6); o.line.material.opacity = h ? 0.9 : 0.3;
         if (h && (!hover || o.hand === 'right')) hover = { h, p: ray.o.clone().addScaledVector(ray.d, h.d) };
       }
       fwd.y = P.fly ? fwd.y : 0; fwd.normalize();
     } else {
-      rig.rotation.y = P.yaw; if (!P.seated) P.eyeY = EYE;
+      rig.rotation.y = P.yaw; if (!P.seated) P.eyeY += ((keys.KeyC && !P.fly ? 1.0 : EYE) - P.eyeY) * Math.min(1, dt * 10);
       head.set(rig.position.x, rig.position.y + P.eyeY, rig.position.z);
       if (P.view === 'orbit') { const cp = Math.cos(P.oPitch); ow.set(OC.x + P.oDist * cp * Math.sin(P.oYaw), OC.y + P.oDist * Math.sin(P.oPitch), OC.z + P.oDist * cp * Math.cos(P.oYaw)); rig.updateMatrixWorld(); camera.position.copy(rig.worldToLocal(ow)); camera.lookAt(OC); }
       else { camera.rotation.set(P.pitch, 0, 0); let back = 0;
@@ -201,7 +216,7 @@ export async function init(app) {
       tmp.set(-fwd.z, 0, fwd.x).normalize(); move.set(0, 0, 0).addScaledVector(fwd, -mz).addScaledVector(tmp, mx); move.y += my;
       rig.position.addScaledVector(move, sp * dt); return;
     }
-    const feet = rig.position.y; headXZ.x = head.x; headXZ.z = head.z;
+    const feet = rig.position.y - P.jy0; headXZ.x = head.x; headXZ.z = head.z;
     if (mag > 0.01) {
       const k = Math.min(1, mag) / mag * speed * dt, rx = -fwd.z, rz = fwd.x;
       headXZ.x += (fwd.x * -mz + rx * mx) * k; headXZ.z += (fwd.z * -mz + rz * mx) * k;
@@ -209,7 +224,9 @@ export async function init(app) {
     }
     resolve(headXZ, feet);
     rig.position.x += headXZ.x - head.x; rig.position.z += headXZ.z - head.z;
-    const fy = floorAt(headXZ.x, headXZ.z, feet); rig.position.y += (fy - feet) * Math.min(1, dt * 12);
+    const fy = floorAt(headXZ.x, headXZ.z, feet);
+    if (P.vy !== 0 || P.jy > 0) { P.vy -= 9.81 * dt; P.jy += P.vy * dt; if (P.jy <= 0) { P.jy = 0; P.vy = 0; emit('sfx', { name: 'step', x: head.x, vol: 0.6, rate: 0.8 }); } }
+    rig.position.y = feet + (fy - feet) * Math.min(1, dt * 12) + P.jy; P.jy0 = P.jy;
   });
   const pp = new THREE.Vector3(); app.playerPos = () => { if (xr()) camera.getWorldPosition(pp); else pp.set(rig.position.x, rig.position.y + P.eyeY, rig.position.z); return pp; };
 }

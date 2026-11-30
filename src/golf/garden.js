@@ -339,8 +339,27 @@ export function buildGarden(ctx) {
       else { const st = ctx.streamAt(9.5 - rnd() * 3, -9 + rnd() * 18); k.x = st.x; k.z = st.z; k.y = st.y; }
       g.scale.setScalar(k.s); group.add(g); koi.push(k);
     }
+    // THE MARKET's koi (its model and six colourings, golf-assets/koi.json) take the place of the plain shapes once they come; the tail's beat is the market's bend in the shader
+    let real = null; const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    fetch('golf-assets/koi.json').then(r => r.ok ? r.json() : null).then((d) => {
+      if (!d) return; const B = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), tl = new THREE.TextureLoader(), S = d.skins.length;
+      const pos = new Float32Array(B(d.p).buffer), uv = new Uint16Array(B(d.u).buffer), idx = new Uint16Array(B(d.i).buffer);
+      real = d.skins.map((t, s) => {
+        const mine = koi.filter((k, i) => i % S === s); if (!mine.length) return null;
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+        const sw = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 2), 2); sw.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSw', sw);
+        const map = tl.load(t); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false;
+        const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.42, side: THREE.DoubleSide });
+        mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec2 aSw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float w = clamp(0.5 - position.x, 0.0, 1.0); transformed.z += aSw.y * (0.04 + w * w * 0.22) * sin(aSw.x + position.x * 7.0); }'); };
+        mat.customProgramCacheKey = () => 'golfkoi';
+        const im = new THREE.InstancedMesh(geo, mat, mine.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.userData.dyn = true; group.add(im);
+        return { im, sw, mine };
+      }).filter(Boolean);
+      for (const k of koi) k.g.visible = false;
+    }).catch(() => { });
+    let wake = 0;
     updaters.push((dt, t) => {
-      dt = Math.min(dt, 0.05);
+      dt = Math.min(dt, 0.05); wake += dt; const stir = wake > 0.12; if (stir) wake = 0;
       for (const k of koi) {
         // where it would like to go: its own slow wander
         let dx = Math.cos(k.h), dz = Math.sin(k.h); const w = Math.sin(t * 0.31 + k.ph * 3) + 0.6 * Math.sin(t * 0.83 + k.ph);
@@ -358,6 +377,11 @@ export function buildGarden(ctx) {
         k.x += Math.cos(k.h) * k.v * dt; k.z += Math.sin(k.h) * k.v * dt;
         const beat = Math.sin(t * (3.5 + k.v * 16) + k.ph);
         k.g.position.set(k.x, k.y - k.dep, k.z); k.g.rotation.y = Math.atan2(-Math.cos(k.h), -Math.sin(k.h)) + beat * 0.07; k.tl.rotation.y = -beat * (0.3 + k.v);
+        if (stir && k.pool && ctx.splash) ctx.splash(k.x, k.z, 0.0016 * (0.4 + k.v * 4));
+      }
+      if (real) for (const r of real) {
+        r.mine.forEach((k, i) => { const L = 0.5 * k.s; _m.compose(_p.set(k.x, k.y - k.dep, k.z), _q.setFromAxisAngle(_up, -k.h), _s.set(L, L, L)); r.im.setMatrixAt(i, _m); r.sw.array[i * 2] = t * (3.5 + k.v * 16) + k.ph; r.sw.array[i * 2 + 1] = 0.55 + k.v * 2.2; });
+        r.im.instanceMatrix.needsUpdate = true; r.sw.needsUpdate = true;
       }
     });
   }

@@ -115,16 +115,15 @@ export function canvasTex(w, h, draw, o = {}) {
 
 const loTex = (lo, w, h, draw, o = {}) => canvasTex(w, h, draw, { ...o, lo });
 
-// photographed surfaces (CC0, tools/sushi-assets.py), asked for before the street is built; a drawn picture stands in for one that has not come
-const PHOTOS = ['brick_red', 'brick_orange', 'brick_brown', 'brick_dark', 'brick_painted', 'concrete', 'concrete_dirty', 'asphalt', 'paving', 'shutter', 'shutter_rust', 'corrugated', 'wood', 'wood_dark', 'wood_light', 'tile_white', 'wood_counter', 'cloth', 'bark', 'asphalt_road', 'asphalt_old'];
-const PIMG = {}, PTEX = {};
-export function loadPhotos(base = '/sushi-assets/tex/', ms = 9000) {
-  return Promise.all(PHOTOS.map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { PIMG[n] = im; const t = PTEX[n]; if (t) { t.dispose(); t.image = small(im); t.needsUpdate = true; } res(); }; im.onerror = res; im.src = base + n + '.jpg'; setTimeout(res, ms); })));
-}
+// photographed surfaces (CC0, tools/sushi-assets.py): each is fetched when a material first asks for it; a drawn picture stands in until it has come
+const PIMG = {}, PTEX = {}, PGET = {}, PBASE = '/sushi-assets/tex/';
+const getPhoto = (n) => (PGET[n] ||= new Promise((res) => { const im = new Image(); im.onload = () => { PIMG[n] = im; const t = PTEX[n]; if (t) { t.dispose(); t.image = small(im); t.needsUpdate = true; } res(); }; im.onerror = res; im.src = PBASE + n + '.jpg'; }));
+export const photosReady = (ms = 9000) => Promise.race([Promise.all(Object.values(PGET)), new Promise((res) => setTimeout(res, ms))]);   // every one asked for so far
 const small = (im, n = 512) => { const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(im, 0, 0, n, n); return c; }; // a photograph at its own size (512), mipmapped and filtered at a slant
 export const photoImg = (name) => PIMG[name];
 export function photo(name, fallback) { // one texture a file, shared by every material that wears it
   if (PTEX[name]) return PTEX[name];
+  getPhoto(name);
   const t = new THREE.Texture(PIMG[name] ? small(PIMG[name]) : (fallback ? fallback().image : canvasTex(8, 8, (g) => { g.fillStyle = '#666'; g.fillRect(0, 0, 8, 8); }).image));
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; t.userData.photo = name; return (PTEX[name] = t);
 }

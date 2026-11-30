@@ -1,7 +1,7 @@
 // you, the cook: Polyfork's carving chef (pf.js) under your eyes, turning as your body turns, its arms reaching to your hands; its neck is set where yours is behind your eyes; its head is whole for every eye but your own (what of it is right round your eyes is not drawn) and so are its hands while your own are drawn
 import * as THREE from 'three';
 import { G } from './ctx.js';
-import { avatarsReady, makePerson } from './avatars.js';
+import { avatarsReady, makePerson, ready } from './avatars.js';
 
 const NECK = [0.1, 0.09];   // your eyes over the joint your head turns on: that far above it, that far before it (metres)
 export function buildCook() {
@@ -15,7 +15,7 @@ export function buildCook() {
         s.fragmentShader = 'varying float vHead;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  { float nd = dot(vViewPosition, vViewPosition); if (nd < 0.09 || (vHead > 0.5 && nd < 0.3)) discard; }'); }; m.customProgramCacheKey = () => 'cook-near2'; }
     return P; };
   cook.update = (dt) => {
-    if (!cook.P) { if (!avatarsReady() || G.mode === 'menu') return; cook.P = make(); if (!cook.P) return; }
+    if (!cook.P) { if (!avatarsReady() || !ready('carving_chef') || G.mode === 'menu') return; cook.P = make(); if (!cook.P) return; }
     const P = cook.P, cam = G.camera;
     if (G.mode === 'menu') { P.root.position.set(0, 0, 0.55); P.root.rotation.y = Math.PI; P.hands.L = P.hands.R = null; for (const s of ['L', 'R']) P.part('hand' + s)[0].scale.copy(ONE); P.update(dt); return; }   // (the way in's picture of the cart: the cook stands at the counter)
     cam.getWorldPosition(_c); cam.getWorldDirection(_d); const want = Math.atan2(_d.x, _d.z);

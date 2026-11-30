@@ -107,6 +107,7 @@ export async function init(app) {
     ['Flying guide', () => state.guide ? 'On' : 'Off', () => { state.guide = !state.guide; }],
     ['Cabin lights', () => ['Off', 'Night', 'Dim', 'Bright'][state.cabinMode], d => { state.cabinMode = (state.cabinMode + d + 4) % 4; }],
     ['Cloud detail', () => app.Q.get('clouds') === 'slices' ? 'Light' : 'Full volume (desktop)', () => { const q = app.Q; q.get('clouds') === 'slices' ? q.delete('clouds') : q.set('clouds', 'slices'); }],
+    ['Frame rate', () => app.perf ? app.perf.fps + ' a second' + (app.perf.level ? ' (detail shed: ' + app.perf.level + ' of ' + app.perf.max + ')' : '') : '', () => { if (app.perf) app.perf.set((app.perf.level + 1) % (app.perf.max + 1)); }],
     ['Aboard', () => app.net && app.net.connected ? app.net.count + (app.net.host ? ' (you are flying)' : ' (you are a passenger)') : 'Just you (not connected)', () => emit('msg', 'Anyone who opens this page while you are here joins the same aircraft.')],
     ['Landscape', () => 'Europe (real map)', () => emit('msg', 'Europe is the only map bundled so far.')],
   ];

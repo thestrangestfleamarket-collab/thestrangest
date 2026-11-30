@@ -1,6 +1,6 @@
 // Polyfork's (polyfork.dev) people as Polyfork made them, each on its own 22 bones with all its skin weights, and Polyfork's recorded motion (a game's cast.json, from tools/sushi-cast.cjs); RAMEN's and THE LAST CHANCE's (src/saloon/), with what the cart asks of them: walking, standing, sitting on a stool, hands that talk, a nod, a head shake, a laugh, a wave from the shoulder, a blow taken as it really lands (the struck limb and what it hangs from knocked about their joints and sprung back, a step back or a fall past what the feet can hold, a hand to where it hurts, a duck), marks on their clothes, chopsticks to the mouth, a head that turns to what it looks at, eyes that blink
 import * as THREE from 'three';
-import { G, mat } from './ctx.js';
+import { G, mat, getJSON } from './ctx.js';
 
 // who: [sex, voice, pitch, youngest, oldest, what they do, a dye of their own or null for none]
 export const PEOPLE = [];   // everyone made, for what follows them about (their shadows: RAMEN's shade.js)
@@ -23,11 +23,15 @@ let D = null, MAT = null, BONES, NB, PI, HEAD, TORSO, SKULL, CHEST, CL, FACEB, P
 // the game's names: hips, torso (the lowest of three spine bones), head (the neck's joint; skull above it), collar, upperArm, forearm, hand, thigh, shin, shoe, toe; a part is a bone with those that move as one with it
 const PARTS = { head: ['head', 'skull'], torso: ['torso', 'spine1', 'spine2', 'collarL', 'collarR'] };
 export async function loadCast(url) {
-  D = await (await fetch(url)).json(); MAT = mat({ vertexColors: true, flatShading: true });
+  D = await (await fetch(url)).json(); MAT = mat({ vertexColors: true, flatShading: true }); DIR = url.replace(/\.json$/, '/'); D.bodies ||= {};   // (RAMEN's build keeps each body in its own file beside it: needBody)
   BONES = D.bones; NB = BONES.length; PI = D.parent; const ix = (n) => BONES.indexOf(n); HEAD = ix('head'); TORSO = ix('torso'); SKULL = ix('skull'); CHEST = ix('spine2'); FACEB = new Set(['head', 'skull', 'handL', 'handR'].map(ix)); PART = {}; for (const n of BONES) PART[n] = (PARTS[n] || [n]).map(ix);
   CL = {}; for (const [n, c] of Object.entries(D.clips)) { const q = i16(c.q), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767; CL[n] = { ...c, Q, H: Float32Array.from(c.h) }; }
   return Object.keys(D.bodies);
 }
+// a body kept in its own file is fetched when someone first needs it
+let DIR = ''; const coming = {};
+export const hasBody = (k) => !!(D && D.bodies[k]);
+export const needBody = (k) => (hasBody(k) ? Promise.resolve(true) : (coming[k] ||= getJSON(DIR + k + '.json').then((b) => { D.bodies[k] = b; return true; }).catch((e) => { console.warn('the body ' + k + ' did not come', e); return false; })));
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3(), e1 = new THREE.Euler(), m1 = new THREE.Matrix4(), _w = new THREE.Vector3(), _t = new THREE.Vector3();
 const sample = (c, t, loop, i, q, p) => { const f = loop ? (((t / c.dur) % 1) + 1) % 1 * c.n : Math.max(0, Math.min(c.n - 1.001, (t / c.dur) * c.n)), a = Math.floor(f) % c.n, b = loop ? (a + 1) % c.n : Math.min(c.n - 1, a + 1), x = f - Math.floor(f), A = (a * NB + i) * 4, B = (b * NB + i) * 4;
   q.set(c.Q[A], c.Q[A + 1], c.Q[A + 2], c.Q[A + 3]); qb.set(c.Q[B], c.Q[B + 1], c.Q[B + 2], c.Q[B + 3]); q.slerp(qb, x);

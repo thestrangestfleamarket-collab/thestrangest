@@ -1,12 +1,15 @@
 // THE MARKET's own people at the corner (the octopus busker, the mushroom seller, the badger from THE BAR, THE BIG CAT): each the market's own body, made and posed by the market itself (tools/ramen-folk.cjs, data/sushi/folk.json) and drawn as a visiting tenant's figure is (tenant.js): standing, walking, sitting at a stool, and for the octopus playing his guitar; what they wear apart from the body (a skull, hair, the guitar) rides its bone
 import * as THREE from 'three';
-import { G } from './ctx.js';
+import { G, getJSON } from './ctx.js';
 import { tenantFigure } from './tenant.js';
 import { PEOPLE } from './pf.js';
 
 let D = { folk: {} };
-export async function loadFolk(base = '/sushi-assets/') { try { const r = await fetch(base + 'folk.json'); if (r.ok) D = await r.json(); } catch (e) { console.warn('the market\'s people did not come', e); } return D; }
+export async function loadFolk(base = '/sushi-assets/') { DIR = base + 'folk/'; try { const r = await fetch(base + 'folk.json'); if (r.ok) { D = await r.json(); D.folk ||= {}; } } catch (e) { console.warn('the market\'s people did not come', e); } return D; }
 export const hasFolk = (k) => !!(D.folk && D.folk[k] && D.folk[k].fig);
+// each of them is in a file of its own (the build's): fetched when first needed
+let DIR = ''; const coming = {};
+export const needFolk = (k) => (hasFolk(k) ? Promise.resolve(true) : (coming[k] ||= getJSON(DIR + k + '.json').then((f) => { D.folk[k] = f; return true; }).catch((e) => { console.warn('the market\'s ' + k + ' did not come', e); return false; })));
 export const folkSong = () => D.song || null;
 const figs = {};
 export function makeFolk(key, seed = 0) {

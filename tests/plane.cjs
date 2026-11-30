@@ -32,6 +32,11 @@ const ROOT = path.resolve(__dirname, '..'), OUT = process.argv[2], PORT = 8797, 
   ok(await till(V, f0 => window.__frames > f0 + 3, f0), 'and frames are drawn in it');
   await V.evaluate(() => __xrd.controllers.left.updateAxes('thumbstick', 0, -1)); await till(V, f0 => window.__frames > f0 + 12, f0); await V.evaluate(() => __xrd.controllers.left.updateAxes('thumbstick', 0, 0));
   const p1 = await V.evaluate(() => __app.rig.position.toArray()); ok(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > .02, 'the left stick walks (' + Math.hypot(p1[0] - p0[0], p1[2] - p0[2]).toFixed(2) + ' m)');
+  const hy = () => V.evaluate(() => { const v = new __app.THREE.Vector3(); __app.camera.getWorldPosition(v); return v.y; }), fr = async n => { const f = await V.evaluate(() => window.__frames); await till(V, f => window.__frames > f, f + n); };
+  const y0 = await hy(); await V.evaluate(() => __xrd.position.set(0, 0.9, 0)); await fr(4); const y1 = await hy(); ok(y0 - y1 > .7 && !(await V.evaluate(() => __app.player.P.oob)), 'ducking lowers your view (' + (y0 - y1).toFixed(2) + ' m)');
+  await V.evaluate(() => __xrd.position.set(0, 0.03, 0)); await fr(8); ok(await V.evaluate(() => __app.player.P.oob), 'a head through the floor is OUT OF BOUNDS'); await V.evaluate(() => __xrd.position.set(0, 1.7, 0)); await fr(8); ok(!(await V.evaluate(() => __app.player.P.oob)), 'and back in the cabin it clears');
+  await V.evaluate(() => __xrd.controllers.right.updateButtonValue('a-button', 1)); ok(await V.waitForFunction(() => __app.player.P.jy > 0, null, { timeout: 60000, polling: 'raf' }).then(() => true).catch(() => false), 'A jumps'); await V.evaluate(() => __xrd.controllers.right.updateButtonValue('a-button', 0));
+  ok(await V.evaluate(() => __app.perf.level >= 1 && __app.renderer.info.render.triangles < 1400000), 'the headset draws the lighter picture (' + await V.evaluate(() => __app.renderer.info.render.triangles) + ' triangles for both eyes)');
   if (OUT) await V.screenshot({ path: path.join(OUT, 'plane-vr.png') }); await V.context().browser().close();
   ok(!errs.length, 'no errors on the pages' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   stop(); console.log(fails.length ? fails.length + ' FAILED' : 'ALL OK'); process.exit(fails.length ? 1 : 0);

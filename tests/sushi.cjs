@@ -11,9 +11,12 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   const errs = [], miss = [];
   const open = async (q, init) => { const p = await b.newPage({ viewport: { width: 800, height: 450 } }); if (init) await p.addInitScript(init);
     p.on('pageerror', e => errs.push(e.message.slice(0, 300))); p.on('response', r => { if (r.status() === 404 && !/talk$|hear$|say$|log$|mind$|save$|load$|opacity_color|\/film\//.test(r.url())) miss.push(r.url().split('/').pop()); });
-    await p.goto(FILE + q); await p.waitForFunction('window.G && G.debug', null, { timeout: 240000 }); await p.waitForTimeout(3000); return p; };
+    p.on('response', r => { const m = /sushi-assets\/(cast|folk)\/(\w+)\.json/.exec(r.url()); if (m) (p.bodies ||= []).push(m[2]); });
+    await p.goto(FILE + q); await p.waitForFunction('window.G && G.debug', null, { timeout: 240000 }); p.early = (p.bodies || []).length; await p.waitForFunction('G.block && G.block.full && G.busk.cat', null, { timeout: 120000 }).catch(() => console.log('the regulars did not all come')); await p.waitForTimeout(3000); return p; };
   const p = await open('?desktop&nopost'); await p.waitForFunction('G.till && G.till.ready', null, { timeout: 180000 }).catch(() => console.log('the register model did not load'));
   ok(await p.evaluate(() => G.mode === 'desktop' && G.debug.PH.ready), 'the cart loads on a screen, its loose things on the physics engine');
+  { const n = new Set(p.bodies).size, all = fs.readdirSync(path.join(ROOT, 'sushi-assets/cast')).length + fs.readdirSync(path.join(ROOT, 'sushi-assets/folk')).length, head = fs.statSync(path.join(ROOT, 'sushi-assets/cast.json')).size;
+    ok(head < 200000 && p.bodies.includes('carving_chef') && p.bodies.includes('octobusk') && n >= 15 && n <= 20 && n < all, `each person is fetched when first needed: the start waits for none of them (cast.json ${head} bytes), then the cook, the corner's regulars and the next few passers-by come (${n} of ${all})`); }
   { const f = await p.evaluate(() => { const L = []; G.scene.traverse((o) => { if (o.isLight) L.push(o); }); let worst = 0, who = ''; const was = L.map((l) => l.intensity); G.frozen = true;
       for (let i = 0; i < 60; i++) { G.debug.tick(1 / 20); L.forEach((l, j) => { const a = was[j], b = l.intensity, d = Math.abs(b - a) / Math.max(0.05, a, b); if (d > worst) { worst = d; who = l.type + ' ' + (l.color && l.color.getHexString()); } was[j] = b; }); }
       G.frozen = false; return { worst: +worst.toFixed(3), who, easy: !!(G.set && G.set.easy), fill: G.city ? null : null }; });
@@ -28,6 +31,8 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
       const bowl = new G.debug.Items.Bowl(), ladle = G.items.find((i) => i.kind === 'ladle'); A.play('grab', bowl); bowl.remove(); A.hit(ladle, 2.5); A.play('chop', new V(0.3, 0.93, -0.26)); A.shot = shot;
       return { loaded: A.loaded, missing: A.missing || 0, far, behind, over, heard, beds: !!A.bedOn, street: !!A.street, live: A.emit.size, night: { phase: G.clock.phase, hour: G.clock.hour, light: +G.clock.light.toFixed(2), rain: +G.rainK.toFixed(2) } }; });
     ok(a.loaded === 31 && !a.missing && a.beds && a.street && a.night.phase === 'night' && a.night.rain > 0.1 && a.night.rain < 0.4, `the recorded sounds load (${a.loaded} of 31); the run begins at night in a gentle rain (${JSON.stringify(a.night)}): the rain plays, and the avenue's traffic (${a.live} sources live)`);
+    { await p.waitForFunction('(G.audio.loaded2 || 0) >= 4', null, { timeout: 60000 }).catch(() => { }); const w = await p.evaluate(() => { const A = G.audio, img = performance.getEntriesByType('resource').filter((r) => /sushi-assets\/tex\//.test(r.name)).length; return { later: A.loaded2 || 0, bell: !!A.buf.bell, burner: !!A.buf.burner, neon: !!A.buf.neon, tex: img }; });
+      ok(w.later === 4 && !w.bell && !w.burner && !w.neon && w.tex >= 5 && w.tex <= 9, 'only what is used is fetched: the customers\' sounds, the flame and the neon wait for the cart to open and a burner to be lit, and only the photographs a surface wears are asked for (' + JSON.stringify(w) + ')'); }
     ok(a.far.every((o, i) => !i || (o.g < a.far[i - 1].g && o.f < a.far[i - 1].f && o.s >= a.far[i - 1].s)), 'a sound grows quieter, duller and more of the alley with distance ' + JSON.stringify(a.far));
     ok(a.behind.f < 1500 && a.over.f > 5000, `behind the counter it is muffled (${a.behind.f} Hz), over it not (${a.over.f} Hz)`);
     ok(/^ceramic/.test(a.heard[0]) && /^(metal|clank)/.test(a.heard[1]) && /^chop/.test(a.heard[2]), 'a bowl is taken up as ceramic, a ladle knocks as metal, the knife chops on the board ' + a.heard.join(','));
@@ -319,7 +324,7 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     const openM = async (q) => { const pg = await b.newPage({ viewport: { width: 800, height: 450 } }); pg.on('pageerror', e => errs.push(e.message.slice(0, 300)));
       await pg.route('**/sushi/save', (r) => { try { store.run = JSON.parse(r.request().postData() || '{}'); store.saves++; } catch (e) { /* not a run */ } r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
       await pg.route('**/sushi/load', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ run: store.run }) }));
-      await pg.goto(FILE + q); await pg.waitForFunction('window.G && G.debug && G.till && G.till.ready', null, { timeout: 240000 }); await pg.waitForTimeout(2000);
+      await pg.goto(FILE + q); await pg.waitForFunction('window.G && G.debug && G.till && G.till.ready && G.block.full', null, { timeout: 240000 }); await pg.waitForTimeout(2000);
       await pg.evaluate(() => { const Items = G.debug.Items, TL = G.till, spot = (c) => G.cart.seatSpots[c.seat]; G.talk.live = false; G.talk.tts = false; G.frozen = true;
         const B = (window.BOT = { at: new Map() });
         B.drink = (c, k) => { const d = new Items.Drink(k); d.drink = k; const t = G.targets.find((t) => t.accepts(d) && t.getPos().distanceTo(spot(c)) < 0.05); if (t) t.receive(d); else d.remove(); };

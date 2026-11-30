@@ -16,6 +16,12 @@ const ROOT = path.dirname(PAGE), srv = require('http').createServer((q, r) => { 
   ok(s0.w[0] === 'W 42 ST & 7 AV' && s0.esb && s0.esb[0] === 381 && s0.esb[1] < 150 && s0.park && s0.river, 'you start at ' + s0.w[0] + '; the Empire State is 381 m and where it should be; Central Park is a park, the Hudson is water');
   ok(s0.s.active > 8 && s0.s.blocks > 400 && s0.s.far > 500, 'the ' + s0.s.active + ' buildings round you are made of ' + s0.s.blocks + ' blocks, ' + s0.s.far + ' farther ones are shapes');
   ok(s0.s.calls <= 36 && s0.s.tris < 320000, 'one eye and the shadows draw it in ' + s0.s.calls + ' calls and ' + s0.s.tris + ' triangles');
+  const city = await pg.evaluate(() => { const g = __giant, T = new Set(), F = new Set(), w = []; let alley = 0, yard = 0, rowed = 0, street = 0; for (const L of g.lots) { T.add(L.type); F.add(L.form); if (L.i % 9 === 0 && L.h > 12) { w.push(Math.max(L.bw, L.bd)); street = Math.max(street, L.bh); } if (L.face === 1 && rowed < 3000) { rowed++; const back = L.z + L.fd / 2, side = L.x + L.fw / 2; if (!g.lotAt(L.x, back + 2) && g.lotAt(L.x, back + 15)) yard++; if (!g.lotAt(side + 1.5, L.z) && g.lotAt(side + 9, L.z)) alley++; } }
+    w.sort((a, b) => a - b); return { types: T.size, forms: F.size, rowed, yard, alley, w: w[w.length >> 1], street, mass: g.stats().mass, haze: g.hazeAt(g.LOOK.far), far: g.LOOK.far }; });
+  ok(city.yard > city.rowed * .5 && city.alley > city.rowed * .05, 'there is room between the buildings: of ' + city.rowed + ' in a row ' + city.yard + ' back onto a yard and ' + city.alley + ' have an alley beside them');
+  ok(city.w < 10 && city.street <= 4.5, 'a building breaks into small blocks: ' + city.w.toFixed(1) + ' m across, its street floor ' + city.street.toFixed(1) + ' m high');
+  ok(city.types >= 10 && city.forms >= 5, 'the buildings are of ' + city.types + ' kinds and ' + city.forms + ' shapes');
+  ok(city.mass > 1500 && city.haze > .2 && city.haze < .8, 'beyond ' + city.far + ' m the city goes on as ' + city.mass + ' masses, and the air has taken ' + (city.haze * 100).toFixed(0) + '% of it by there');
   ok(await pg.evaluate(() => { const g = __giant; let n = 0; for (let y = -.9; y < .6 && !n; y += .1) for (let x = -.8; x <= .8 && !n; x += .2) n = g.punch(x, y); return n > 0 && g.G.down > 0; }), 'a punch from the screen knocks blocks out');
   const t = await pg.evaluate(() => { const g = __giant; g.reset(); g.goTo('village'); const L = [...g.active].filter(l => l.ny >= 3 && !l.taper).sort((a, b) => b.total - a.total)[0], n = L.total, d0 = g.G.down; for (let z = 0; z < L.nz; z++) for (let x = 0; x < L.nx; x++) g.strike(L.x - L.fw / 2 + (x + .5) * L.bw, L.bh / 2, L.z - L.fd / 2 + (z + .5) * L.bd, 2, 20, 0, 0);
     const hit = g.G.down - d0; g.simulate(.1); const fell = n - L.left, t0 = performance.now(); g.simulate(14); const ms = (performance.now() - t0) / 840, s = g.stats(); g.goTo('harlem'); g.simulate(.5); const away = !L.occ; g.goTo('village'); g.simulate(.5); return { n, hit, fell, ms, awake: s.awake, loose: s.loose, away, still: L.left, i: L.i }; });
@@ -29,6 +35,11 @@ const ROOT = path.dirname(PAGE), srv = require('http').createServer((q, r) => { 
   ok(lf.kinds >= 10 && lf.trees > 6000 && lf.near >= 20 && lf.w[1] === 'CENTRAL PARK', 'in Central Park ' + lf.near + ' of ' + lf.trees + " trees stand round you clump by clump, THE MARKET's own in " + lf.kinds + ' kinds');
   ok(lf.made >= 4 && lf.gone && lf.awake === 0, 'a struck tree comes apart into ' + lf.made + ' small blocks that fall and lie still, and it is gone');
   ok(sky.day[0] > .9 && sky.day[1] < .1 && sky.night[0] < .1 && sky.night[1] > .9 && sky.wx === 'rain', 'the clock turns day to night (the windows light) and the weather changes');
+  const fg = await pg.evaluate(() => { const g = __giant; g.setWx('fog'); const f = g.hazeAt(g.LOOK.far); g.setWx('clear'); return f; }); ok(fg > .97, 'in fog the far city is gone (' + (fg * 100).toFixed(0) + '% of it)');
+  ok(await until(pg, () => __giant.TEX.n === 4), 'the four photographed surfaces arrive (brick, plaster, asphalt, paving)');
+  await pg.evaluate(() => { __giant.reset(); __giant.goTo('harlem'); }); ok(await until(pg, () => __giant.stats().wires > 300 && __giant.stats().poles > 20), 'in Harlem the wires hang from pole to pole');
+  const pw = await pg.evaluate(() => { const g = __giant, s = g.stats(), p = g.PWR[3]; g.strike(p.x, 5, p.z, 3, 10, 0, 0); return { poles: s.poles, wires: s.wires, down: g.G.polesDown }; });
+  ok(pw.down === 1 && await until(pg, q => { const s = __giant.stats(); return s.poles === q.poles - 1 && s.wires < q.wires; }, pw), 'a struck pole comes down and takes its wires with it');
   await pg.close();
 
   const vr = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(vr);

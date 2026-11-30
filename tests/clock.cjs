@@ -4,7 +4,7 @@ const PORT=8798, BASE='http://127.0.0.1:'+PORT; let bad=0;
 const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c){ bad++; if(process.env.GITHUB_ACTIONS)console.log('::error title=clock::'+String(m).slice(0,900)); } };
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
-  const w=spawn('npx',['wrangler','dev','--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+  const w=spawn('npx',['wrangler','dev','-c',(()=>{ const fs=require('fs'), path=require('path'), c=path.join(__dirname,'..','.clock-wrangler.jsonc'); fs.writeFileSync(c,fs.readFileSync(path.join(__dirname,'..','wrangler.jsonc'),'utf8').replace(/^\s*"ai"\s*:\s*\{[^}]*\},?\s*$/m,'')); process.on('exit',()=>{ try{ fs.unlinkSync(c); }catch(e){} }); return c; })(),'--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
   let log=''; w.stdout.on('data',d=>log+=d); w.stderr.on('data',d=>log+=d);
   let up=false; for(let i=0;i<120&&!up;i++){ await wait(1000); up=await fetch(BASE+'/').then(r=>r.ok).catch(()=>false); }
   if(!up){ console.log('FAIL: the worker never started\n'+log); w.kill(); process.exit(1); }
@@ -30,7 +30,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   { const c2=await b.newContext({viewport:{width:640,height:400}}); await c2.addCookies([{name:'tsfm-pass',value:'dev:owner-two',url:BASE}]); const p2=await c2.newPage(); p2.setDefaultTimeout(600000);   // a second owner's page follows the first's change (12 Nov 2026: "it only changes for me")
     await p2.goto(BASE+'/?fresh=1',{waitUntil:'commit',timeout:600000}); for(let i=0;i<1500&&!(await p2.evaluate(()=>!!window.__started).catch(()=>false));i++)await wait(200); await wait(8000); await p2.evaluate(()=>{ DN.owner=true; });
     for(let i=0;i<60&&!(await pg.evaluate(()=>ONLINE.on)&&await p2.evaluate(()=>ONLINE.on));i++)await wait(500);
-    const want=await pg.evaluate(()=>DN.mode==='lamplit'?'afternoon':'lamplit'); await pg.evaluate(async m=>{ DN.hold=m; DN.set(m,true); await DN.pushTime(m); },want);
+    const want=await pg.evaluate(()=>DN.mode==='night'?'day':'night'); await pg.evaluate(async m=>{ DN.hold=m; DN.set(m,true); await DN.pushTime(m); },want);
     let got=null; for(let i=0;i<40&&got!==want;i++){ await wait(500); got=await p2.evaluate(()=>DN.hold); }
     ok(got===want,'a look held for everyone reaches a second owner\'s page too ('+want+' -> '+got+')');
     await pg.evaluate(()=>{ DN.hold=null; return DN.pushTime('clock'); }); for(let i=0;i<40&&got!==null;i++){ await wait(500); got=await p2.evaluate(()=>DN.hold); }

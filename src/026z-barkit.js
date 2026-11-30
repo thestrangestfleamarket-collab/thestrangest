@@ -89,7 +89,7 @@ function armchair(x,y){ '@later'; SHARED.PNAME='armchair'; const R0=.47, Ri=.3, 
         bs.push(fb(a,Y,b,Y+.04,0,h,C,fs((a+b)/2,Y+.02),(X,YY)=>DP.redL,{foot:1,nb:1})); } }
     bs.push(fb(cx-.3,cy-Ri+.02,cx+.42,cy+Ri-.02,0,13,C,(s,a,row,L,h)=>row<2?DP.redL:row>h-12?DP.redD:leather(C,a/8,row/8,95),(X,Y)=>{ const e=edge(X,Y,cx-.3,cy-Ri+.02,cx+.42,cy+Ri-.02); return e<.04?DP.redL:leather(C,X*9,Y*9,96); },{foot:1}));
     return prop(bs); }
-function rug(x,y,L,W){ '@later'; SHARED.PNAME='rug'; const x1=x+L, y1=y+W;
+function rug(x,y,L,W){ SHARED.PNAME='rug'; const x1=x+L, y1=y+W;
     return prop([pb(x,y,x1,y1,0,.5,DP.rug,{foot:1,top:(X,Y)=>{ const e=edge(X,Y,x,y,x1,y1); if(e<.03)return DP.rugD; if(e<.14&&e>.1)return DP.rugD; const n=hash(Math.floor(X*48),Math.floor(Y*48),92); return n<.12?DP.rugD:n>.94?DP.rugL:pcVn(X*4,Y*4,93)<.25?sh(DP.rug,.92):DP.rug; },fi:()=>DP.rugD,fj:()=>DP.rugD})],null,{walk:true,flat:true}); }
 const LEAF=[[24,60,34],[36,84,44],[56,110,56],[86,140,70],[20,44,28]];
 function leavesArt(Wp,Hp,seed,n,len,droop,z0f){ '@later'; return pic(Wp,Hp,put=>{ const cx=Wp/2;

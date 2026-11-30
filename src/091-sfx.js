@@ -4,23 +4,23 @@ import {PARK, pos, ROOMS, SFX, UI} from './003b-systems.js';
 import {SAVE} from './005-save.js';
 import {QS, SYS, TILE} from './006-map-pre.js';
 const SOUND=QS.get('sound')!=='0';
-const SNDMIX0={fx:{},loops:{},gap:1,blip:1};
+const SNDMIX0={fx:{step_stone:.1,step_grass:.1,step_wood:.1},loops:{},gap:1,blip:1};   // footsteps at the lowest level until you raise them (owner, 14 Nov 2026)
 Object.assign(SFX,{on:true,vol:1,mix:{fx:{},loops:{},gap:1,blip:1}});   // snd: the one switch over every sound, off until you turn it on (owner, 12 Nov 2026: "turn off all sounsd by default for players , must turn on if want sounds")
 { const rnd=()=>Math.random()*2-1, TAU=Math.PI*2;
   { const s=SAVE.get('sfx'), v=SAVE.get('vol'), a=SAVE.get('snd'); if(s!=null)SFX.on=s==='1'; if(v!=null)SFX.vol=Math.max(0,Math.min(1,+v)); SFX.snd=QS.get('sound')==='1'||a==='1'; }   // (?sound=1 for the checks)
   const mixOf=o=>({fx:Object.assign({},SNDMIX0.fx,o&&o.fx||{}),loops:Object.assign({},SNDMIX0.loops,o&&o.loops||{}),gap:o&&o.gap!=null?+o.gap:SNDMIX0.gap,blip:o&&o.blip!=null?+o.blip:SNDMIX0.blip});
   try{ SFX.mix=mixOf(JSON.parse(SAVE.get('sndmix')||'null')); }catch(e){ SFX.mix=mixOf(null); }
-  SFX.saveMix=()=>SAVE.set('sndmix',JSON.stringify(SFX.mix)); SFX.resetMix=()=>{ SFX.mix={fx:{},loops:{},gap:1,blip:1}; SAVE.del('sndmix'); }; SFX.fxLevel=k=>(SFX.mix.fx[k]==null?1:+SFX.mix.fx[k])*(SFX.setOf?SFX.setOf(k).lvl??1:1);
+  SFX.saveMix=()=>SAVE.set('sndmix',JSON.stringify(SFX.mix)); SFX.resetMix=()=>{ SFX.mix=mixOf(null); SAVE.del('sndmix'); }; SFX.fxLevel=k=>(SFX.mix.fx[k]==null?1:+SFX.mix.fx[k])*(SFX.setOf?SFX.setOf(k).lvl??1:1);
   // the page's one audio context: made at the first click or key (or when something asks with SFX.wake), everything heard goes out through SFX.out
   let woke=false; const mk=()=>{ if(!SOUND)return null; if(!SFX.ac)try{ SFX.ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } return SFX.ac; };
   SFX.ctx=()=>SFX.ac||(woke||(navigator.userActivation&&navigator.userActivation.hasBeenActive)?mk():null);
   SFX.wake=()=>{ const c=mk(); if(c&&c.state!=='running')c.resume().catch(()=>{}); return c; };
   { const w=e=>{ if(!e.isTrusted)return; woke=true; SFX.wake(); }; addEventListener('pointerdown',w,true); addEventListener('keydown',w,true); }
   SFX.live=()=>{ const c=SFX.ctx(); return c&&c.state==='running'?c:null; };
-  SFX.out=c=>{ if(!SFX.m||SFX.m.context!==c){ SFX.m=c.createGain(); SFX.m.gain.value=SFX.snd?SFX.vol:0; SFX.m.connect(c.destination); } return SFX.m; };
+  SFX.out=c=>{ if(!SFX.m||SFX.m.context!==c){ SFX.m=c.createGain(); SFX.m.gain.value=SFX.snd?SFX.vol:0; SFX.m.connect(c.destination); SFX.pre=c.createGain(); SFX.pre.connect(SFX.m); } return SFX.pre; };   // (SFX.pre: everything, before your volume and mute; the ramen cart's cook hears it, 111dc)
   const bus=c=>{ if(!SFX.g||SFX.g.context!==c){ SFX.g=c.createGain(); SFX.g.connect(SFX.out(c)); } SFX.g.gain.value=SFX.on?1:0; return SFX.g; };
-  SFX.set=(on,vol)=>{ if(on!=null)SFX.on=on; if(vol!=null)SFX.vol=vol; SAVE.set('sfx',SFX.on?'1':'0'); SAVE.set('vol',String(SFX.vol)); const c=SFX.ac; if(c){ bus(c); SFX.out(c).gain.setTargetAtTime(SFX.snd?SFX.vol:0,c.currentTime,.03); } };
-  SFX.master=on=>{ SFX.snd=!!on; SAVE.set('snd',SFX.snd?'1':'0'); const c=SFX.snd?SFX.wake():SFX.ac; if(c)SFX.out(c).gain.setTargetAtTime(SFX.snd?SFX.vol:0,c.currentTime,.03); for(const f of SFX.onAll)try{ f(SFX.snd); }catch(e){} };   // what plays outside this mixer (a TV's film, the cinema, a cabinet's own sound) hears of it through onAll
+  SFX.set=(on,vol)=>{ if(on!=null)SFX.on=on; if(vol!=null)SFX.vol=vol; SAVE.set('sfx',SFX.on?'1':'0'); SAVE.set('vol',String(SFX.vol)); const c=SFX.ac; if(c){ bus(c); SFX.out(c); SFX.m.gain.setTargetAtTime(SFX.snd?SFX.vol:0,c.currentTime,.03); } };
+  SFX.master=on=>{ SFX.snd=!!on; SAVE.set('snd',SFX.snd?'1':'0'); const c=SFX.snd?SFX.wake():SFX.ac; if(c){ SFX.out(c); SFX.m.gain.setTargetAtTime(SFX.snd?SFX.vol:0,c.currentTime,.03); } for(const f of SFX.onAll)try{ f(SFX.snd); }catch(e){} };   // what plays outside this mixer (a TV's film, the cinema, a cabinet's own sound) hears of it through onAll
   const env=(t,p)=>Math.pow(Math.max(0,1-t),p), lp=()=>{ let y=0; return (x,k)=>(y=y*(1-k)+x*k); };
   const R={
     click:{len:.015,f:(D,n)=>{ for(let i=0;i<n;i++){ const t=i/n; D[i]=rnd()*env(t,2)*.6; } }},
@@ -70,7 +70,7 @@ Object.assign(SFX,{on:true,vol:1,mix:{fx:{},loops:{},gap:1,blip:1}});   // snd: 
     for(const c of EARS){ if(c.state!=='running')continue; const L=c.listener; if(L.positionX){ L.positionX.value=EP.x; L.positionY.value=EP.y; L.positionZ.value=EP.z; L.forwardX.value=EF.x; L.forwardY.value=EF.y; L.forwardZ.value=EF.z; L.upX.value=EU.x; L.upY.value=EU.y; L.upZ.value=EU.z; } else { L.setPosition(EP.x,EP.y,EP.z); L.setOrientation(EF.x,EF.y,EF.z,EU.x,EU.y,EU.z); } }
     for(const P of HEAD)put(P,EP.x,EP.y,EP.z); };
   SYS.add('cam',SFX.ears,'091-sfx ears');
-  const place=(o,G,P)=>{ '@later'; if(!o.at)return 1; const x=o.at.x, z=o.at.z!=null?o.at.z:o.at.y, d=Math.hypot(x-pos.x,z-pos.z), far=o.far||9*TILE, k=Math.max(0,1-d/far); if(k<=0)return 0;
+  const place=(o,G,P)=>{ if(!o.at)return 1; const x=o.at.x, z=o.at.z!=null?o.at.z:o.at.y, d=Math.hypot(x-pos.x,z-pos.z), far=o.far||9*TILE, k=Math.max(0,1-d/far); if(k<=0)return 0;
     if(P)P.to(x,o.at.y!=null&&o.at.z!=null?o.at.y:SHARED.py+TILE,z); return k; };
   // the recorded takes (tools/sfx-bake.py): fetched and decoded once the sound is on; till they come, and for a name with no takes, the recipe plays
   // three files: the effects, the day and night around you (fetched when the ambience first plays), the fights (at the first fight sound)
@@ -113,4 +113,15 @@ Object.assign(SFX,{on:true,vol:1,mix:{fx:{},loops:{},gap:1,blip:1}});   // snd: 
   SFX.blip=(v,o={})=>{ '@later'; const c=SFX.live(); if(!c||!SFX.on)return; const s=c.createBufferSource(), G=c.createGain(); s.buffer=vbuf(c,v.bank||'low',Math.floor(Math.random()*16)); s.playbackRate.value=(v.pitch||1)*(.96+Math.random()*.08);
     let P=null; if(o.at)P=SFX.spot(c); const kd=place(o,G,P); if(kd<=0)return; G.gain.value=.22*kd*(SFX.mix.blip==null?1:+SFX.mix.blip); if(P)s.connect(P).connect(G).connect(bus(c)); else s.connect(G).connect(bus(c)); s.start(); };
 }
+// SETTINGS, SOUND: every sound in the game, each its own level for you (kept with your mix), a PLAY to hear it; the background beds the same
+{ const LOOPS=['city','crickets','hum','rain','wind'], STEPS=[.1,2,.1]; let find='', host=null;
+  const nm=k=>k.replace(/^amb_/,'').replace(/_/g,' ').toUpperCase(), lv=(o,k)=>o[k]==null?1:+o[k], txt=v=>v<=0?'OFF':Math.round(v*100)+'%';
+  const row=(g,k,v)=>'<div class="row" style="margin:2px 0"><span style="flex:1 1 9em">'+nm(k)+'</span>'+(g==='fx'?'<button class="btn" data-sp="'+k+'">PLAY</button>':'')+'<input type="range" data-sg="'+g+'" data-sk="'+k+'" min="0" max="'+STEPS[1]+'" step="'+STEPS[2]+'" value="'+v+'" style="flex:2 1 8em"><span class="dim" data-sv="'+g+k+'" style="min-width:3.5em;text-align:right">'+txt(v)+'</span></div>';
+  const draw=()=>{ if(!host||!host.isConnected)return; const L=SFX.all().filter(k=>!find||nm(k).includes(find));
+    host.innerHTML='<div class="row"><span>EVERY SOUND</span><input class="smf" placeholder="FIND" value="'+find+'" style="flex:1"><button class="btn" data-sr="1">ALL BACK TO START</button></div>'
+      +'<div style="max-height:46vh;overflow:auto">'+L.map(k=>row('fx',k,lv(SFX.mix.fx,k))).join('')+'<div class="dim" style="margin-top:6px">BACKGROUND</div>'+LOOPS.filter(k=>!find||nm(k).includes(find)).map(k=>row('loops',k,lv(SFX.mix.loops,k))).join('')+'</div>'; };
+  SFX.mixPanel=el=>{ if(!el)return; const fresh=host!==el; host=el; draw(); if(!fresh)return;
+    el.addEventListener('input',e=>{ const t=e.target; if(t.matches('.smf')){ find=t.value.trim().toUpperCase(); const p=t.selectionStart; draw(); const n=host.querySelector('.smf'); n.focus(); n.setSelectionRange(p,p); return; }
+      if(!t.dataset.sg)return; const v=+t.value; SFX.mix[t.dataset.sg][t.dataset.sk]=v; SFX.saveMix(); const s=host.querySelector('[data-sv="'+t.dataset.sg+t.dataset.sk+'"]'); if(s)s.textContent=txt(v); });
+    el.addEventListener('click',e=>{ const b=e.target.closest('[data-sp],[data-sr]'); if(!b)return; if(b.dataset.sr){ SFX.resetMix(); draw(); return; } SFX.wake(); SFX.play(b.dataset.sp,{vol:.6}); }); }; }
 export {SOUND};

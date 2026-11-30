@@ -27,7 +27,7 @@ const ORCHARD={}; window.ORCHARD=ORCHARD;
     if(server()){ const j=await ask({claim:i}); if(!j||j.plot==null)return say((j&&j.why||'THE ORCHARD IS SHUT').toUpperCase()+'.','#c8a090'); await load(); if(MYI<0)return; }
     else { MYI=i; PL[i]={plot:i,who:'me',name:null,d:norm(null),at:Date.now()}; save(); }
     if(SFX.play)SFX.play('latch',{vol:.4}); say('PLOT '+(MYI+1)+' IS YOURS. PLANT A SAPLING IN ONE OF ITS FOUR SPOTS (THE TOMATO SELLS THEM).','#9fe07f'); redraw(); };
-  ORCHARD.leave=async()=>{ '@later'; if(MYI<0)return; if(server())await ask({leave:1}); else { try{ OWNED.del('orchard'); }catch(e){} } PL[MYI]=blank(MYI); MYI=-1; say('YOU GIVE UP YOUR PLOT. ITS TREES ARE LEFT FOR THE NEXT KEEPER TO CLEAR.','#c8a090'); redraw(); };
+  ORCHARD.leave=async()=>{ if(MYI<0)return; if(server())await ask({leave:1}); else { try{ OWNED.del('orchard'); }catch(e){} } PL[MYI]=blank(MYI); MYI=-1; say('YOU GIVE UP YOUR PLOT. ITS TREES ARE LEFT FOR THE NEXT KEEPER TO CLEAR.','#c8a090'); redraw(); };
 
   /* ---------- the site: map tiles to the world; plots in two rows of four either side of a path; four spots a plot ---------- */
   const G=new THREE.Group(); G.visible=false; let built=false, X0, X1, Z0, Z1, CX, CZ; const things=[], trees=new Map(), sols=[];
@@ -36,7 +36,7 @@ const ORCHARD={}; window.ORCHARD=ORCHARD;
   const plotC=i=>{ const c=i%4, r=i<4?-1:1; return [X0+(c+.5)*PW(),CZ+r*(PATH+PD()/2)]; };
   const spot=(i,j)=>{ const [x,z]=plotC(i); return [x+(j%2?1:-1)*PW()*.24,z+(j<2?-1:1)*PD()*.24]; };
   ORCHARD.spot=spot; ORCHARD.plotC=plotC;
-  const build=()=>{ '@later'; built=true; geo(); scene.add(G); const y=gy(CX,CZ), parts=[], box=(x,yy,z,w,h,d,c)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x-CX,yy-y,z-CZ); parts.push([g,c]); };
+  const build=()=>{ built=true; geo(); scene.add(G); const y=gy(CX,CZ), parts=[], box=(x,yy,z,w,h,d,c)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x-CX,yy-y,z-CZ); parts.push([g,c]); };
     G.position.set(CX,y,CZ); const H=.9*WU, th=.18*T, stone=0x8a8070, cap=0x6e665a, wood=0x7a5a3a;
     // a low stone wall round it, open at both ends of the path
     const gap=PATH*1.1; for(const [a,b,zz] of [[X0,X1,Z0],[X0,X1,Z1]]){ box((a+b)/2,y+H/2,zz,b-a,H,th,stone); box((a+b)/2,y+H+.04*WU,zz,b-a+.05*T,.08*WU,th*1.3,cap); }

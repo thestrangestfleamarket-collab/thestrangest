@@ -1,0 +1,29 @@
+// thins DEAD END's heavier models for a headset: node tools/hide-slim.cjs (after tools/hide-assets.py)  ->  data/hide/m/*.glb rewritten with fewer triangles and only the points they still use
+const fs = require('fs'), { MeshoptSimplifier: S } = require('meshoptimizer');
+const MAX = { painted_wooden_chair_01: 900, steel_frame_shelves_01: 2000, wooden_bookshelf_worn: 2500, drawer_cabinet: 2500, wooden_broom: 700, metal_trash_can: 3000, cardboard_box_01: 2000, wooden_crate_02: 2000, trashbag: 2000, power_box_01: 2500, ceiling_fan: 900, vintage_suitcase: 1800, armchair_01: 2500, coffeetable_01: 1800, classicconsole_01: 2500, classicnightstand_01: 1200, gothiccommode_01: 2200, dining_chair_02: 1500, vintage_grandfather_clock_01: 3000, modern_ceiling_lamp_01: 900, desk_lamp_arm_01: 1500, electric_stove: 2500, boombox: 1800, ornate_mirror_01: 2500, rubber_duck_toy: 600, metal_tool_chest: 1500, rockingchair_01: 2500, pull_chain_light_socket: 800, vintage_flashlight: 1200, sofa_02: 6000, television_01: 3000 };
+const SIZE = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+// another game's models: node tools/hide-slim.cjs <folder> '{"name":triangles,...}'
+const DIR = process.argv[2] || 'data/hide/m', LIST = process.argv[3] ? JSON.parse(process.argv[3]) : MAX;
+S.ready.then(() => { for (const [name, max] of Object.entries(LIST)) { const f = DIR + '/' + name + '.glb'; if (!fs.existsSync(f)) { console.log(name, 'missing'); continue; } const b = fs.readFileSync(f), jl = b.readUInt32LE(12), G = JSON.parse(b.slice(20, 20 + jl)), bin = b.slice(28 + jl);
+  const prims = G.meshes.flatMap(m => m.primitives).filter(p => p.indices != null), total = prims.reduce((n, p) => n + G.accessors[p.indices].count / 3, 0); if (total <= max) continue;
+  const parts = [], views = []; let off = 0; const put = (buf, target) => { const pad = (4 - buf.length % 4) % 4; views.push({ buffer: 0, byteOffset: off, byteLength: buf.length, ...(target ? { target } : {}) }); parts.push(buf, Buffer.alloc(pad)); off += buf.length + pad; return views.length - 1; };
+  const raw = a => { const v = G.bufferViews[a.bufferView], el = SIZE[a.componentType] * N[a.type], st = v.byteStride || el, o = (v.byteOffset || 0) + (a.byteOffset || 0); return { el, at: i => bin.slice(o + i * st, o + i * st + el) }; };
+  const done = new Map(); let out = 0;
+  for (const p of prims) { const key = p.indices + ':' + Object.values(p.attributes).join(); if (done.has(key)) { Object.assign(p, done.get(key)); continue; }
+    const ia = G.accessors[p.indices], ir = raw(ia), idx = new Uint32Array(ia.count); for (let i = 0; i < ia.count; i++) { const c = ir.at(i); idx[i] = ia.componentType === 5125 ? c.readUInt32LE(0) : ia.componentType === 5123 ? c.readUInt16LE(0) : c[0]; }
+    const pa = G.accessors[p.attributes.POSITION], pr = raw(pa), pos = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) { const c = pr.at(i); for (let k = 0; k < 3; k++) pos[i * 3 + k] = c.readFloatLE(k * 4); }
+    const [ni] = S.simplify(idx, pos, 3, Math.max(3, Math.floor(ia.count * max / total / 3) * 3), .05), map = new Map(), keep = []; const nidx = new Uint32Array(ni.length);
+    for (let i = 0; i < ni.length; i++) { let m = map.get(ni[i]); if (m === undefined) { m = keep.length; map.set(ni[i], m); keep.push(ni[i]); } nidx[i] = m; }
+    const small = keep.length < 65536, ib = small ? Buffer.from(Uint16Array.from(nidx).buffer) : Buffer.from(nidx.buffer), np = { indices: G.accessors.length, attributes: {} };
+    G.accessors.push({ bufferView: put(ib, 34963), componentType: small ? 5123 : 5125, count: nidx.length, type: 'SCALAR', _new: 1 });
+    for (const [an, ai] of Object.entries(p.attributes)) { const a = G.accessors[ai], r = raw(a), nb = Buffer.concat(keep.map(i => r.at(i))), na = { bufferView: put(nb, 34962), componentType: a.componentType, count: keep.length, type: a.type, _new: 1 }; if (a.normalized) na.normalized = true;
+      if (an === 'POSITION') { const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const i of keep) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i * 3 + k]); mx[k] = Math.max(mx[k], pos[i * 3 + k]); } na.min = mn; na.max = mx; } np.attributes[an] = G.accessors.length; G.accessors.push(na); }
+    done.set(key, np); Object.assign(p, np); out += nidx.length / 3; }
+  // everything the model still points at that is not a new mesh part (its pictures, an untouched part) is carried over as it was
+  const moved = new Map(), carry = vi => { if (!moved.has(vi)) { const v = G.bufferViews[vi], n = put(bin.slice(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), v.target); if (v.byteStride) views[n].byteStride = v.byteStride; moved.set(vi, n); } return moved.get(vi); };
+  const used = new Set(); for (const m of G.meshes) for (const p of m.primitives) { if (p.indices != null) used.add(p.indices); Object.values(p.attributes).forEach(a => used.add(a)); }
+  G.accessors.forEach((a, i) => { if (a._new) delete a._new; else if (used.has(i) && a.bufferView != null) a.bufferView = carry(a.bufferView); else if (!used.has(i)) { delete a.bufferView; a.count = 0; } });
+  for (const im of G.images || []) if (im.bufferView != null) im.bufferView = carry(im.bufferView);
+  G.bufferViews = views; const nbin = Buffer.concat(parts); G.buffers = [{ byteLength: nbin.length }]; let J = Buffer.from(JSON.stringify(G)); J = Buffer.concat([J, Buffer.alloc((4 - J.length % 4) % 4, 32)]);
+  const h = Buffer.alloc(20); h.write('glTF'); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + J.length + nbin.length, 8); h.writeUInt32LE(J.length, 12); h.write('JSON', 16);
+  const bh = Buffer.alloc(8); bh.writeUInt32LE(nbin.length, 0); bh.write('BIN\0', 4); fs.writeFileSync(f, Buffer.concat([h, J, bh, nbin])); console.log(name, total, '->', out, Math.round(b.length / 1024), '->', Math.round((28 + J.length + nbin.length) / 1024), 'KB'); } });

@@ -537,8 +537,9 @@ function hangPose(st){ const H=st.hang,a=2*Math.PI*H.t/24,s=Math.sin(a),P=neutra
   if(H.grip&&st.world){ P.nod=-26*D; gripIK(st,P,H.grip); }   // hands onto the branch's holds
   return P; }
 
-function sitPose(st){ const P=neutral(); P.root=V(0,st.sit.z+2,0); P.bend=-5*D; P.nod=-4*D;
-  for(const n of "LR"){ P[n].th=[88*D,6*D]; P[n].sh=[6*D,4*D]; P[n].foot=4*D; P[n].ua=[22*D,16*D]; P[n].fa=[74*D,6*D]; P[n].fist=0; }
+function sitPose(st){ const S=st.sit, P=neutral(); S.lk=(S.lk||0)+(((S.lean?1:0)-(S.lk||0))*.08); const l=S.lk;   // leaning back eases in and out
+  P.root=V(0,S.z+2,-1.2*l); P.bend=(-5-30*l)*D; P.nod=(-4+16*l)*D;
+  for(const n of "LR"){ P[n].th=[(88-14*l)*D,6*D]; P[n].sh=[(6+50*l)*D,4*D]; P[n].foot=4*D; P[n].ua=[(22-14*l)*D,16*D]; P[n].fa=[(74-30*l)*D,6*D]; P[n].fist=0; }
   return P; }
 
 const RIDEG={bb:[5.6,0.4],crank:3.1,seat:[16.6,-3.6],bar:[19.4,9.6],deck:4.2,sit:4.5};
@@ -765,12 +766,13 @@ function tick(st,h){ st.run+=(st.runTarget-st.run)*Math.min(1,h*RIGT.blend); con
   waterTick(st,h); if(st.fly){ const F=st.fly; F.k=clamp(F.k+(F.on?1:-1)*h*2.5,0,1); F.t=(F.t||0)+h; if(!F.on&&!F.k) st.fly=null; }
   const sk=(st.wk||1)+((st.rk||1)-(st.wk||1))*st.run, walked=st.move?0:g.speed*st.w*h*sk; st.wd=(st.wd||0)+walked;
   st.ph=(st.ph+h*sk*(st.anim||1)/g.cycle)%1; st.dist+=walked+(st.move&&st.move.def.air&&st.move.t<st.move.def.air.t0?(st.move.def.entry?0:st.mvw||0):st.mv)*h;
+  if(st.lite){ st.last=null; if(st.head)st.head.a0=null; return; }   // a walker nobody sees (111a): it walks on, no pose worked out (its head's sway starts afresh when seen)
   const P=rawPose(st); st.last=P; const B=build(P,null),H=st.head;
   if(H.a0==null){ H.a0=H.a1=B.J.head.y; }
   const acc=(B.J.head.y-2*H.a1+H.a0)/(h*h); H.a0=H.a1; H.a1=B.J.head.y;
   { const s=st.head,[k,c]=SPR.head; s.v+=(-k*s.x-c*s.v-acc)*h; s.x=clamp(s.x+s.v*h,-1.5,1.5); } }
 function step(st,dt){ if(st.target>0&&!st.went&&st.w<0.3&&!st.move){ st.ph=0; st.wd=0; } st.went=st.target>0;
-  const T=Math.min(dt,0.25),n=Math.ceil(T*120-1e-6); for(let i=0;i<n;i++) tick(st,T/n); return st; }
+  const T=Math.min(dt,0.25),n=st.lite?1:Math.ceil(T*120-1e-6); for(let i=0;i<n;i++) tick(st,T/n); return st; }
 const WSTEP=4.75;
 function pose(st,inPlace){ const busy=st.move||st.out,P=JSON.parse(JSON.stringify(st.last||rawPose(st))),dev={};
   for(const n of 'LR') dev[n]=ZERO;

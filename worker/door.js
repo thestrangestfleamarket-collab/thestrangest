@@ -2,6 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 import { getServerByName, routePartykitRequest, Server } from "partyserver";
 import { DISH, DISHK } from "./dish.js";
 import { JAM } from "./jam.js";
+import { DRIVE } from "./drive.js";
+import { LASER } from "./laser.js";
+import { TAG } from "./tag.js";
+import { BOX } from "./box.js";
+import { BALL } from "./ball.js";
+import { FOOT } from "./football.js";
+import { PLANE } from "./plane.js";
+import { DOG } from "./dogfight.js";
+import { TANK } from "./tank.js";
+import { SPACE } from "./space.js";
+import { CHESS } from "./chess.js";
 import { MAPPATCH } from "./mappatch.js";
 import { FOLKSIM } from "./folk.js";
 import { MOBSIM } from "./dunmobs.js";
@@ -11,6 +22,13 @@ import { BOWLS } from "./lanes.js";
 import { FLYBOT } from "./flybot.js";
 import { HOLMES } from "./holmes.js";
 import { CANTINA } from "./cantina.js";
+import { CRUMBS } from "./crumbs.js";
+import { DRUMS } from "./drums.js";
+import { SUSHI } from "./sushi.js";
+import { RAMEN } from "./ramen.js";
+import { SALOON } from "./saloon.js";
+import { HIDE } from "./hide.js";
+import { ZOMBIE } from "./zombie.js";
 import LIVESDATA from "../data/lives.json";
 import ITEMDATA from "../data/items.json";
 import WORLD from "../data/world.json";
@@ -19,12 +37,19 @@ const BOTMIND = FLYBOT.mind(GUIDEDATA);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, CODE = /^[A-Z0-9-]{6,32}$/, MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const json = (o, status = 200) => Response.json(o, { status, headers: { "cache-control": "no-store" } });
 const loopback = ip => !ip || ip === "::1" || ip === "localhost" || /^127\./.test(ip) || /^::ffff:127\./.test(ip);
-const SECROOMS = WORLD.sections.ids.flat().map(i => "s-" + String(i).toLowerCase().replace(/[^a-z0-9-]/g, "")), ROOM = /^[a-z0-9-]{1,32}$/, GUESS_MAX = 20, guesses = new Map(), passed = new Map(), FILE = /^\/g\/[a-z0-9-]+\.[0-9a-f]{10}\.(js|json|bin|mp3|jpg|png|webp)$/;
+const SECROOMS = WORLD.sections.ids.flat().map(i => "s-" + String(i).toLowerCase().replace(/[^a-z0-9-]/g, "")), ROOM = /^[a-z0-9-]{1,32}$/, GUESS_MAX = 20, guesses = new Map(), passed = new Map(), FILE = /^\/g\/[a-z0-9_-]+\.[0-9a-f]{10}\.(js|json|bin|mp3|jpg|png|webp)$/;
 const APPF = /^\/(app\.webmanifest|icon-(192|512)\.png)$/;   // the installable app's manifest and icon: to anyone
 const EDMAP = /^\/edmap\/t\d{1,2}_\d{1,2}\.jpg$/;
 const SCAREA = /^\/scare-assets\/[a-z0-9_-]+\.glb$/;   // VESPER WARD's models: to anyone
+const SNIPA = /^\/sniper-assets\/(sky|tex|m|snd|p)\/[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, SNIPT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // COLD BORE's skies, surfaces, models and sounds: to anyone
+const WARA = /^\/war-assets\/(tdengine\.(js|wasm)|m\/[a-z0-9_]+\.glb|tex\/[a-z0-9]+\.jpg|snd\/[a-z]+\.mp3)$/, WART = { js: "text/javascript", wasm: "application/wasm", glb: "model/gltf-binary", jpg: "image/jpeg", mp3: "audio/mpeg" };   // WAR TABLE's engine, models and ground: to anyone
+const SPCA = /^\/space-assets\/((m|snd)\/[A-Za-z0-9_-]+\.(glb|mp3)|tex\/[a-z0-9_]+\.jpg|stars\.json)$/;   // SPACE FLEET's models, sky and sounds: to anyone
+const DRIVEA = /^\/drive-assets\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.(glb|json|jpg|png|webp|hdr|bin|ogg|mp3)$/, DRIVET = { glb: "model/gltf-binary", json: "application/json", jpg: "image/jpeg", png: "image/png", webp: "image/webp", hdr: "application/octet-stream", bin: "application/octet-stream", ogg: "audio/ogg", mp3: "audio/mpeg" };   // SAVANO LANE NIGHT DRIVE's files: to anyone
+const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { json: "application/json", ogg: "audio/ogg" };   // LIVING ROOM GRAND PRIX's cars and sounds: to anyone
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
-const GOLFA = /^\/(golf|duel|cantina)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures: to anyone
+const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
+const SAYNO = new Map();
+const GOLFA = /^\/(vr|mini|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|station|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -60,8 +85,11 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && APPF.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); if (p.endsWith(".webmanifest")) out.headers.set("content-type", "application/manifest+json"); out.headers.set("cache-control", "public, max-age=86400"); return out; }
-    // Hollow Pines (src/asylum/): its own page at /vr (and /asylum, its first address), to anyone with the link
-    if ((request.method === "GET" || request.method === "HEAD") && (p === "/vr" || p === "/asylum")) return page(env, url, "/asylum", request, "no-cache");
+    // the VR games list (src/vr/): every game's picture, details and link at /vr, to anyone with the link; its pictures under /vr-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/vr") return page(env, url, "/vr", request, "no-cache");
+    if (p === "/vr/") return Response.redirect(url.origin + "/vr", 301);
+    // Hollow Pines (src/asylum/): its own page at /asylum, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/asylum") return page(env, url, "/asylum", request, "no-cache");
     // THE SPECKLED BAND (src/holmes/): its own page at /holmes, to anyone with the link; the others' answers (POST /holmes) only to a login
     if ((request.method === "GET" || request.method === "HEAD") && p === "/holmes") return page(env, url, "/holmes", request, "no-cache");
     // the holodeck's pages (src/holo/): the shell for the page games (/holo), ROAM (/roam) and BOARDED UP (/boarded); to a checked login, anyone else goes to the door
@@ -80,19 +108,194 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && JAMA.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", JAMT[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // THE GARAGE (src/drums/): a drum kit in a garage, its own page at /drums, to anyone with the link; its recorded kit, models, people and surfaces under /drums-assets/; its neighbours' talk (POST /drums/talk), how you stand with them (/drums/save, /drums/load) only to a login
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/drums") return page(env, url, "/drums", request, "no-cache");
+    if ((request.method === "GET" || request.method === "HEAD") && DRUMA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", DRUMT[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // COLD BORE (src/sniper/): its own page at /sniper, to anyone with the link; its skies, surfaces, models and sounds under /sniper-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/sniper") return page(env, url, "/sniper", request, "no-cache");
+    if ((request.method === "GET" || request.method === "HEAD") && SNIPA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", SNIPT[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // EDGE OF 88 (src/edge/): the plank over the city, its own page at /edge, also /game, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/edge" || p === "/game")) return page(env, url, "/edge", request, "no-cache");
+    if (p === "/edge/" || p === "/game/") return Response.redirect(url.origin + "/edge" + url.search, 301);
+    // HULL DOWN (src/tank/): the tank's turret, its own page at /tank, also /hull, to anyone with the link; its sky, surfaces, models and sounds under /tank-assets/; its one public lobby is the Tank Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/tank" || p === "/hull")) return page(env, url, "/tank", request, "no-cache");
+    if (p === "/tank/" || p === "/hull/") return Response.redirect(url.origin + "/tank" + url.search, 301);
     // BREACHLINE (src/shoot/): its own page at /shoot, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/shoot") return page(env, url, "/shoot", request, "no-cache");
+    // SKY ACES (src/fly/): dogfights from 1917 to today, its own page at /fly, to anyone with the link; its models, pictures and sounds under /fly-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/fly") return page(env, url, "/fly", request, "no-cache");
+    if (p === "/fly/") return Response.redirect(url.origin + "/fly" + url.search, 301);
     // HALCYON GREENS (src/golf/): its own page at /golf, to anyone with the link; its pictures under /golf-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/golf") return page(env, url, "/golf", request, "no-cache");
     if (p === "/golf/") return Response.redirect(url.origin + "/golf" + url.search, 301);
+    // SPACE FLEET (src/space/): a fleet battle in a headset, its own page at /space, to anyone with the link; its models, sky and sounds under /space-assets/; its one public room is the Space Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/space") return page(env, url, "/space", request, "no-cache");
+    if (p === "/space/") return Response.redirect(url.origin + "/space" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && SPCA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", SNIPT[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // SPACE FLEET's enemy admiral (worker/space.js): Claude Haiku commands the bot's fleet for anyone who plays; a daily count for each player
+    if (request.method === "POST" && p === "/space/mind") { if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
+      const id = await who(env, request, dev).catch(() => null), key = id || "ip:" + (request.headers.get("CF-Connecting-IP") || "?"); let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
+      if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" }); if (tooMany("space:" + key, 24)) return json({ why: "too much at once, wait a minute" }, 429);
+      const H = homeOf(env); return json(await SPACE.think(env, { get: () => H.botGet("space:" + key), put: v => H.botPut("space:" + key, v) }, body)); }
+    // STATION (src/station/): the space station simulator, its own page at /station, to anyone with the link; its star catalogue under /station-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/station") return page(env, url, "/station", request, "no-cache");
+    if (p === "/station/") return Response.redirect(url.origin + "/station" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/station/manual") return page(env, url, "/station-manual", request, "no-cache");
+    // SWIVEL (src/turret/): a gunship's ball turret for a headset or a screen, its own page at /turret (also /swivel), to anyone with the link; its models and sounds under /turret-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/turret" || p === "/swivel")) return page(env, url, "/turret", request, "no-cache");
+    if (p === "/turret/" || p === "/swivel/") return Response.redirect(url.origin + "/turret" + url.search, 301);
+    // SPACE ACES (src/dogfight/): pick a ship and fly it, its own page at /dogfight (also /aces), to anyone with the link; its ships and sounds under /dogfight-assets/; its one public fight is the Dogfight Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/dogfight" || p === "/aces")) return page(env, url, "/dogfight", request, "no-cache");
+    if (p === "/dogfight/" || p === "/aces/") return Response.redirect(url.origin + "/dogfight" + url.search, 301);
+    // LASER TAG (src/laser/): its own page at /laser, to anyone with the link; its one public room is the Laser Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/laser") return page(env, url, "/laser", request, "no-cache");
+    if (p === "/laser/") return Response.redirect(url.origin + "/laser" + url.search, 301);
+    // SKIRMISH TABLE (src/chess/): a two-player tactics board, its own page at /chess, to anyone with the link; its people, sprites and sounds under /chess-assets/; a match is one Chess Durable Object, found by its four-letter code (/chess/ws?create, /chess/ws?room=CODE)
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/chess") return page(env, url, "/chess", request, "no-cache");
+    if (p === "/chess/") return Response.redirect(url.origin + "/chess" + url.search, 301);
+    if (request.method === "POST" && (p === "/chess/save" || p === "/chess/load")) {   // a login's saved teams (worker/chess.js); anyone else's stay in their own browser (rec: null)
+      if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
+      const id = await who(env, request, dev); if (!id) return json({ rec: null });
+      if (tooMany("csave:" + id, 30)) return json({ why: "too much at once, wait a minute" }, 429);
+      let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
+      const H = homeOf(env), st = { get: () => H.botGet("chess:" + id), put: v => H.botPut("chess:" + id, v) }; return json(p === "/chess/save" ? await CHESS.save(st, body) : await CHESS.load(st)); }
+    if (p === "/chess/ws") {
+      if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+      if (request.headers.get("Origin") !== url.origin && !dev) return new Response("not found", { status: 404 });
+      const code = url.searchParams.has("create") ? CHESS.code() : (url.searchParams.get("room") || "").toUpperCase();
+      if (!CHESS.CODE.test(code)) return new Response("Bad room code", { status: 400 });
+      // the room is told who a login is (never taken from the page): the campaign's battles won are kept under it
+      const pid = await who(env, request, dev), fwd = new Request(url, request), hs = new Headers(fwd.headers); hs.delete("x-chess-player"); if (pid) hs.set("x-chess-player", pid);
+      url.searchParams.set("room", code); return env.Chess.get(env.Chess.idFromName(code)).fetch(new Request(url, new Request(fwd, { headers: hs }))); }
+    // FOURTH & LONG (src/football/): eleven-a-side football against the computer in a headset or on a screen, its own page at /football, to anyone with the link; its bodies, surfaces and sounds are COLD BORE's, BALL's and SKIRMISH TABLE's own files
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/football") return page(env, url, "/football", request, "no-cache");
+    if (p === "/football/") return Response.redirect(url.origin + "/football" + url.search, 301);
+    // RING FIGHTER (src/box/): its own page at /box, to anyone with the link; a ring is the Box Durable Object, the public one or one by a name
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/box") return page(env, url, "/box", request, "no-cache");
+    if (p === "/box/") return Response.redirect(url.origin + "/box" + url.search, 301);
+    // SENSOR TAG (src/tag/): its own page at /tag, to anyone with the link; its one public room is the Tag Durable Object
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/tag") return page(env, url, "/tag", request, "no-cache");
+    if (p === "/tag/") return Response.redirect(url.origin + "/tag" + url.search, 301);
+    // THE MARKET IN MINIATURE (src/mini/): the section as a small model on a table, in passthrough or on a screen, its own page at /mini, to anyone with the link; its model under /mini-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mini") return page(env, url, "/mini", request, "no-cache");
+    if (p === "/mini/") return Response.redirect(url.origin + "/mini" + url.search, 301);
+    // BALL (src/ball/): its own page at /ball, to anyone with the link; its surfaces under /ball-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ball") return page(env, url, "/ball", request, "no-cache");
+    if (p === "/ball/") return Response.redirect(url.origin + "/ball" + url.search, 301);
     // AR DUEL (src/duel/): its own page at /duel, to anyone with the link; its pictures under /duel-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/duel") return page(env, url, "/duel", request, "no-cache");
     if (p === "/duel/") return Response.redirect(url.origin + "/duel" + url.search, 301);
+    // HALCYON 747 (src/plane/): a full-size 747-400 to walk through and fly, its own page at /plane, to anyone with the link; its surfaces, pictures and sounds under /plane-assets/ (owner, 29 Nov 2026: "serve the game from the site at /plane"; it led to his artifact)
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/plane") return page(env, url, "/plane", request, "no-cache");
+    if (p === "/plane/") return Response.redirect(url.origin + "/plane" + url.search, 301);
+    // WAR TABLE (src/war/): a 1995 strategy game on a table in your room, its own page at /war, to anyone with the link; its engine under /war-assets/ (the game's own data is the player's, kept in their browser, never here)
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/war") return page(env, url, "/war", request, "no-cache");
+    if (p === "/war/") return Response.redirect(url.origin + "/war" + url.search, 301);
+    // WAR TABLE's game data: parts of the freeware disc Electronic Arts gave away in 2007, passed on from the Internet Archive as they are asked for; nothing of it is kept here
+    if (request.method === "GET" && p === "/war/disc") {
+      const m = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get("range") || ""); if (!m || +m[2] < +m[1] || +m[2] - +m[1] >= 8 << 20) return new Response("a range of up to 8 MB", { status: 416 });
+      let r = null; try { r = await fetch("https://archive.org/download/gdi-95/GDI95.ISO", { headers: { range: m[0] } }); } catch (e) {}
+      if (!r || r.status !== 206) return new Response("not found", { status: 502 });
+      const out = new Response(r.body, { status: 206 }); for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) out.headers.set(k, v); }
+      out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "no-store"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    if ((request.method === "GET" || request.method === "HEAD") && WARA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", WART[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // GIANT (src/giant/): a test, its own page at /giant, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/giant") return page(env, url, "/giant", request, "no-cache");
+    if (p === "/giant/") return Response.redirect(url.origin + "/giant" + url.search, 301);
+    // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
+    if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // EMBERFALL (src/ember/): its own page at /ember, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
+    if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
+    // CINDERSTRIDE (src/mech/): mechs on a wide land in Cinderwatch's look, its own page at /mech, to anyone with the link; the other games' models, baked, under /mech-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech") return page(env, url, "/mech", request, "no-cache");
+    if (p === "/mech/") return Response.redirect(url.origin + "/mech" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech-assets/models.bin") {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
+    if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);
+    // TABLETOP FRONTLINE (src/frontline/): its own page at /frontline, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/frontline") return page(env, url, "/frontline", request, "no-cache");
+    if (p === "/frontline/") return Response.redirect(url.origin + "/frontline" + url.search, 301);
+    // SLOWFIRE DUEL (src/qzar/): its own page at /qzar, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/qzar") return page(env, url, "/qzar", request, "no-cache");
+    if (p === "/qzar/") return Response.redirect(url.origin + "/qzar" + url.search, 301);
+    // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
+    if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
+    // SODIUM RUSH (src/rush/): street racing on SODIUM LOOP's street, its own page at /rush, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/rush") return page(env, url, "/rush", request, "no-cache");
+    if (p === "/rush/") return Response.redirect(url.origin + "/rush" + url.search, 301);
+    // LIVING ROOM GRAND PRIX (src/race/): its own page at /race, to anyone with the link; its cars and sounds under /race-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/race") return page(env, url, "/race", request, "no-cache");
+    if (p === "/race/") return Response.redirect(url.origin + "/race" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && RACEA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", RACET[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    // SAVANO LANE NIGHT DRIVE (src/drive/): its own page at /drive, to anyone with the link; its map, cars, people, surfaces and sounds under /drive-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/drive") return page(env, url, "/drive", request, "no-cache");
+    if (p === "/drive/") return Response.redirect(url.origin + "/drive" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && DRIVEA.test(p)) {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || ""); let out;
+      if (rg && (rg[1] || rg[2]) && r.status === 200 && p.endsWith(".mp3") && request.method === "GET") {   // the assets binding sends the whole file: the radio's station is cut here, so it can start mid-song
+        const buf = await r.arrayBuffer(), n = buf.byteLength, a = rg[1] ? +rg[1] : Math.max(0, n - +rg[2]), b = rg[1] && rg[2] ? Math.min(n - 1, +rg[2]) : n - 1;
+        if (a > b || a >= n) return new Response(null, { status: 416, headers: { "content-range": "bytes */" + n } });
+        out = new Response(buf.slice(a, b + 1), { status: 206, headers: { "content-range": "bytes " + a + "-" + b + "/" + n, "accept-ranges": "bytes" } }); }
+      else { out = new Response(r.body, r); if (p.endsWith(".mp3")) out.headers.set("accept-ranges", "bytes"); } out.headers.set("content-type", DRIVET[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/grass" || p === "/grass/")) return Response.redirect("https://claude.ai/artifact/DgtShGVpUWjCPRxaqLofZE", 302);   // owner, 21 Nov 2026: /grass leads to his artifact
+    // DEAD END (src/hide/): its own page at /hide, to anyone with the link; its pictures, models and sounds under /hide-assets/; the thing's mind and voice (POST /hide/mind, /hide/say) to anyone who plays
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/hide") return page(env, url, "/hide", request, "no-cache");
+    if (p === "/hide/") return Response.redirect(url.origin + "/hide" + url.search, 301);
+    // DEAD END's thing thinks and speaks, for anyone who plays (owner, 14 Nov 2026): the mind (POST /hide/mind, Claude Haiku: where it looks next and what it says) and its voice (POST /hide/say, ElevenLabs: a line in a demon's voice). The day's count is the login's, or the address's for a visitor
+    if (request.method === "GET" && p === "/hide/keys") return new Response(JSON.stringify({ claude: !!env.ANTHROPIC_API_KEY, eleven: !!env.ELEVENLABS_API_KEY }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    if (request.method === "POST" && (p === "/hide/mind" || p === "/hide/say")) { if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
+      const id = await who(env, request, dev).catch(() => null), key = id || "ip:" + (request.headers.get("CF-Connecting-IP") || "?"); let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
+      if (p === "/hide/say") { const text = HIDE.line(body.text); if (!text) return json({ why: "nothing to say" }, 400); if (!env.ELEVENLABS_API_KEY) return json({ why: "the website has no ELEVENLABS_API_KEY secret yet" }, 501); if (tooMany("hidesay:" + key, 12)) return json({ why: "too much at once, wait a minute" }, 429);
+        try { const v = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + HIDE.VOICE + "?output_format=mp3_44100_64", { method: "POST", headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ text, model_id: "eleven_flash_v2_5", voice_settings: { stability: .35, similarity_boost: .8, speed: .85 } }) }); if (v.ok) return new Response(v.body, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } }); return json({ why: "the voice said " + v.status }, 502); } catch (e) { return json({ why: "the voice could not be reached" }, 502); } }
+      if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" }); if (tooMany("hide:" + key, 40)) return json({ why: "too much at once, wait a minute" }, 429);
+      const H = homeOf(env), out = await HIDE.think(env, { get: () => H.botGet("hide:" + key), put: v => H.botPut("hide:" + key, v) }, body); if (id && out && out.why === "nothing sensed") { const n = await H.nameGet(id).catch(() => ""); if (n) out.name = n; } return json(out); }
+    // DEAD END's log (worker/hide.js): every finished game is kept (Supabase hide_games, the service key), from anyone who played; the report only to an owner
+    if (request.method === "POST" && p === "/hide/log") { if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
+      if (tooMany("hlog:" + (request.headers.get("CF-Connecting-IP") || "local"), 8)) return json({ why: "too much at once" }, 429); const k = svc(env); if (!k) return json({ why: "no log yet" });
+      const raw = await request.text(); if (raw.length > 30000) return json({ why: "too long" }, 400); let b; try { b = JSON.parse(raw); } catch (e) { return json({ why: "not a game" }, 400); } if (!b || typeof b !== "object") return json({ why: "not a game" }, 400);
+      const id = await who(env, request, dev).catch(() => null), r = await fetch(env.SUPABASE_URL + "/rest/v1/hide_games", { method: "POST", headers: { ...k, "content-type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ player: id && /^[0-9a-f-]{36}$/.test(id) ? id : null, data: HIDE.row(b) }) }).catch(() => null);
+      return json({ ok: !!(r && r.ok) }); }
+    if (request.method === "GET" && p === "/hide/report") { const id = await who(env, request, dev); if (!id) return Response.redirect(url.origin + "/", 302); const ow = await owner(env, id, dev); if (ow !== true) return json({ why: "owners only" }, 403);
+      const r = await fetch(env.SUPABASE_URL + "/rest/v1/hide_games?select=at,data&order=at.desc&limit=2000", { headers: svc(env) }), rows = r.ok ? await r.json() : [], R = HIDE.report(rows);
+      return url.searchParams.get("json") ? json({ ...R.sum, games: R.games }) : new Response(R.html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
+    // EYES DOWN (src/zombie/): its own page at /zombie (also /eyes), to anyone with the link; its pictures and models under /zombie-assets/; the visitors' mind (POST /zombie/mind) and the night reached (POST /zombie/save) only to a login
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/zombie" || p === "/eyes")) return page(env, url, "/zombie", request, "no-cache");
+    if (p === "/zombie/" || p === "/eyes/") return Response.redirect(url.origin + "/zombie" + url.search, 301);
+    // RAMEN (src/sushi/): its own page at /ramen (/sushi, its old name, leads there), to anyone with the link; its people under /sushi-assets/; the customers' voices (POST /sushi/talk) only to a login
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ramen") return page(env, url, "/ramen", request, "no-cache");
+    if (p === "/ramen/" || p === "/sushi" || p === "/sushi/") return Response.redirect(url.origin + "/ramen" + url.search, 301);
+    if (request.method === "GET" && p === "/sushi/keys") return new Response(JSON.stringify({ claude: !!env.ANTHROPIC_API_KEY, eleven: !!env.ELEVENLABS_API_KEY, ai: !!env.AI }), { headers: { "content-type": "application/json", "cache-control": "no-store" } }); // which of the game's services the worker has been given: yes or no, never a value
+    // THE LAST CHANCE (src/saloon/): its own page at /wild (also /saloon), to anyone with the link; its surfaces, models and people under /saloon-assets/; the townspeople's voices (POST /saloon/talk) and the night reached (POST /saloon/save) only to a login
+    if ((request.method === "GET" || request.method === "HEAD") && (p === "/wild" || p === "/saloon")) return page(env, url, "/saloon", request, "no-cache");
+    if (request.method === "GET" && p === "/saloon/look") { const f = await postOf(env).getFile("saloon-look.json"); return f ? new Response(f.data, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : new Response(null, { status: 204 }); }   // the look the owner saved from the render inspector (POST /shared/saloon-look.json, his alone), to anyone who plays
+    if (p === "/wild/" || p === "/saloon/") return Response.redirect(url.origin + "/wild" + url.search, 301);
+    // MIDNIGHT CRUMBS (src/crumbs/): its own page at /crumbs, to anyone with the link; its regulars talk to a login through POST /crumbs/talk
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/crumbs") return page(env, url, "/crumbs", request, "no-cache");
+    if (p === "/crumbs/") return Response.redirect(url.origin + "/crumbs" + url.search, 301);
     // THE CANTINA (src/cantina/): its own page at /cantina, to anyone with the link; its models and pictures under /cantina-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cantina") return page(env, url, "/cantina", request, "no-cache");
     if ((request.method === "GET" || request.method === "HEAD") && GOLFA.test(p)) {
-      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
-      const out = new Response(r.body, r); out.headers.set("cache-control", "public, max-age=86400"); out.headers.set("x-robots-tag", "noindex"); return out; }
+      const r = await env.ASSETS.fetch(new Request(url.origin + p, request.headers.has("range") ? { headers: { range: request.headers.get("range") } } : {})); if (!r.ok) return new Response("not found", { status: 404 });
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || ""), size = +r.headers.get("content-length");
+      if (rg && r.status === 200 && p.endsWith(".mp4")) return ranged(r, rg, size > 0 ? size : null);   // a video seeks: the part asked for, cut from the whole
+      const out = new Response(r.body, r); out.headers.set("cache-control", "no-cache"); out.headers.set("x-robots-tag", "noindex"); return out; }   // asked again each time (a 304 when unchanged): the names stay the same across builds, so a day's keep served last build's files to the new page
     if (request.method === "GET" && p === "/sw.js") {
       if (!(await inside(env, request, dev))) return new Response("not found", { status: 404 });
       const out = await page(env, url, "/sw.js", request, "private, no-cache"); out.headers.set("content-type", "text/javascript; charset=utf-8"); return out; }
@@ -148,8 +351,12 @@ export default {
       return skyFeed(sky[1], request); }
     if (p.startsWith("/parties/")) return (await routePartykitRequest(request, env, {
       onBeforeConnect: async (req, { party, name }) => {
-        const room = party === "block" || party === "jam" ? ROOM.test(name) : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI
+        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
         if (!room || (request.headers.get("Origin") !== url.origin && !dev)) return new Response("not found", { status: 404 });
+        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
+        if (party === "box") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // RING FIGHTER's rings: to anyone with the link, like its page
+        if (party === "crumbs") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // MIDNIGHT CRUMBS' houses: to anyone with the link, like its page
+        if (party === "drive") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // the drive's rooms: to anyone with the link, like its page
         if (party === "jam") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // STADIUM JAM's rooms: to anyone with the link, like its page
         const id = await who(env, request, dev); if (!id) return new Response("login", { status: 401 });
         const r = new Request(req); r.headers.set("x-tsfm-id", id); r.headers.set("x-partykit-room", name); if (dev) r.headers.set("x-tsfm-dev", "1"); return r; },
@@ -169,12 +376,44 @@ export default {
       const id = await who(env, request, dev); if (!id) return json({ why: "login" }, 401); if (!env.AI) return json({ why: "the website has no AI binding yet" }); if (tooMany("hear:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
       const buf = await request.arrayBuffer(); if (!buf.byteLength || buf.byteLength > 2 << 20) return json({ why: "too long, say it shorter" }, 400);
       try { const r = await env.AI.run("@cf/openai/whisper", { audio: [...new Uint8Array(buf)] }); return json({ text: String((r && r.text) || "").trim().slice(0, 400) }); } catch (e) { return json({ why: "it could not be made out" }); } }
-    if (request.method === "POST" && (p === "/post" || p === "/admin" || p === "/home" || p === "/owned" || p === "/name" || p === "/scores" || p === "/art" || p === "/orchard" || p === "/bot" || p === "/holmes" || p === "/cantina/talk")) {
+    if (request.method === "POST" && (p === "/post" || p === "/admin" || p === "/home" || p === "/owned" || p === "/name" || p === "/scores" || p === "/art" || p === "/orchard" || p === "/bot" || p === "/holmes" || p === "/cantina/talk" || p === "/crumbs/talk" || p === "/sushi/talk" || p === "/sushi/say" || p === "/sushi/report" || p === "/crumbs/report" || p === "/tank/report" || p === "/sushi/log" || p === "/sushi/save" || p === "/sushi/load" || p === "/zombie/mind" || p === "/zombie/save" || p === "/saloon/talk" || p === "/saloon/save" || p === "/drums/talk" || p === "/drums/save" || p === "/drums/load")) {
       if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
       const id = await who(env, request, dev); if (!id) return json({ why: "login" }, 401);
       let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
       // a player's flying bot asks its mind (worker/flybot.js): the answer to say aloud; its memory and the day's count are the player's, in Home
       // a regular of THE CANTINA answers a visitor (worker/cantina.js); what the two have said is the visitor's, kept beside their bot's, and the day's count is one for the whole bar
+      // a bug report from inside YATAI '86: a picture, what was said (written down here) and the game's state, into the owners' queue beside the market's reports; HULL DOWN sends its pictures the same way (/tank/report)
+      if (p === "/sushi/log") { if (!UUID.test(id)) return json({ why: "login" }, 401); if (tooMany("slog:" + id, 20)) return json({ why: "too much at once" }, 429); if (!env.SUPABASE_SERVICE_KEY) return json({ why: "no service key" }, 501); // YATAI '86: everything said at the cart, kept for the owner to read back (Supabase sushi_talk)
+        const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 60).map(l => { const o = {}; for (const k of ["at", "gt", "seats", "who", "to", "kind", "text", "heard", "live", "voice", "thinkMs", "voiceMs", "secs", "dropped", "cut", "problem"]) { const x = l && l[k]; if (typeof x === "string") o[k] = word(x, 260); else if (typeof x === "number" || typeof x === "boolean") o[k] = x; } return o; }); if (!lines.length) return json({ ok: true });
+        const r = await fetch(env.SUPABASE_URL + "/rest/v1/sushi_talk", { method: "POST", headers: { ...svc(env), "content-type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ player: id, sid: word(body.sid, 40), lines }) }).catch(() => null); return json(r && r.ok ? { ok: true } : { why: "not kept" }, r && r.ok ? 200 : 502); }
+      if (p === "/sushi/report" || p === "/crumbs/report" || p === "/tank/report") { const CR = p === "/crumbs/report", tk = p === "/tank/report"; if (!UUID.test(id)) return json({ why: "login" }, 401); if (tooMany("rep:" + id, 6)) return json({ why: "too many at once, wait a minute" }, 429);
+        const jpg = typeof body.jpg === "string" && body.jpg.startsWith("data:image/jpeg;base64,") && body.jpg.length < 900000 ? body.jpg : "", audio = typeof body.audio === "string" && body.audio.length < 700000 && /^[A-Za-z0-9+/=]*$/.test(body.audio) ? body.audio : "";
+        let said = ""; if (audio && env.AI) { try { const r = await env.AI.run("@cf/openai/whisper", { audio: [...Uint8Array.from(atob(audio), ch => ch.charCodeAt(0))] }); said = String((r && r.text) || "").trim().slice(0, 600); if (/^(\W*(thank you( very much)?|thanks for watching|you|bye)\W*)+$/i.test(said)) said = ""; } catch (e) { } }   // what the speech model makes of silence is not words
+        let ctx = {}; try { const c = JSON.stringify(body.context || {}); if (c.length < 4000) ctx = JSON.parse(c); } catch (e) { }
+        const rid = crypto.randomUUID(), h = { ...svc(env), "content-type": "application/json", Prefer: "return=minimal" };
+        const r1 = await fetch(env.SUPABASE_URL + "/rest/v1/bug_reports", { method: "POST", headers: h, body: JSON.stringify({ id: rid, player: id, body: (tk ? "[HULL DOWN] " : CR ? "[MIDNIGHT CRUMBS] " : ctx.game === "drums" ? "[THE GARAGE] " : "[YATAI '86] ") + (said || (CR || tk ? "(a picture from the game)" : ctx.game === "drums" ? "a picture from the kit" : "(no words heard)")), context: { game: "sushi", ...ctx, ...(tk ? { game: "tank" } : {}), ...(CR ? { game: "crumbs" } : {}), ...(audio ? { audio: "data:" + (word(body.mime, 40) || "audio/webm") + ";base64," + audio } : {}) }, shots: jpg ? 1 : 0 }) }).catch(() => null);
+        if (r1 && r1.ok && jpg) await fetch(env.SUPABASE_URL + "/rest/v1/bug_shots", { method: "POST", headers: h, body: JSON.stringify({ report: rid, player: id, jpg }) }).catch(() => null);
+        return json({ ok: !!(r1 && r1.ok), said }); }
+      // a patron's line said aloud (Workers AI, the AI binding): the page plays it from their seat
+      if (p === "/sushi/say") { if (!env.AI && !env.ELEVENLABS_API_KEY) return json({ why: "the website has no AI binding yet" }, 501); if (tooMany("say:" + id, 30)) return json({ why: "too much at once, wait a minute" }, 429);
+        const text = word(body.text, 240); if (!text) return json({ why: "nothing to say" }, 400);
+        const SPK = ["orion", "perseus", "orpheus", "helios", "zeus", "arcas", "angus", "luna", "stella", "hera", "asteria", "athena"], spk = SPK.includes(body.speaker) ? body.speaker : "orion";
+        if (env.ELEVENLABS_API_KEY) { const EL = { orion: "CwhRBWXzGAHq8TQ4Fs17", perseus: "iP95p4xoKVk53GoZ742B", orpheus: "bIHbv24MWmeRgasZH58o", arcas: "cjVigY5qzO86Huf0OWal", zeus: "4vNbGJTjRuBObQgnJZio", angus: "IKne3meq5aSn9XLyUdCD", helios: "CwhRBWXzGAHq8TQ4Fs17", asteria: "cgSgspJ2msm6clMCkdW9", luna: "rwDJofyi5zcfK5WOmfb4", stella: "xd8j2LFPw16XKmJ5qeBK", hera: "VmWxtEYGgb6QIzh7Bnik", athena: "KHDywVwjZ97ShJLe4NCr" }; // ElevenLabs, once the owner has put his key on the worker: the same people, its voices
+          const NY = { orion: "OBLxU3DhFiBOh33EeRvi", perseus: "SZGxn2RdlB51rqi1Oaqp", orpheus: "OUMCtiPJh3qF3pL2iWeJ", helios: "zWoalRDt5TZrmW4ROIA7", zeus: "bRlp5mUWs01wX4H4oW4X", arcas: "qZD4lsr8kIiotITUSBmL", angus: "ICwKbPHDHAM3eal5tHEZ", luna: "2bk7ULW9HfwvcIbMWod0", stella: "DZ2ULBbuhpX6zJYCQic4", hera: "C3x1TEM7scV4p2AXJyrp", asteria: "oWjuL7HSoaEJRMDMP3HD", athena: "6ho9AoOwAU5MmduUDlKe" };   // New Yorkers from ElevenLabs' library: Brooklyn, Queens, Dominican, Latina, an old-timer (RAMEN's block, 1985)
+          let bad = 0; // raw 24 kHz samples streamed as they are made, so the page starts playing before the line is finished
+          const say = (id, kind) => fetch("https://api.elevenlabs.io/v1/text-to-speech/" + id + "/stream?output_format=pcm_24000", { method: "POST", headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" }, body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true } }) }).then((v) => v.ok ? new Response(v.body, { headers: { "content-type": "audio/pcm", "x-rate": "24000", "cache-control": "no-store", "x-voice": kind } }) : (bad = v.status, v.body && v.body.cancel(), null)).catch(() => null);
+          const ny = NY[spk] && body.pin !== "stock" && !(SAYNO.get(NY[spk]) > Date.now()) ? await say(NY[spk], "eleven-ny") : null; if (ny) return ny; if (NY[spk] && bad >= 400 && bad < 500 && bad !== 429) SAYNO.set(NY[spk], Date.now() + 3600e3);   // a voice the account cannot use is let be for an hour; a person keeps the voice they started the night with
+          const st = await say(EL[spk], "eleven"); if (st) return st; }
+        try { const v = await env.AI.run("@cf/deepgram/aura-1", { text, speaker: spk, encoding: "mp3" }, { returnRawResponse: true }); if (v && v.ok) return new Response(v.body, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } }); } catch (e) { } // a natural voice of their own; the plain one below if it fails
+        try { const r = await env.AI.run("@cf/myshell-ai/melotts", { prompt: text, lang: "en" }), a = r && r.audio; if (typeof a !== "string" || !a) return json({ why: "no voice came" }, 502);
+          return new Response(Uint8Array.from(atob(a), ch => ch.charCodeAt(0)), { headers: { "content-type": "audio/mpeg", "cache-control": "no-store", "x-voice": "plain" } }); } catch (e) { return json({ why: "the voice could not be made" }, 502); } }
+      // a customer at YATAI '86's cart says a line (worker/sushi.js); the day's count is the player's, in Home
+      if (p === "/sushi/talk") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
+        if (tooMany("sushi:" + id, 20)) return json({ why: "too much at once, wait a minute" }, 429);
+        const H = homeOf(env), k = id + "~sushi", day = new Date().toISOString().slice(0, 10), D = (await H.botGet(k)) || {}, max = (+env.BOT_DAILY || FLYBOT.DAY) * 2;
+        if (D.day === day && D.n >= max) return json({ why: "the cart has talked enough for one day; come back tomorrow" });
+        const out = await SUSHI.ask(env, body); if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 });
+        return json(out); }
       if (p === "/cantina/talk") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
         const c = word(body.who, 24); if (!CANTINA.has(c)) return json({ why: "nobody by that name here" }, 400);
         if (tooMany("bot:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
@@ -183,9 +422,45 @@ export default {
         const out = await CANTINA.MINDS[c].ask(env, { get: () => H.botGet(k + "~" + c), put: v => H.botPut(k + "~" + c, v) }, { say: body.say, state: body.state, name: await H.nameGet(id) });
         if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 });
         return json(out); }
+      // a neighbour of THE GARAGE answers the drummer (worker/drums.js); what the two have said is the player's, kept beside their bot's; how they stand is the player's too
+      if (p === "/drums/talk") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
+        const c = word(body.who, 24); if (!DRUMS.has(c)) return json({ why: "nobody by that name here" }, 400);
+        if (tooMany("bot:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
+        const H = homeOf(env), k = id + "~drums", day = new Date().toISOString().slice(0, 10), D = (await H.botGet(k)) || {}, max = (+env.BOT_DAILY || FLYBOT.DAY) * 2;
+        if (D.day === day && D.n >= max) return json({ why: "the street has talked enough for one day; come back tomorrow" });
+        const out = await DRUMS.MINDS[c].ask(env, { get: () => H.botGet(k + "~" + c), put: v => H.botPut(k + "~" + c, v) }, { say: body.say, state: body.state, name: await H.nameGet(id) });
+        if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 });
+        return json(out); }
+      if (p === "/drums/save") { const H = homeOf(env); return json(await DRUMS.save({ put: v => H.botPut("drums-street:" + id, v) }, body)); }
+      if (p === "/drums/load") { const H = homeOf(env); return json(await DRUMS.load({ get: () => H.botGet("drums-street:" + id) })); }
+      // a regular of MIDNIGHT CRUMBS answers the cook (worker/crumbs.js); what the two have said is the player's, kept beside their bot's; the day's count is one for the whole counter
+      if (p === "/crumbs/talk") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
+        const c = word(body.who, 24); if (!CRUMBS.has(c)) return json({ why: "nobody by that name here" }, 400);
+        if (tooMany("bot:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
+        const H = homeOf(env), k = id + "~crumbs", day = new Date().toISOString().slice(0, 10), D = (await H.botGet(k)) || {}, max = +env.BOT_DAILY || FLYBOT.DAY;
+        if (D.day === day && D.n >= max) return json({ why: "the counter has talked enough for one night; come back tomorrow" });
+        const past = (await H.botGet(k + "~" + c)) || {}, ago = past.day ? Math.round((Date.parse(day) - Date.parse(past.day)) / 864e5) : -1, talks = past.all | 0;   // what this one remembers of the cook: when they last spoke, how often
+        const seen = ago < 0 ? "you have never spoken with this cook before" : (ago === 0 ? "you already spoke with the cook earlier tonight" : "you last spoke with the cook " + ago + (ago === 1 ? " night" : " nights") + " ago") + ", " + talks + " talks in all";
+        const out = await CRUMBS.MINDS[c].ask(env, { get: () => H.botGet(k + "~" + c), put: v => H.botPut(k + "~" + c, { ...v, all: talks + 1 }) }, { say: body.say, state: String(body.state || "").slice(0, 480) + ", " + seen, name: await H.nameGet(id) });
+        if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 });
+        return json(out); }
       if (p === "/bot") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
         if (tooMany("bot:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
         const H = homeOf(env); return json(await BOTMIND.ask(env, { get: () => H.botGet(id), put: v => H.botPut(id, v) }, { say: body.say, state: body.state, name: await H.nameGet(id) })); }
+      // EYES DOWN's visitors think (worker/zombie.js): where each waits next and how it tests; the day's count and the night reached are the player's, in Home
+      if (p === "/zombie/mind") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
+        if (tooMany("zombie:" + id, 40)) return json({ why: "too much at once, wait a minute" }, 429);
+        const H = homeOf(env); return json(await ZOMBIE.think(env, { get: () => H.botGet("zombie:" + id), put: v => H.botPut("zombie:" + id, v) }, body)); }
+      // a townsperson of THE LAST CHANCE says a line (worker/saloon.js); the day's count is the player's, in Home
+      if (p === "/saloon/talk") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
+        if (tooMany("saloon:" + id, 30)) return json({ why: "too much at once, wait a minute" }, 429);
+        const H = homeOf(env), k = id + "~saloon", day = new Date().toISOString().slice(0, 10), D = (await H.botGet(k)) || {}, max = (+env.BOT_DAILY || FLYBOT.DAY) * 4;
+        if (D.day === day && D.n >= max) return json({ why: "they have said all they will today" });
+        const out = await SALOON.ask(env, body); if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 }); return json(out); }
+      if (p === "/saloon/save") { const H = homeOf(env); return json(await SALOON.save({ put: v => H.botPut("saloon-night:" + id, v) }, body)); }
+      // RAMEN across days (worker/ramen.js): a login's run, kept in Home, written at dawn and after a purchase, read when the page opens
+      if (p === "/sushi/save" || p === "/sushi/load") { if (tooMany("rsave:" + id, 30)) return json({ why: "too much at once, wait a minute" }, 429); const H = homeOf(env), st = { get: () => H.botGet("ramen-run:" + id), put: v => H.botPut("ramen-run:" + id, v) }; return json(p === "/sushi/save" ? await RAMEN.save(st, body) : await RAMEN.load(st)); }
+      if (p === "/zombie/save") { const H = homeOf(env); return json(await ZOMBIE.save({ get: () => H.botGet("zombie-night:" + id), put: v => H.botPut("zombie-night:" + id, v) }, body)); }
       // Holmes has left the book (worker/holmes.js): what happens, who answers, where the story stands; the day's count is the player's, in Home
       if (p === "/holmes") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
         if (tooMany("holmes:" + id, 20)) return json({ why: "too much at once, wait a minute" }, 429);
@@ -270,6 +545,14 @@ async function bookText(id) {
     "https://mirror.cs.odu.edu/gutenberg/" + d + "/" + id + "-0.txt", "https://mirror.cs.odu.edu/gutenberg/" + d + "/" + id + ".txt"]) {
     try { const r = await fetch(u, { cf: { cacheTtl: 2592000, cacheEverything: true } }); if (r.ok) return { ok: true, body: r.body }; why.push(new URL(u).host + " " + r.status); } catch (e) { why.push(new URL(u).host + " failed"); } }
   return { ok: false, why: why.join(", ") };
+}
+// the bytes a=..b of a whole response, as a 206
+async function ranged(r, rg, size) {
+  let body = r.body; if (!size) { const buf = await r.arrayBuffer(); size = buf.byteLength; body = new Blob([buf]).stream(); }
+  let a = rg[1] === "" ? size - +rg[2] : +rg[1], b = rg[1] === "" || rg[2] === "" ? size - 1 : Math.min(+rg[2], size - 1); a = Math.max(0, a);
+  if (a > b || a >= size) { body && body.cancel(); return new Response(null, { status: 416, headers: { "content-range": "bytes */" + size } }); }
+  let at = 0; const cut = new TransformStream({ transform(ch, c) { const s = at, e = at + ch.byteLength; at = e; if (e <= a || s > b) return; c.enqueue(ch.subarray(Math.max(0, a - s), Math.min(ch.byteLength, b + 1 - s))); } });
+  return new Response(body.pipeThrough(cut), { status: 206, headers: { "content-type": "video/mp4", "content-range": "bytes " + a + "-" + b + "/" + size, "content-length": String(b - a + 1), "accept-ranges": "bytes", "cache-control": "public, max-age=86400", "x-robots-tag": "noindex" } });
 }
 // the films kept in R2: served with ranges (a video seeks); null when there is no bucket or no copy, and the Internet Archive serves it
 async function filmR2(env, key, request) {
@@ -398,9 +681,10 @@ export class Block extends Server {
     catch (e) { console.error("folk alarm", e); }
     await this.ctx.storage.setAlarm(now + (n ? 1000 : 10000)); }   // (set again whatever happened: the walks never stop)
   async onConnect(c, ctx) {
-    const id = ctx.request.headers.get("x-tsfm-id") || ""; if (!id) return c.close(4001, "login");
+    const base = ctx.request.headers.get("x-tsfm-id") || ""; if (!base) return c.close(4001, "login"); let cart = false; try { cart = new URL(ctx.request.url).searchParams.get("cart") === "1"; } catch (e) {}
+    const id = cart ? base + "~cart" : base;   // the ramen cart's cook is a presence of their own, so one tenant can cook in one window and stand at the cart in another
     for (const o of this.getConnections()) if (o.id !== c.id && o.state && o.state.id === id) o.close(4000, "joined again");
-    c.setState({ id, name: "", look: "", at: null }); this.playIn(id); if (ctx.request.headers.get("x-tsfm-dev") === "1") (this.dev || (this.dev = new Set())).add(c.id);
+    c.setState({ id, name: "", look: "", at: null }); if (!cart) this.playIn(id); if (ctx.request.headers.get("x-tsfm-dev") === "1") (this.dev || (this.dev = new Set())).add(c.id);
     const F = await this.folk(), MS = await this.mobs();
     c.send(JSON.stringify({ t: "hi", mv: MS.g ? MS.g.v : "", you: id, all: this.roster().filter(p => p.id !== id), world: { ...(await this.world()), ...this.drops(this.W) }, cars: Object.fromEntries(this.cars || []), folk: FOLKSIM.snap(F), fv: F.g ? F.g.v : "", fc: F.cast ? F.cast.v + ":" + Object.keys(F.cast.keys || {}).length : "" }));
     c.send(JSON.stringify({ t: "puts", all: this.puts() })); c.send(JSON.stringify({ t: "dm", d: MS.dm || null }));
@@ -511,7 +795,7 @@ export class Block extends Server {
   near(s, to, r) { if (!s.at) return null; for (const o of this.getConnections()) if (o.state && o.state.id === to) { const a = o.state.at;
       return a && a[4] === s.at[4] && a[5] === s.at[5] && Math.hypot(a[0] - s.at[0], a[1] - s.at[1]) < r ? o : null; } return null; }
   onMessage(c, raw) {
-    const s = c.state; if (!s || typeof raw !== "string" || raw.length > (raw.startsWith('{"t":"folk"') ? 400000 : raw.startsWith('{"t":"mobgrid"') || raw.startsWith('{"t":"dmset"') ? 200000 : raw.startsWith('{"t":"rtc"') ? 12000 : 2500)) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const s = c.state; if (!s || typeof raw !== "string" || raw.length > (raw.startsWith('{"t":"folk"') ? 400000 : raw.startsWith('{"t":"mobgrid"') || raw.startsWith('{"t":"dmset"') ? 200000 : raw.startsWith('{"t":"rtc"') || raw.startsWith('{"t":"yt"') ? 12000 : 2500)) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0, at: {} }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 60) return;
     const gap = { bu: 25, hit: 90, grab: 200, drop: 200, toss: 200, free: 200, parried: 250, say: 400, aim: 120, swing: 150, kite: 200, sky: 200, skyw: 100, ride: 300, car: 300, curse: 1500, puff: 800, drone: 3000, ps: 150, fish: 200, craft: 150, world: 120, puts: 1000, lives: 3000, met: 1000, tr: 100, gtr: 25, ins: 20, jug: 200, mobgrid: 3000, dmset: 3000, breakout: 5000, mobhit: 60, mobpar: 200, vr: 60, tv: 200, body: 1000, st: 150, jet: 150, zap: 120, arm: 40, mobtame: 1000, tame: 500, bowl: 80 }[m.t]; if (gap) { if (now - (rl.at[m.t] || 0) < gap) return; rl.at[m.t] = now; }
     if (m.t === "bye") { this.onClose(c); c.setState({ ...s, id: "" }); try { c.close(1000, "bye"); } catch (e) {} return; }   // leaving: out for everyone now, not when the socket times out
@@ -664,6 +948,12 @@ export class Block extends Server {
       if (!x) return; if (!o) { if (!x.bye) c.send(JSON.stringify({ t: "rtc", from: to, d: { bye: 1 } })); return; } o.send(JSON.stringify({ t: "rtc", from: s.id, d: x }));
     } else if (m.t === "bu") {   // BOARDED UP (src/holo/boarded.js): one player's game traffic handed to their partner in the same room
       const to = word(m.to, 64), d = m.d; if (!to || to === s.id || !d || typeof d !== "object") return; const o = this.near(s, to, 60); if (o) o.send(JSON.stringify({ t: "bu", from: s.id, d }));
+    } else if (m.t === "yt") {   // the ramen cart (src/sushi/live.js through the holodeck's shell): what its cook is doing, to everyone else in the section, a few times a second
+      if (m.d && (m.d.a || m.d.b && !Array.isArray(m.d.b)) && typeof (m.d.a || m.d.b) === "object") { const now = Date.now(), lane = m.d.a ? "a" : "b"; if (lane === "b" && now - (c.ytB || 0) < 60) return; const j = JSON.stringify({ t: "yt", from: s.id, d: lane === "a" ? { a: m.d.a } : { b: m.d.b } }); if (j.length > 12000) return; if (lane === "b") c.ytB = now; for (const o of this.getConnections()) if (o !== c && o.state && (String(o.state.id || "").endsWith("~cart") || o.state.at && o.state.at[5] === "alley")) o.send(j); return; }   // a tenant's own figure (a) and its pose (b), to the ramen carts' cooks and whoever walks their alley (a cart's own state has its burners as b, a list: that goes to everyone)
+      if (m.d && m.d.w && typeof m.d.w === "object" && !Array.isArray(m.d.w)) { const now = Date.now(); if (now - (c.ytW || 0) < 80) return; const j = JSON.stringify({ t: "yt", from: s.id, d: { w: m.d.w } }); if (j.length > 8000) return; c.ytW = now; for (const o of this.getConnections()) if (o !== c && o.state && (String(o.state.id || "").endsWith("~cart") || o.state.at && o.state.at[5] === "alley")) o.send(j); return; }   // the alley's people (src/sushi/share.js): where each is and what they do, from the page that runs them, ten times a second
+      if (m.d && m.d.i && typeof m.d.i === "object") { const now = Date.now(); if (now - (c.ytI || 0) < 90) return; const j = JSON.stringify({ t: "yt", from: s.id, d: { i: m.d.i } }); if (j.length > 12000) return; c.ytI = now; for (const o of this.getConnections()) if (o !== c && o.state && o.state.at && o.state.at[5] === "alley") o.send(j); return; }   // the cart's things themselves, only to who is in the alley
+      const d = m.d, now = Date.now(), ev = d && (d.e || d.g && !d.g.p); if (!d || typeof d !== "object" || now - ((ev ? c.ytE : c.ytT) || 0) < (ev ? 40 : 150)) return; const j = JSON.stringify({ t: "yt", from: s.id, d }); if (j.length > 3000) return; if (ev) c.ytE = now; else c.ytT = now;   // (a happening, such as an order or a tenant sitting down, is not held up behind the steady word of the cart's state or of where a tenant stands)
+      for (const o of this.getConnections()) if (o !== c && o.state) o.send(j);
     } else if (m.t === "pm" && s.name) {   // a message to one player in this section (the paper doll's MESSAGE)
       const to = word(m.to, 64), text = word(m.text, 200); if (!to || to === s.id || !text) return;
       if (!this.hand(to, { t: "pm", from: s.id, name: s.name, text })) c.send(JSON.stringify({ t: "pm", op: "gone", from: to }));
@@ -932,6 +1222,144 @@ export class Dish extends Server {
 }
 
 // letters from the market: kept here (no Supabase table needed), shown to the player when they next open the game
+// LASER TAG's room: the one public game, two players; it gives each a pack (RED, GREEN) and passes poses, pack states, shots and tags on to the other (worker/laser.js says what passes)
+export class Laser extends Server {
+  static options = { hibernate: false };
+  get R() { return LASER; }
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 1024) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 120) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= this.R.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: this.R.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = this.R.clean(m); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+// RING FIGHTER's ring: two fighters and spectators; the health, each hit, the knockout and the next round are judged here (worker/box.js)
+export class Box extends Server {
+  static options = { hibernate: false };
+  ring = new BOX.Ring((m, to, not) => { const s = JSON.stringify(m); if (to) { const c = this.getConnection(to); if (c) c.send(s); } else this.broadcast(s, not ? [not] : []); });
+  onConnect(c) { this.ring.join(c.id, this.name); }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 1024) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 120) return;
+    this.ring.message(c.id, m); }
+  onClose(c) { this.ring.leave(c.id); }
+  onError(c) { this.ring.leave(c.id); }
+}
+// SKIRMISH TABLE's match: one room by its four-letter code, two seats and spectators; every move is judged here by the game's rules and the state sent to all (worker/chess.js), kept so a seat can come back
+export class Chess extends DurableObject {
+  get turnSeconds() { return +this.env.CHESS_TURN_SECONDS || 0; }   // only the check sets it (its software-drawn pages are slower than a turn)
+  constructor(ctx, env) { super(ctx, env); this.room = null; this.match = new CHESS.Match(this);
+    ctx.blockConcurrencyWhile(async () => { this.room = (await ctx.storage.get("room")) || null; if (this.room && !CHESS.G.MAPS[this.room.state.map]) this.room = null; }); }   // a room kept from a battlefield since set aside is let go
+  save() { this.ctx.storage.put("room", this.room); this.ctx.storage.setAlarm(Date.now() + CHESS.IDLE_MS); }
+  store(pid) { const H = homeOf(this.env); return { get: () => H.botGet("chess:" + pid), put: v => H.botPut("chess:" + pid, v) }; }
+  async alarm() { if (this.match.sockets.size) { this.ctx.storage.setAlarm(Date.now() + CHESS.IDLE_MS); return; } this.room = null; await this.ctx.storage.deleteAll(); }
+  async fetch(req) {
+    const code = new URL(req.url).searchParams.get("room"), [client, server] = Object.values(new WebSocketPair()); server.accept(); this.match.open(server, req.headers.get("x-chess-player") || "");
+    server.addEventListener("message", e => { Promise.resolve().then(() => this.match.message(server, code, e.data)).catch(err => console.error(err)); });
+    const gone = () => this.match.gone(server); server.addEventListener("close", gone); server.addEventListener("error", gone);
+    return new Response(null, { status: 101, webSocket: client }); }
+}
+
+// SENSOR TAG's room: the same relay as LASER TAG's, with its own filter (worker/tag.js)
+export class Tag extends Laser { get R() { return TAG; } }
+// BALL's court: the one public room, eight players; it passes each one's pose on, keeps the court's settings for whoever comes next, and judges HORSE (worker/ball.js)
+export class Ball extends Server {
+  static options = { hibernate: false };
+  world = null; g = null;
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  all(msg) { for (const o of this.getConnections()) if (o.state) o.send(msg); }
+  sync() { this.all(JSON.stringify({ t: "horse", g: this.g })); }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 1024) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 60) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id); if (!peers.length) { this.world = null; this.g = null; }
+      if (peers.length >= BALL.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: BALL.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers, world: this.world, g: this.g })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state || !m) return; if (BALL.tick(this.g, now)) this.sync();
+    if (m.t === "horse") {
+      if (m.a === "start") { if (this.g && this.g.on) return; const ids = this.peers().sort((a, b) => a.slot - b.slot).map(q => q.id), g = BALL.start(ids, now); if (!g) return c.send('{"t":"alone"}'); this.g = g; return this.sync(); }
+      if (m.a === "stop") { if (this.g && this.g.on) { this.g.on = false; this.g.win = null; this.g.n++; this.sync(); } return; }
+      if (m.a === "shot" && typeof m.x === "number" && typeof m.z === "number" && BALL.shot(this.g, c.id, !!m.made, m.x, m.z, now)) this.sync();
+      return; }
+    const out = BALL.clean(m); if (!out) return; if (out.t === "world") { const { t, ...w } = out; this.world = w; }
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (!c.state) return; this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); if (BALL.leave(this.g, c.id, Date.now())) this.sync(); }
+  onError(c) { this.onClose(c); }
+}
+
+// SPACE FLEET's room: the one public battle, two players; the first in is the host, whose pictures of the battle go to the other, whose orders come back (worker/space.js says what passes)
+export class Space extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 12000) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= SPACE.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: SPACE.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = SPACE.clean(m, c.state.slot); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+// SPACE ACES' fight: the one public room, eight pilots; whoever has been in longest runs it and its state is passed to the rest, whose own ships' poses are passed back (worker/dogfight.js says what passes)
+export class Dogfight extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 12000) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= DOG.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: DOG.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = DOG.clean(m); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+// FOURTH & LONG's field: the one public game, two players; the first in runs it and its state is passed to the second, whose moves are passed back (worker/football.js says what passes)
+export class Football extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 12000) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= FOOT.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: FOOT.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = FOOT.clean(m, c.state.slot); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+
+// HULL DOWN's room: the one public lobby, four players; the first one in runs the mission for the rest, and it passes each tank's pose, shots and hits on to the others (worker/tank.js says what passes)
+export class Tank extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 4096) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 90) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= TANK.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: TANK.slot(peers.map(q => q.slot)) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = TANK.clean(m); if (!out) return;
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+
 // STADIUM JAM's stage: one per room code, eight players at most; it keeps who plays what and passes each pose and note on to the others (worker/jam.js says what passes)
 export class Jam extends Server {
   static options = { hibernate: false };
@@ -945,6 +1373,49 @@ export class Jam extends Server {
       c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, room: this.name, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
     if (!c.state) return; const out = JAM.clean(m, c.state); if (!out) return;
     if (out.t === "state") c.setState({ ...c.state, inst: out.inst, tone: out.tone, ky: out.ky });
+    out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
+}
+
+// SAVANO LANE NIGHT DRIVE's roads: one per room code; it passes each driver's state and events to the others and says who sits where (worker/drive.js)
+export class Drive extends Server {
+  static options = { hibernate: false };
+  n = 0; seats = {};
+  all(msg, not) { for (const o of this.getConnections()) if (o.state && o !== not) o.send(msg); }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 4096) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 80) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = [...this.getConnections()].filter(o => o.state);
+      if (peers.length >= DRIVE.MAX) return c.close(4002, "full");
+      const st = { id: ++this.n, slot: DRIVE.slot(peers.map(q => q.state.slot)), name: DRIVE.name(m.name), color: DRIVE.color(m.color) }; c.setState(st); this.seats[st.id] = [null, null, null, null];
+      c.send(JSON.stringify({ t: "welcome", id: st.id, slot: st.slot, now, players: peers.map(q => ({ ...q.state, state: q.last || null })), seats: this.seats }));
+      return this.all(JSON.stringify({ t: "joined", ...st }), c); }
+    if (!c.state || !m) return; const id = c.state.id;
+    if (m.t === "s") { if (!m.s || typeof m.s !== "object") return; c.last = m.s; return this.all(JSON.stringify({ t: "s", id, s: m.s, ts: now }), c); }
+    if (m.t === "ping") return c.send(JSON.stringify({ t: "pong", c: m.c, now }));
+    if (m.t === "sit") { const ok = DRIVE.sit(this.seats, id, m.car, m.seat); return this.all(JSON.stringify({ t: "seats", seats: this.seats, req: m.req, by: id, ok })); }
+    if (m.t === "ev") return this.all(JSON.stringify({ t: "ev", id, e: m.e }), c); }
+  onClose(c) { if (!c.state) return; const id = c.state.id; c.setState(null); delete this.seats[id];
+    for (const k in this.seats) for (let i = 0; i < 4; i++) if (this.seats[k][i] === id) this.seats[k][i] = null;
+    this.all(JSON.stringify({ t: "left", id, seats: this.seats })); }
+  onError(c) { this.onClose(c); }
+}
+
+// MIDNIGHT CRUMBS' houses: up to four mice in a room, each told the others' poses and tips; the first in picks the night (worker/crumbs.js)
+export class Crumbs extends Server {
+  static options = { hibernate: false };
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, ...o.state }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 1024) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    const R = CRUMBS.ROOMS;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= R.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const st = { slot: R.slot(peers.map(q => q.slot)), name: R.name(m.name) }; c.setState(st);
+      c.send(JSON.stringify({ t: "welcome", id: c.id, slot: st.slot, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, ...st }), [c.id]); }
+    if (!c.state) return; const out = R.clean(m); if (!out) return;
+    if (out.t === "start" && this.peers(c.id).some(q => q.slot < c.state.slot)) return;   // only the first mouse in opens a night
     out.id = c.id; this.broadcast(JSON.stringify(out), [c.id]); }
   onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
   onError(c) { this.onClose(c); }
@@ -1082,4 +1553,21 @@ export class Home extends DurableObject {
   artOff(k) { this.artT(); const r = this.sql.exec("select who from art where id = ? limit 1", k).toArray()[0]; if (!r) return false;
     this.ctx.storage.transactionSync(() => { this.sql.exec("delete from art where id = ?", k); this.sql.exec("insert into art(id, part, who, fin, d, at) values(?, 0, ?, 2, '', ?)", k, r.who, Date.now()); }); return true; }
   artDel(k, who) { this.artT(); const r = this.sql.exec("select who, fin from art where id = ? limit 1", k).toArray()[0]; if (!r || r.who !== who || r.fin) return false; this.sql.exec("delete from art where id = ?", k); return true; }
+}
+// HALCYON 747's aircraft: the one public room, sixteen aboard; it passes on where each one is, and the aircraft's state from the pilot flying, the first aboard (worker/plane.js says what passes)
+export class Plane extends Server {
+  static options = { hibernate: false };
+  seq = 0;
+  peers(not) { const a = []; for (const o of this.getConnections()) if (o.id !== not && o.state) a.push({ id: o.id, n: o.state.n, s: o.s || null }); return a; }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 2048) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    if (m && m.t === "join") { if (c.state) return; const peers = this.peers(c.id);
+      if (peers.length >= PLANE.MAX) { c.send('{"t":"full"}'); return c.close(4002, "full"); }
+      const n = Math.max(this.seq, ...peers.map(q => q.n | 0)) + 1; this.seq = n; c.setState({ n });
+      c.send(JSON.stringify({ t: "welcome", id: c.id, n, peers })); return this.broadcast(JSON.stringify({ t: "peer-join", id: c.id, n }), [c.id]); }
+    if (!c.state || !m || m.t !== "s") return; const s = PLANE.clean(m.s); if (!s) return;
+    c.s = s; this.broadcast(JSON.stringify({ t: "s", id: c.id, s }), [c.id]); }
+  onClose(c) { if (c.state) this.broadcast(JSON.stringify({ t: "peer-leave", id: c.id }), [c.id]); }
+  onError(c) { this.onClose(c); }
 }

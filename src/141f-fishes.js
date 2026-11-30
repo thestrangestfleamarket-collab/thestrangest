@@ -15,7 +15,7 @@ const FISHES={list:[],ready:false}; window.FISHES=FISHES;
   // how each swims: the body's wave across (most fish), up and down (the flounder lying flat), the eel's long wave, the crab not at all
   const STYLE={x_flounder:1,x_eel:2,x_crab:3,stingray:1,moray:2,jellyfish:3,octopus:3,seaturtle:3,shrimp:3}, CAP=12;
   const M={}, mats={}; let loading=null, packIds=[];
-  const swimMat=(map,vc)=>{ '@later'; const m=new THREE.MeshLambertMaterial({map:map||null,vertexColors:!!vc,side:THREE.DoubleSide});
+  const swimMat=(map,vc)=>{ const m=new THREE.MeshLambertMaterial({map:map||null,vertexColors:!!vc,side:THREE.DoubleSide});
     m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.3;');   // light of its own: under water the sun comes only from above
       sh.vertexShader='attribute vec3 aSw;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       { float w=clamp(.5-position.x,0.,1.), ph=aSw.x, a=aSw.y; int k=int(aSw.z+.5);
@@ -23,7 +23,7 @@ const FISHES={list:[],ready:false}; window.FISHES=FISHES;
         else if(k==1)transformed.y+=a*(.03+w*w*.12)*sin(ph+position.x*8.);
         else if(k==2)transformed.z+=a*.07*(.3+w)*sin(ph+position.x*16.); }`); };
     m.customProgramCacheKey=()=>'fishswim'+(map?1:0)+(vc?1:0); return m; };
-  const geoOf=(id,d)=>{ '@later'; const g=new THREE.BufferGeometry(); if(d.u){ g.setAttribute('position',new THREE.BufferAttribute(F(d.p),3)); g.setAttribute('uv',new THREE.BufferAttribute(U16(d.u),2,true)); g.setIndex(new THREE.BufferAttribute(U16(d.i),1)); }
+  const geoOf=(id,d)=>{ const g=new THREE.BufferGeometry(); if(d.u){ g.setAttribute('position',new THREE.BufferAttribute(F(d.p),3)); g.setAttribute('uv',new THREE.BufferAttribute(U16(d.u),2,true)); g.setIndex(new THREE.BufferAttribute(U16(d.i),1)); }
       else { const p=F(d.p), c=B(d.c), n=c.length/3, C=new Float32Array(n*3), q=new THREE.Color(); for(let i=0;i<n;i++){ q.setRGB(c[i*3]/255,c[i*3+1]/255,c[i*3+2]/255,THREE.SRGBColorSpace); C[i*3]=q.r; C[i*3+1]=q.g; C[i*3+2]=q.b; }
         g.setAttribute('position',new THREE.BufferAttribute(p,3)); g.setAttribute('color',new THREE.BufferAttribute(C,3)); }
     g.computeVertexNormals(); g.computeBoundingSphere(); return g; };

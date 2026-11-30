@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Space Aces</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #020309; color: #eaf4ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  canvas { display: block; }
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; overflow: auto;
+    background: radial-gradient(circle at 25% 15%, rgba(40, 90, 150, .55) 0, transparent 50%), radial-gradient(circle at 80% 85%, rgba(150, 50, 110, .45) 0, transparent 50%), rgba(2, 3, 9, .88); }
+  #lobby.hidden { display: none; }
+  .card { width: min(520px, 100%); }
+  h1 { font-size: 50px; margin: 0 0 4px; letter-spacing: 6px; color: #8fd0ff; } h1 span { color: #ff8fc6; }
+  p { color: #a9bfd4; line-height: 1.45; margin: 6px 0 12px; }
+  ul { color: #a9bfd4; line-height: 1.5; padding-left: 20px; margin: 0 0 14px; } b { color: #eaf4ff; }
+  .ships { display: flex; gap: 8px; } .ships button { flex: 1; margin: 0; padding: 12px 6px; font-size: 15px; background: #16202c; color: #cfe0ee; border: 1px solid #2a3a4c; }
+  .ships button[aria-pressed="true"] { background: #8fd0ff; color: #04121c; border-color: #8fd0ff; }
+  #about { min-height: 22px; color: #cfe0ee; margin: 8px 0 4px; }
+  button { display: block; width: 100%; padding: 16px; margin-top: 10px; font-size: 18px; font-weight: 800; letter-spacing: 1px; border: 0; border-radius: 12px; background: #58b8ff; color: #04121c; cursor: pointer; }
+  button.alt { background: #1b2733; color: #cfe0ee; } button:disabled { background: #171d24; color: #6f8296; cursor: default; }
+  #status { min-height: 22px; color: #ffcc66; margin-top: 10px; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; color: #fff; font-weight: 600; font-size: 14px; text-shadow: 0 1px 4px #000, 0 0 2px #000; pointer-events: none; padding: 0 12px; }
+</style>
+</head>
+<body>
+<div id="lobby">
+  <div class="card">
+    <h1>SPACE <span>ACES</span></h1>
+    <p>Pick a ship and fly it. Two wings fight to twenty-five; everyone at this address is in the same fight, and the computer flies the rest.</p>
+    <div class="ships"><button data-ship="fighter" aria-pressed="true">FIGHTER</button><button data-ship="frigate" aria-pressed="false">FRIGATE</button><button data-ship="cruiser" aria-pressed="false">GUNSHIP</button></div>
+    <div id="about">Fast and frail. Twin guns.</div>
+    <ul>
+      <li><b>Headset:</b> the whole fight floats in front of you. Your ship goes wherever you move your <b>right hand</b> and points the way it points. Right trigger fires, left trigger boosts. <b>A / B</b> (or a flick of either stick) change weapon. Click the right stick to re-centre your hand; the left grip moves the field.</li>
+      <li><b>Screen:</b> the mouse flies your ship, click or Space fires, W S bring it nearer or farther, the wheel, Q E or 1–5 change weapon, Shift boosts, a right-button drag turns the view.</li>
+      <li>Five weapons: blaster, scatter, rapid, cannon and homing missile. Every ship has a shield that slowly refills once nothing has hit it for three seconds.</li>
+    </ul>
+    <button id="enter" disabled>Checking for a headset...</button>
+    <button id="screen" class="alt" disabled>Loading...</button>
+    <div id="status"></div>
+  </div>
+</div>
+<div id="hint" hidden></div>
+<script type="module">__DOGFIGHT__</script>
+</body>
+</html>

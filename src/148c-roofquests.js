@@ -63,10 +63,10 @@ const ROOFQ={built:false}; window.ROOFQ=ROOFQ;
     S.gh++; save(); ghShow(); SFX.play('clunk',{vol:.5,pitch:1.2}); say(['YOU SWEEP THE BROKEN GLASS INTO A HEAP AND CARRY IT DOWN.','NEW PANES IN EVERY FRAME. THE GREENHOUSE SHINES.','YOU MEND THE BEDS AND FILL THEM WITH SOIL. THE GREENHOUSE IS YOURS TO PLANT.'][S.gh-1],S.gh>=3?'#9fe07f':'#e8e2cc'); };
   const trayAct=()=>{ '@later'; if(S.gh<3)return; if(!INV.ready('roofgh:tray'))return say('THE TRAY IS BARE. A NEW SEED SETS BY TOMORROW.','#c8a090');
     const k=RARE[Math.floor(Math.random()*RARE.length)]; mark('roofgh:tray'); FORAGE.give('sd_'+k,1); FORAGE.use('garden',0,80); say('A RARE SEED HAS SET IN THE TRAY: '+FORAGE.name('sd_'+k)+'.','#9fe07f'); FORAGE.draw(); };
-  const owlAct=()=>{ '@later'; if(S.owl)return say('THE PLASTIC OWL GLARES. NO PIGEON WILL LAND WHILE IT WATCHES.'); if(!INV.afford(12))return say('YOU NEED $12 FOR AN OWL DECOY.','#c8a090'); INV.pay(12); if(INV.save)INV.save(); S.owl=1; save(); ghShow(); say('YOU HANG A PLASTIC OWL OVER THE BEDS.'); };
+  const owlAct=()=>{ if(S.owl)return say('THE PLASTIC OWL GLARES. NO PIGEON WILL LAND WHILE IT WATCHES.'); if(!INV.afford(12))return say('YOU NEED $12 FOR AN OWL DECOY.','#c8a090'); INV.pay(12); if(INV.save)INV.save(); S.owl=1; save(); ghShow(); say('YOU HANG A PLASTIC OWL OVER THE BEDS.'); };
   const seedlings=()=>GARDEN.plots().filter(p=>p.bed==='roofgh'&&(GARDEN.now()-p.t)/12<.4);
   const land=()=>{ PG.on=true; PG.stay=30; PG.th.obj.visible=true; PG.birds.forEach((b,i)=>{ const [a,bb,c,e]=GH.beds[i%2]; b.position.set(a+(bb-a)*(.2+.3*i),GH.bedY,(c+e)/2); b.visible=true; }); say('PIGEONS DROP INTO THE GREENHOUSE AFTER YOUR SEEDLINGS! SHOO THEM.','#ffb070'); };
-  const shoo=()=>{ '@later'; if(!PG.on)return; PG.on=false; PG.fly=1.5; PG.t=90+Math.random()*90; PG.th.obj.visible=false; FORAGE.use('bird',-20,60); SFX.play('chirp',{vol:.5,pitch:1.4}); say('YOU CLAP. THE PIGEONS CLATTER UP AND AWAY.'); };
+  const shoo=()=>{ if(!PG.on)return; PG.on=false; PG.fly=1.5; PG.t=90+Math.random()*90; PG.th.obj.visible=false; FORAGE.use('bird',-20,60); SFX.play('chirp',{vol:.5,pitch:1.4}); say('YOU CLAP. THE PIGEONS CLATTER UP AND AWAY.'); };
   const pigeons=dt=>{ if(S.gh<3)return; if(PG.fly>0){ PG.fly-=dt; for(const b of PG.birds){ b.position.y+=dt*2*MV; b.position.x+=dt*MH; } if(PG.fly<=0)for(const b of PG.birds)b.visible=false; return; }
     if(!PG.on){ if((PG.t-=dt)>0)return; PG.t=60+Math.random()*90; if(!seedlings().length)return; if(S.owl){ say('PIGEONS CIRCLE THE GREENHOUSE, SEE THE OWL AND WHEEL AWAY.','#c8c2b0'); return; } land(); return; }
     const tt=performance.now()/300; PG.birds.forEach((b,i)=>{ b.rotation.x=Math.max(0,Math.sin(tt+i*2))*.5; });
@@ -103,7 +103,7 @@ const ROOFQ={built:false}; window.ROOFQ=ROOFQ;
   const lpos=()=>{ pos.x=TW.lx+.3*MH; pos.z=TW.tz; SHARED.heading=-Math.PI/2; };
   const onLad=h=>{ TW.c={h,r0:Math.floor(h/(.3*MV))}; TW.on=false; st.climb={z:0,ph:h/ZU}; SHARED.target=null; lpos(); if(risk()>.25)say('THE RUNGS ARE WET AND THE WIND PULLS AT YOU. CAREFUL.','#ffb070'); };
   const down=()=>onLad(TW.H-.05*MV);
-  const slip=()=>{ '@later'; const h=TW.c?TW.c.h:0; TW.c=null; st.climb=null; pos.x=TW.lx+.7*MH; pos.z=TW.tz; if(VIT.hurt)VIT.hurt(.04+.08*h/TW.H); say('YOUR HAND SLIPS ON THE RUNG! YOU FALL TO THE ROOF.','#ff9a8a'); };
+  const slip=()=>{ const h=TW.c?TW.c.h:0; TW.c=null; st.climb=null; pos.x=TW.lx+.7*MH; pos.z=TW.tz; if(VIT.hurt)VIT.hurt(.04+.08*h/TW.H); say('YOUR HAND SLIPS ON THE RUNG! YOU FALL TO THE ROOF.','#ff9a8a'); };
   ROOFQ.slip=()=>{ if(TW.c)slip(); };
   const ladder=(dt,up,dn)=>{ const c=TW.c, K=FORAGE.climbK?FORAGE.climbK():1, sp=1.1*MV*K;
     if(up){ c.h=Math.min(TW.H,c.h+sp*dt); if(c.h>=TW.H-1e-6){ TW.c=null; st.climb=null; TW.on=true; pos.x=TW.tx+TW.r+.35*MH; pos.z=TW.tz; SHARED.py=TW.deck; RIG.act(st,'mantle'); return false; } }
@@ -146,7 +146,7 @@ const ROOFQ={built:false}; window.ROOFQ=ROOFQ;
 
   // ---------- the rival master: OLD MIDNIGHT, a black tiger in a dark robe (the folk's maker, FOLK.parts on RIGNPC), on the mat after dark; finish the run and he spars you (your blows through STRIKES, his through VIT.hurt)
   const B={on:false,hp:0,cd:0,N:null,making:false,A:{hit:0}}; const REC={k:'rf_master',n:'OLD MIDNIGHT',sp:'tiger',m:.62,f:'#2e2e36',f2:'#c8c8d0',coat:'robe',cc:'#16161e',c2:'#8a2a2a',sash:'#c8a030'};
-  const master=async()=>{ '@later'; if(B.N||B.making||B.fail)return; B.making=true; try{ if(window.LOAD)await LOAD('park'); const A=B.A, top=R.top, mx=C.mat.x, mz=C.mat.z+1.1*MH;
+  const master=async()=>{ if(B.N||B.making||B.fail)return; B.making=true; try{ if(window.LOAD)await LOAD('park'); const A=B.A, top=R.top, mx=C.mat.x, mz=C.mat.z+1.1*MH;
       const bones=[['root',null,[0,0,0]],['hips','root',[0,.36,0]],['head','hips',[0,.66,0]],['earL','head',[-.08,.84,0]],['earR','head',[.08,.84,0]],['cape','hips',[0,.6,-.1]],['armL','hips',[-.16,.56,0]],['armR','hips',[.16,.56,0]],['legL','hips',[-.08,.3,0]],['legR','hips',[.08,.3,0]],['tail1','hips',[0,.3,-.12]],['tail2','tail1',[0,.3,-.2]],['tail3','tail2',[0,.3,-.28]]];
       const def={bones,parts:FOLK.parts(REC),springs:{earL:{f:-.08,s:.1,k:60,c:6,lim:.25},earR:{f:-.08,s:.1,k:60,c:6,lim:.25},tail1:{f:-.12,s:.12,k:40,c:5,lim:.35},tail2:{f:-.18,s:.16,k:30,c:4,lim:.45},tail3:{f:-.24,s:.2,k:24,c:3.4,lim:.6}},
         pose:(c,dt)=>{ const Bn=c.B; RIGNPC.walk(c,{arm:.35,leg:.5,bob:.02,rock:.04}); if(Bn.head)Bn.head.rotation.y=c.look||0; if(!B.on){ Bn.armL.rotation.x=Bn.armR.rotation.x=-.2; return; }
@@ -176,7 +176,7 @@ const ROOFQ={built:false}; window.ROOFQ=ROOFQ;
     if(TW.on&&dn&&Math.hypot(pos.x-(TW.tx+TW.r+.35*MH),pos.z-TW.tz)<.4*MH){ down(); return true; }
     if(!TW.on&&(TW.want||up)&&Math.hypot(pos.x-(TW.lx+.3*MH),pos.z-TW.tz)<.6*MH&&Math.abs(SHARED.py-R.top)<.5*MV){ TW.want=false; onLad(0); return true; } TW.want=false; return false; });
 
-  const build=()=>{ '@later'; const A=MODS.apts.A, X=SHARED.BOD.X, Z=SHARED.BOD.Z, mine=(MODS.apts.blocks||[]).find(b=>b.mine); MH=T/.84; MV=SHARED.BOD.YS(24)/.84;
+  const build=()=>{ const A=MODS.apts.A, X=SHARED.BOD.X, Z=SHARED.BOD.Z, mine=(MODS.apts.blocks||[]).find(b=>b.mine); MH=T/.84; MV=SHARED.BOD.YS(24)/.84;
     R={A,W:Math.abs(A.x1-A.x0),P:(u,v)=>MODS.apts.XZ?MODS.apts.XZ(A.x0+u,A.y0+v):[X(A.x0+u),Z(A.y0+v)],top:MODS.apts.lvY(MODS.apts.floors||3),box:mine?mine.box:[X(A.x0),Z(A.y0),X(A.x1),Z(A.y1)]};
     G=new THREE.Group(); G.name='roofquests'; scene.add(G); ghBuild(); twBuild(); runBuild(); ROOFQ.built=true; };
   let far=true; SYS.add('places',dt=>{ if(!ROOFQ.built){ if(MODS.apts&&MODS.apts.A&&MODS.apts.blocks&&SHARED.BOD&&SYS.started){ const A=MODS.apts.A, x=SHARED.BOD.X((A.x0+A.x1)/2), z=SHARED.BOD.Z((A.y0+A.y1)/2); if(Math.hypot(pos.x-x,pos.z-z)<60*T)build(); } return; }

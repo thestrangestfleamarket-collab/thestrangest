@@ -62,13 +62,46 @@ jobs:
           k physx   'src/090|src/150-loose|src/150o|physx'
           k vr      'src/162a-pad|src/162c-vr|vr\.cjs'
           k asylum  'src/asylum/|tools/asylum\.cjs|tests/asylum\.cjs'
+          k skyaces 'src/fly/|data/fly/|tools/fly\.cjs|tests/skyaces\.cjs'
           k golf    'src/golf/|data/golf/|tools/golf\.cjs|tests/golf\.cjs'
+          k ball    'src/ball/|data/ball/|tools/ball\.cjs|tests/ball(-room)?\.cjs|worker/ball\.js|src/cantina/hands\.js'
+          k plane   'src/plane/|data/plane/|tools/plane\.cjs|tests/plane\.cjs|worker/plane\.js'
           k cantina 'src/cantina/|data/cantina/|tools/cantina\.cjs|tests/cantina\.cjs|worker/cantina'
+          k sushi   'src/sushi/|data/sushi/|tools/sushi\.cjs|tests/sushi\.cjs|worker/sushi'
+          k saloon  'src/saloon/|data/saloon/|tools/saloon\.cjs|tests/saloon\.cjs|worker/saloon|src/sushi/(ctx|input|items|physics|fx|pf)\.js'
           k scare   'src/scare/|data/scare/|tools/scare\.cjs|tests/scare\.cjs'
+          k hide    'src/hide/|data/hide/|worker/hide|tools/hide\.cjs|tests/hide\.cjs'
+          k zombie  'src/zombie/|data/zombie/|worker/zombie|tools/zombie|tests/zombie\.cjs'
           k holmes  'src/holmes/|data/holmes/|worker/holmes|tools/holmes|tests/holmes\.cjs'
+          k drive   'src/drive/|data/drive/|worker/drive|tools/drive\.cjs|tests/drive\.cjs'
           k jam     'src/jam/|data/jam/|tools/jam\.cjs|tests/jam\.cjs'
+          k drums   'src/drums/|data/drums/|data/sniper/(p|m|tex)/|src/sushi/(sky|ephem|air)\.js|tools/drums\.cjs|tests/drums\.cjs|worker/drums|src/jam/(avatars|textures)\.js'
           k shoot   'src/shoot/|tools/shoot\.cjs|tests/shoot\.cjs'
+          k edge    'src/edge/|tools/edge\.cjs|tests/edge\.cjs'
+          k tank    'src/tank/|data/tank/|tools/edge\.cjs|tools/tank|tests/tank\.cjs'
+          k sniper  'src/sniper/|data/sniper/|tools/sniper|tests/sniper\.cjs'
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
+          k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
+          k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
+          k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
+          k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
+          k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
+          k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
+          k rush    'src/rush/|src/sodium/|tools/rush\.cjs|tests/rush\.cjs'
+          k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
+          k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
+          k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
+          k laser   'src/laser/|worker/laser|tools/laser\.cjs|tests/laser\.cjs'
+          k football 'src/football/|worker/football\.js|src/space/net\.js|tools/football\.cjs|tests/football\.cjs|src/jam/stadium|src/sushi/(sky|ephem|air)\.js'
+          k mini    'src/mini/|data/mini/|src/sushi/(corner|ctx)\.js|tools/mini|tests/mini\.cjs'
+          k box     'src/box/|worker/box|tools/box\.cjs|tests/box\.cjs'
+          k tag     'src/tag/|src/laser/audio|worker/tag|tools/tag\.cjs|tests/tag\.cjs'
+          k chess   'src/chess/|data/chess/|worker/chess|tools/chess\.cjs|tests/chess\.cjs'
+          k fleet   'src/space/|data/space/|worker/space|tools/space|tests/fleet\.cjs'
+          k dogfight 'src/dogfight/|worker/dogfight\.js|src/space/(cosmos|net)|data/space/|tools/dogfight\.cjs|tests/dogfight\.cjs'
+          k turret  'src/turret/|src/space/(cosmos|post)|data/space/|data/tank/|tools/turret\.cjs|tests/turret\.cjs'
+          k station 'src/station/|src/space/cosmos|tools/station\.cjs|tests/station\.cjs'
           k vrbody  'src/162c|src/111b|vrbody\.cjs'
           k riders  'src/117a|src/009c|riders\.cjs'
           k loopmap 'src/159c|src/009b|loopmap\.cjs'
@@ -255,10 +288,43 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' scare')
         run: node tests/scare.cjs dist/scare.html
+      - name: Dead End (the hiding game at /hide, its places and physics, a round against the thing, and an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' hide')
+        run: node tests/hide.cjs dist/hide.html
+      - name: Eyes Down (the apartment game at /zombie; its eyes, hunts and hiding, whole nights played through, and an emulated Quest 3)
+        timeout-minutes: 30
+        if: contains(steps.f.outputs.run, ' zombie')
+        run: node tests/zombie.cjs dist/zombie.html
+
       - name: Stadium Jam (the band game at /jam; the keys play it, then the sticks and tracked hands in an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' jam')
         run: node tests/jam.cjs dist/jam.html
+      - name: Night Drive (the driving game at /drive; the room, the page and its files, two linked pages)
+        timeout-minutes: 30
+        if: contains(steps.f.outputs.run, ' drive')
+        run: node tests/drive.cjs
+      - name: The Garage (the drum kit at /drums; the keys and a click play it, then the sticks, triggers and grip in an emulated Quest 3)
+        timeout-minutes: 30
+        if: contains(steps.f.outputs.run, ' drums')
+        run: node tests/drums.cjs dist/drums.html
+      - name: Sky Aces (dogfights at /fly; every aircraft starts, a take-off, a fight, the cockpit, then an emulated Quest 3)
+        timeout-minutes: 30
+        if: contains(steps.f.outputs.run, ' skyaces')
+        run: node tests/skyaces.cjs dist/fly.html
+      - name: Ball (basketball at /ball; a free throw, the bounce, the 60 second game, then an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' ball')
+        run: node tests/ball.cjs dist/ball.html
+      - name: Ball's room (two pages on one court under the real worker, a game of HORSE between them)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' ball')
+        run: node tests/ball-room.cjs
+      - name: Halcyon 747 (the airliner at /plane under the real worker; two pages aboard one aircraft, then an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' plane')
+        run: node tests/plane.cjs
       - name: Halcyon Greens (mini golf at /golf; it loads, a putt rolls, a putt holes out)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' golf')
@@ -267,14 +333,118 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' cantina')
         run: node tests/cantina.cjs dist/cantina.html
+      - name: Cold Bore (the sniper's contracts at /sniper; the card against the flight, each contract, the rifle by hand in an emulated Quest 3)
+        timeout-minutes: 25
+        if: contains(steps.f.outputs.run, ' sniper')
+        run: node tests/sniper.cjs dist/sniper.html
+      - name: RAMEN (the ramen stall at /ramen; a whole bowl built by hand, served and paid, then the hands in an emulated Quest 3)
+        timeout-minutes: 50
+        if: contains(steps.f.outputs.run, ' sushi')
+        run: node tests/sushi.cjs dist/ramen.html
+      - name: The Last Chance (the saloon at /saloon; an order poured, served and paid with change, a secret told, pool and darts played out)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' saloon')
+        run: node tests/saloon.cjs dist/saloon.html
       - name: Breachline (the duel at /shoot; a practice round, a kill, and the guns in an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' shoot')
         run: node tests/shoot.cjs dist/shoot.html
+      - name: Edge of 88 (the plank at /edge; the lift to floor 88, ten seconds on the X, a fall, then an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' edge')
+        run: node tests/edge.cjs dist/edge.html
+      - name: Hull Down (the tank at /tank; a kill through the sight, a hit taken, four waves, then an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' tank')
+        run: node tests/tank.cjs dist/tank.html
       - name: AR Duel (the dodge fight at /duel; the bot round, every weapon, two linked pages)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' duel')
         run: node tests/duel.cjs dist/duel.html
+      - name: War Table (the strategy game at /war; the data reader, the engine's interface, the page with no data on a screen and in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' war')
+        run: node tests/war.cjs dist/war.html
+      - name: Giant (Manhattan at /giant; the island and a landmark in place, a building and a tree brought down, the frame's cost held, then a fist in an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' giant')
+        run: node tests/giant.cjs dist/giant.html
+      - name: Cinderwatch (the tower defense at /cinder; the commander plays on a screen, then a tower built by a controller's ray in an emulated Quest 3, in VR and in passthrough)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' cinder')
+        run: node tests/cinder.cjs dist/cinder.html
+      - name: Emberfall (the stand against the horde at /ember; the land, the grid and the units on it, a unit picked, moved and striking by the pointer, the horde's turn, a whole stand between two computers)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' ember')
+        run: node tests/ember.cjs dist/ember.html
+      - name: Cinderstride (the mechs at /mech; the land from its seed, walking and guns, bots fighting, two pages by a code, then the table in an emulated Quest 3, in VR and in passthrough)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' mech')
+        run: node tests/mech.cjs dist/mech.html
+      - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' sodium')
+        run: node tests/sodium.cjs dist/sodium.html
+      - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' frontline')
+        run: node tests/frontline.cjs dist/frontline.html
+      - name: Slowfire Duel (the dodge duel at /qzar; a round against the bot, two linked pages)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' qzar')
+        run: node tests/qzar.cjs dist/qzar.html
+      - name: Ionfall Arena (the arena shooter at /ionfall; its maps, a round against the bots, then an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' ionfall')
+        run: node tests/ionfall.cjs dist/ionfall.html
+      - name: Sodium Rush (street racing at /rush on SODIUM LOOP's street; the depot, a whole race, another road, then DRIVE IN VR in an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' rush')
+        run: node tests/rush.cjs dist/rush.html
+      - name: Living Room Grand Prix (the toy-car race at /race; a whole race on a screen, then an emulated Quest 3 in passthrough)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' race')
+        run: node tests/race.cjs dist/race.html
+      - name: Laser Tag (Super Charge 25 at /laser; the pack's rules, two linked packs tagging and covering, an emulated Quest 3 lining up)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' laser')
+        run: node tests/laser.cjs dist/laser.html
+      - name: Fourth & Long (football at /football; the rules and whole games, the page on a screen, an emulated Quest 3 calling, snapping, throwing and running)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' football')
+        run: node tests/football.cjs dist/football.html
+      - name: The Market in Miniature (the section on a table at /mini; the model, the screen's drag and zoom, an emulated Quest 3 in passthrough)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' mini')
+        run: node tests/mini.cjs dist/mini.html
+      - name: Ring Fighter (VR boxing at /box; the ring's rules, two linked pages fighting to a knockout, an emulated Quest 3 punching)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' box')
+        run: node tests/box.cjs dist/box.html
+      - name: Sensor Tag (the chest-sensor duel at /tag; the rules, where a beam lands, two linked pages, an emulated Quest 3 lining up)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' tag')
+        run: node tests/tag.cjs dist/tag.html
+      - name: Skirmish Table (the tactics board at /chess; the rules, the match room, two pages playing a match to a win in the real Durable Object, an emulated Quest 3 in AR)
+        timeout-minutes: 45
+        if: contains(steps.f.outputs.run, ' chess')
+        run: node tests/chess.cjs dist/chess.html
+      - name: Space Fleet (the fleet battle at /space; the rules, the bot, two linked headsets' pages, an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' fleet')
+        run: node tests/fleet.cjs dist/space.html
+      - name: Space Aces (the dogfight at /dogfight; the fight's rules, the page on a screen, two linked pages, an emulated Quest 3)
+        timeout-minutes: 20
+        if: contains(steps.f.outputs.run, ' dogfight')
+        run: node tests/dogfight.cjs dist/dogfight.html
+      - name: Station (the space station simulator at /station; the simulation, the page on a screen, an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' station')
+        run: node tests/station.cjs dist/station.html
+      - name: Swivel (the gunship's turret at /turret; the fight's rules, the page on a screen, an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' turret')
+        run: node tests/turret.cjs dist/turret.html
       - name: The headset (VR on an emulated Quest 3)
         timeout-minutes: 45
         if: contains(steps.f.outputs.run, ' vr')

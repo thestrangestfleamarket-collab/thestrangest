@@ -97,7 +97,7 @@ BATCH.build=(make)=>{ const it=BATCH.items; if(!it.length)return; const AW=2048;
       A.set(s.subarray(r*w*4,r*w*4+4),ln(r+1,0)); A.set(s.subarray((r+1)*w*4-4,(r+1)*w*4),ln(r+1,w+1)); } };
   for(const o of ip){ put(AD,o.cv,o.ax,o.ay); if(o.ecv)put(ED,o.ecv,o.ax,o.ay); }
   atlas.getContext('2d').putImageData(AD,0,0); if(eat)eat.getContext('2d').putImageData(ED,0,0);
-  const tex=c=>{ const t=new THREE.CanvasTexture(c); t.magFilter=t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; t.colorSpace=THREE.SRGBColorSpace; return t; };
+  const tex=c=>{ const t=new THREE.CanvasTexture(c); t.magFilter=t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; t.colorSpace=THREE.SRGBColorSpace; t.onUpdate=BATCH.dropPic; return t; };
   const map=tex(atlas), emap=eat?tex(eat):null;
   const kinds={}; for(const o of ip)(kinds[o.kind]||(kinds[o.kind]=[])).push(o);
   // (BATCH.tile: a kind's faces cut by map tile, a mesh each, so the far ones go unseen and undrawn; opted into by a queue's tile)
@@ -111,6 +111,12 @@ BATCH.build=(make)=>{ const it=BATCH.items; if(!it.length)return; const AW=2048;
     const mat=make(k,map,emap); BATCH.tintable(mat); const me=new THREE.Mesh(geo,mat); PEEK.batch(me,L); me.userData.objOf=L.map(o=>o.obj); L.forEach((o,n)=>{ if(o.obj)o.obj.parts.push({me,v0:n*6,e:!!o.ecv}); }); me.receiveShadow=true; me.castShadow=!!BATCH.cast; scene.add(me); (BATCH.meshes||(BATCH.meshes={}))[p?pk+'~'+p:pk]=me; } }
   BATCH.stats={faces:it.length,pages:AHs.length,atlas:AHs.map(h=>AW+'x'+h).join(','),split:Object.keys(KS).filter(k=>new Set(KS[k].map(i=>PGS[i])).size>1)}; (BATCH.log||(BATCH.log=[])).push(BATCH.stats); BATCH.items=[]; };
 
+// an atlas is painted once: once the card has it (and the start's lamp grid has read it) the page keeps only a PNG of it (userData.png, which the stow paints back from); ?freepics=0 keeps them
+{ const Q=[]; let go=false; BATCH.freeOn=QS.get('freepics')!=='0'; BATCH.freed=0;
+  const drop=t=>{ const c=t.image, u=t.userData; if(!c||!c.getContext||c.width<2)return; if(u.png){ c.width=c.height=1; return; } if(u.packing)return; u.packing=true;
+    c.toBlob(b=>{ u.packing=false; if(!b||c.width<2)return; u.png=b; u.pw=c.width; u.ph=c.height; BATCH.freed+=c.width*c.height*4; c.width=c.height=1; SHARED.freedPics=true; },'image/png'); };
+  BATCH.dropPic=t=>{ if(!BATCH.freeOn)return; if(go)drop(t); else Q.push(t); };
+  SYS.add('start',()=>{ go=true; for(const t of Q.splice(0))drop(t); },'008-batch pictures'); }
 BATCH.tintable=m=>{ const prev=m.onBeforeCompile; m.onBeforeCompile=(sh,r)=>{ if(prev)prev(sh,r);
     sh.vertexShader='attribute vec3 aCol; attribute float aOp; varying vec3 vCol; varying float vOp;\n'+sh.vertexShader.replace('void main() {','void main() { vCol=aCol; vOp=aOp;');
     sh.fragmentShader='varying vec3 vCol; varying float vOp;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -139,7 +145,7 @@ PEEK.tick=dt=>{ const on=PEEK.on&&!PEEK.off&&UI.view!=='first'&&!UI.freeCam&&!ED
   PEEK.uRS.set(RW,RH);   // the see-through's dots move with the world, not the screen, so they never crawl as you walk (owner, 9 Nov 2026)
   R.origin.copy(c); if(UI.persp)R.direction.copy(SHARED.cam.position).sub(c).normalize(); else R.direction.set(0,0,1).applyQuaternion(SHARED.cam.quaternion);
   let cov=false; if(on){ const far=UI.persp?c.distanceTo(SHARED.cam.position):1e5; W.copy(c).project(SHARED.cam); if(far>1.5*M&&Math.abs(W.x)<1.1&&Math.abs(W.y)<1.1&&W.z<1)for(const o of PEEK.boxes){ const me=o.me; if(!me.visible||(me.parent&&!me.parent.visible)||!LEVELS.drawn(me))continue; if(R.intersectBox(o.b,H)&&H.distanceTo(c)<far){ cov=true; break; } } }
-  PEEK.k=Math.max(0,Math.min(1,PEEK.k+(cov?dt:-dt)/.25)); PEEK.cov=cov; { const dx=R.direction.x, dz=R.direction.z, l=Math.hypot(dx,dz)||1; PEEK.uDF.x=pos.x; PEEK.uDF.y=pos.z; PEEK.uDF.z=dx/l; PEEK.uDF.w=dz/l; }   // a wall opens only on the camera's side of you, never behind you K.x=PEEK.k; K.y=RW/RH; K.z=SHARED.py+2.6*TILE;
+  PEEK.k=Math.max(0,Math.min(1,PEEK.k+(cov?dt:-dt)/.25)); PEEK.cov=cov; { const dx=R.direction.x, dz=R.direction.z, l=Math.hypot(dx,dz)||1; PEEK.uDF.x=pos.x; PEEK.uDF.y=pos.z; PEEK.uDF.z=dx/l; PEEK.uDF.w=dz/l; } K.x=PEEK.k; K.y=RW/RH; K.z=SHARED.py+2.6*TILE;   // a wall opens only on the camera's side of you, never behind you
   const out=PEEK.on&&!PEEK.off&&UI.view!=='first'&&!UI.freeCam&&!ED.on&&!(PARK.within&&PARK.within(pos.x,pos.z,0));   // outside the park its trees never stand between the camera and you (owner, 8 Nov 2026)
   PEEK.w=Math.max(0,Math.min(1,(PEEK.w||0)+(out?dt:-dt)/.25)); K.w=PEEK.w; if(K.w){ H.copy(c).addScaledVector(R.direction,.5*M).project(SHARED.cam); P.z=H.z; } if(!PEEK.k)return;
   W.copy(c).project(SHARED.cam); H.set(1,0,0).applyQuaternion(SHARED.cam.quaternion).multiplyScalar((UI.persp?1.6:2.6)*M).add(c).project(SHARED.cam); P.w=Math.max(1e-4,Math.min(.6,Math.hypot((H.x-W.x)*RW/RH,H.y-W.y))); P.x=W.x; P.y=W.y;

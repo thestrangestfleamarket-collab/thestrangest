@@ -8,9 +8,17 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 
+// only what can be seen pays for its place: three walks a hidden branch's matrices every frame though nothing of it is drawn; it is skipped, and caught up (_stale) when shown; ?hidmat=1 walks them as before
+if(new URLSearchParams(location.search).get('hidmat')!=='1')THREE.Object3D.prototype.updateMatrixWorld=function(force){ if(this.matrixAutoUpdate)this.updateMatrix(); if(this._stale){ this._stale=false; force=true; }
+  if(this.matrixWorldNeedsUpdate||force){ if(this.matrixWorldAutoUpdate===true){ if(this.parent===null)this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix); } this.matrixWorldNeedsUpdate=false; force=true; }
+  const ch=this.children; for(let i=0,l=ch.length;i<l;i++){ const c=ch[i]; if(!c.visible){ if(force)c._stale=true; continue; } c.updateMatrixWorld(force); } };
 const stage=document.getElementById('stage'), statEl=document.getElementById('stat');
 // the lighter picture (kept on this device; ?lite=1 or 0 sets it): no shadows and the graphics card left to the browser's choice, for a machine that keeps losing the picture
-const LIGHTER=(()=>{ try{ const q=new URLSearchParams(location.search).get('lite'); if(q==='1'||q==='0')localStorage.setItem('lite-picture',q); return localStorage.getItem('lite-picture')==='1'; }catch(e){ return false; } })(); SHARED.lite=LIGHTER;
+// a start that never finished (the tab crashed while building) turns the lighter picture on for the next: 'start-open' is set now and cleared once the game has run ten seconds, or when the page is closed or reloaded
+const LIGHTER=(()=>{ try{ const q=new URLSearchParams(location.search).get('lite'); if(q==='1'||q==='0')localStorage.setItem('lite-picture',q);
+    if(q==null&&localStorage.getItem('start-open')==='1'&&localStorage.getItem('lite-picture')!=='1'){ localStorage.setItem('lite-picture','1'); SHARED.liteAfterCrash=true; }
+    localStorage.setItem('start-open','1'); addEventListener('pagehide',()=>{ try{ localStorage.removeItem('start-open'); }catch(e){} });
+    return localStorage.getItem('lite-picture')==='1'; }catch(e){ return false; } })(); SHARED.lite=LIGHTER;
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:LIGHTER?'default':'high-performance',alpha:true}); renderer.setClearAlpha(1); renderer.info.autoReset=false;
 renderer.setPixelRatio(1); renderer.localClippingEnabled=true; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.enabled=!LIGHTER; renderer.shadowMap.type=THREE.BasicShadowMap;
 stage.appendChild(renderer.domElement);
@@ -22,7 +30,7 @@ stage.appendChild(renderer.domElement);
     d.querySelector('[data-r]').onclick=()=>location.reload(); d.querySelector('[data-l]').onclick=()=>{ try{ localStorage.setItem('lite-picture','1'); }catch(e){} location.reload(); };
     try{ const g=renderer.getContext(), x=g.getExtension('WEBGL_debug_renderer_info'); if(window.BUGS&&BUGS.err)BUGS.err('the picture kept getting lost ('+n+' times'+(LIGHTER?', lighter picture':'')+'): '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'?')); }catch(e){} };
   renderer.domElement.addEventListener('webglcontextlost',e=>{ e.preventDefault(); const now=performance.now(); if(now-t0>120000)n=0; if(!n)t0=now; n++; if(!up){ box().style.display='grid'; clearTimeout(tm); if(n>=3)giveUp(); else tm=setTimeout(giveUp,15000); } });
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{ clearTimeout(tm); renderer.shadowMap.needsUpdate=true; if(up)return; const d=document.getElementById('ctxlost'); if(d)d.style.display='none'; }); }
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{ clearTimeout(tm); if(SHARED.freedPics){ location.reload(); return; } renderer.shadowMap.needsUpdate=true; if(up)return; const d=document.getElementById('ctxlost'); if(d)d.style.display='none'; }); }
 const scene=new THREE.Scene();
 SHARED.composer=null;
 const PPU=30;
@@ -36,10 +44,10 @@ function resize(){ const dpr=devicePixelRatio||1, pw=innerWidth*FRAMEK*dpr, ph=i
   const c=renderer.domElement, cw=RW*S/dpr, ch=RH*S/dpr; c.style.width=cw+'px'; c.style.height=ch+'px'; c.style.imageRendering=S>1?'pixelated':'';
   c.style.left=Math.floor((innerWidth-cw)/2)+'px'; c.style.top=Math.floor((innerHeight-ch)/2)+'px'; document.documentElement.style.setProperty('--fx',c.style.left); document.documentElement.style.setProperty('--fy',c.style.top); c.style.borderRadius=FRAMEK<1?'18px':'0';
   frustum(); }
-let SCL=1; SHARED.ppu=PPU; SHARED.RESI=+(new URLSearchParams(location.search).get('res')??2)>=2?1:0;   // ?res=2 and up is HIGH (the tests' old numbering)
+let SCL=1; SHARED.ppu=PPU; SHARED.RESI=+(new URLSearchParams(location.search).get('res')??0)>=2?1:0;   // ?res=2 and up is HIGH (the tests' old numbering)
 const V0=PPU*PXS, ZMAX=PPU*80;
-const RESN=['LOW','HIGH'], RESLN=[360,480];   // the lines the picture is drawn at, HIGH the default (owner, 13 Nov 2026); an effect that shows fewer lines draws fewer
-const vpu=()=>V0*SHARED.ppu/PPU, art=vpu, pxS=()=>{ const L0=RESLN[SHARED.RESI], L=Math.min(L0,PS2.draw||PS2.cap||L0); const K=SHARED.RESK||1, Z=SHARED.zoomK||1; const r=innerHeight*FRAMEK*(devicePixelRatio||1)/L*Z; return L?Math.max(1,L<L0?Math.ceil(r-.001):Math.round(r))+(K<1?1:0):1/K; }, rppu=()=>vpu()/pxS();   // a whole number of the screen's pixels for each of the picture's, so walking never shifts which columns are doubled (6 Nov 2026: "every single pixel is changing when i walk")
+const RESN=['LOW','HIGH'], RESLN=[360,720];   // HIGH the rich picture (owner, 14 Nov 2026: 161bbb)   // the lines the picture is drawn at, LOW the default (owner, 12 Nov 2026); an effect that shows fewer lines draws fewer
+const vpu=()=>V0*SHARED.ppu/PPU, art=vpu, pxS=()=>{ const L0=RESLN[SHARED.RESI], L=Math.min(L0,PS2.draw||PS2.cap||L0); const K=SHARED.RESK||1; return L?Math.max(1,Math.round(innerHeight*FRAMEK*(devicePixelRatio||1)/L))+(K<1?1:0):1/K; }, rppu=()=>vpu()/pxS();   // a whole number of the screen's pixels for each of the picture's, so walking never shifts which columns are doubled (6 Nov 2026: "every single pixel is changing when i walk")
 function frustum(){ const u=rppu(); let hw=RW/2/u, hh=RH/2/u; const mw=SHARED.camMaxW; if(mw>0&&2*hw>mw){ const k=mw/(2*hw); hw*=k; hh*=k; } SHARED.cam.left=-hw; SHARED.cam.right=hw; SHARED.cam.top=hh; SHARED.cam.bottom=-hh; SHARED.cam.updateProjectionMatrix(); }   // the visible width is capped at SHARED.camMaxW (set by the UI) so zooming all the way out shows the same extent at every resolution
 addEventListener('resize',resize); SHARED.resize=resize;
 

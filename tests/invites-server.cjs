@@ -15,7 +15,7 @@ const run=async rooms=>{ const a=await open('alice',rooms[0]), b=await open('bob
   ok(inv(a).some(m=>m.op==='gone'&&m.from==='dev-nobody'),'someone not online: "gone" '+JSON.stringify(inv(a).slice(-1)));
   a.close(); b.close(); };
 (async()=>{ const W=require('../data/world.json'), ids=W.sections.ids.flat().map(i=>'s-'+String(i).toLowerCase().replace(/[^a-z0-9-]/g,''));
-  const w=spawn('npx',['wrangler','dev','--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+  const w=spawn('npx',['wrangler','dev','-c',(()=>{ const fs=require('fs'), path=require('path'), c=path.join(__dirname,'..','.invites-server-wrangler.jsonc'); fs.writeFileSync(c,fs.readFileSync(path.join(__dirname,'..','wrangler.jsonc'),'utf8').replace(/^\s*"ai"\s*:\s*\{[^}]*\},?\s*$/m,'')); process.on('exit',()=>{ try{ fs.unlinkSync(c); }catch(e){} }); return c; })(),'--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
   let log=''; w.stdout.on('data',d=>log+=d); w.stderr.on('data',d=>log+=d);
   let up=false; for(let i=0;i<120&&!up;i++){ await wait(1000); up=await fetch(BASE+'/').then(r=>r.ok).catch(()=>false); }
   if(!up){ console.log('FAIL: the worker never started\n'+log); w.kill(); process.exit(1); }

@@ -27,8 +27,12 @@ Risk is noted only when it isn't low.
    Section B, the shop insides with their windows, the moves.
 
 ## For the owner
-- **P2 · pick** THE CANTINA (13 Nov 2026): its name (THE CANTINA is a working name); whether the old lounge (still reached by GO TO) goes to the archive now that THE BAR's door opens THE CANTINA; which octopus (THE MARKET's drummer is in; Polyfork's is the other); anyone to cut from or add to the regulars.
+- [ ] **THE MARKET IN MINIATURE in the headset** (owner, 29 Nov 2026) · P2 · S · look. `/mini` has only been run on a screen and an emulated Quest 3: try it in passthrough for the frame rate (337,000 triangles), the table's size and height, how far the zoom goes, which side faces you, the names. Not yet: people, traffic and the hour (it is a still model at noon); a door to it from THE MARKET.
+- [ ] **FOURTH & LONG in the headset** (owner, 26 Nov 2026) · P1 · S · look. `/football` has only been played on a screen and an emulated Quest 3: try it in the headset for the frame rate (22 bodies and the crowd), the hand throw's strength, the table's size, and say what to change.
+- [x] **The real clock and sky back** (owner, 14 Nov 2026: "lets remoev the 8 times ot day, do a real click go back to the blue, clouds, real nigth") · P1 · S · code + look. [done: worktree-agent-a3dd808517cecfa90, 14 Nov]
+- **P2 · pick** THE CANTINA (13 Nov 2026): its name (THE CANTINA is a working name); whether the old lounge (still reached by GO TO) goes to the archive now that THE BAR's door opens THE CANTINA; anyone to cut from or add to the regulars.
 - **P2 · look** THE CANTINA in a headset on the live site: how the hands sit on the controllers, how dark each look is, the frame rate with every regular in the room.
+- **P2 · look** MIDNIGHT CRUMBS (/crumbs, a holodeck program, 16 Nov 2026) in a headset on the live site: the frame rate on a Quest with the cat in, tracked hands, how the regulars' talk and voices land.
 
 **To try on the live site** (one sitting; each line is in its area below):
 HOLLOW PINES at `/asylum` (12 Nov: play it through on the screen and in the Quest 3; it has only been run in an emulated headset) · everything merged since 7 Nov that "waits for his look and yes" (the new layout and fronts, the bar, the gym, the pets and pet shops, the
@@ -43,6 +47,15 @@ tree crowns (A–F) and trees by distance · the castle's torches · the jets fo
 objects, the live migration).
 After the beta: photos in trade · the bow · birds, dragons' clips and more human clips · VR hand-walking, hand models, filters in the
 headset · NPC voices.
+
+- **P2 · look** COLD BORE at `/sniper` (14 Nov 2026; live without a check, as asked): play it on the screen and in the Quest 3 (it has only been run in software rendering and an emulated headset: the frame rate, how the rifle sits in the hands, the eye behind the scope); its name (COLD BORE is a working name); boats still made in code; every car is the one model (a VW Corrado) in five paints and the helicopter is a gunship, until better free ones are found; a hit person falls by being tipped over (the library has no falling motion); `tests/sniper.cjs` was last run in full before the real assets went in.
+- **P2 · look** GIANT at `/giant` (29 Nov 2026, a test): play it in the Quest 3 and read the frame rate off the left wrist (run only in software rendering and an emulated headset; about 240,000 triangles a frame for both eyes with shadows, and a heavy surface shader: the governor drops shadows first); whether the giant's height, the blocks' size and how real the buildings look are right; the map is from memory, not surveyed (below Houston and above 155th the real streets are not a grid); tracked hands cannot grab; then decide what the game is (its name, a goal, whether it goes on the `/vr` list).
+- **P2 · look** SODIUM LOOP at `/sodium` and TABLETOP FRONTLINE at `/frontline` (29 Nov 2026): play both in the Quest 3 (run only in software rendering and an emulated headset: the frame rate, the controls in the hand); SODIUM LOOP's START THE SHIFT is below the fold on a short window (960 by 540).
+- **P2 · look** CINDERWATCH at `/cinder` (29 Nov 2026): play it in the Quest 3 in passthrough and in VR (run only in software rendering and an emulated headset: the frame rate, the table's first size and place, how readable the board behind it is, the ray on pads and buttons, tracked hands' pinch); the headset draws no bloom, mist or blur.
+- **P2 · look** WAR TABLE at `/war` (29 Nov 2026): play it in the Quest 3 in passthrough and in VR (run only in software rendering and an emulated headset: the frame rate, the table's first size and height, how the standing cards read from your seat, the ray on the build panel, the sounds' places); its name and its place on the `/vr` list; whether Electronic Arts' game belongs on the website at all. Not built: cutscenes, music, the second disc's choice of map, tracked hands beyond a pinch. In three dimensions (29 Nov 2026): his look at which model stands for which unit (`KINDS` in `bodies.js`; fetched ones in `docs/war-credits.md`), the weather and hour each mission gets, the haze over unvisited ground; the MCV is a covered army lorry, the rocket launcher a wheeled one (the game's is tracked); the hovercraft is an amphibious carrier and the gunboat a plain grey boat of 52,000 triangles (4.7 MB), the nearest found; shots in flight are still pictures; no stream flows a way (water only shimmers); the frame rate in the headset with shadows, weather and many soldiers; `data/war/m/` is 24 MB.
+- **P2 · look** EDGE OF 88 at `/edge` and HULL DOWN at `/tank` (14 Nov 2026): play both on the screen and in the Quest 3 (run only in software rendering and an emulated headset: the frame rate, the seat's height in the turret, the turret turning you in the headset); Hull Down is new, built on his kit: its look, its four waves, its name's addresses (`/tank`, `/hull`); whether either goes in the holodeck's list.
+- **P2 · look** HULL DOWN's changing world, missions, lobby of four and kit on your body (16 Nov 2026): his look and yes in the Quest 3 (only run here in software rendering): the frame rate with the grass and debris, the body kit's places and the throw, the screens' glass, the vibration's strength, the picture styles. Left to do: the market's sky and clouds (its photographed sky is kept), a running stream, wooden fences (no model yet), crews on foot in a shared mission, a late joiner sees an unbroken world.
+- **P2 · look** HULL DOWN rebuilt (14 Nov 2026): his look and yes in the Quest 3: the frame rate with the town and trees, the dark turret, the sound mix (the tank recordings are 1940s film ones, nothing modern is free), the enemy's tank (a made-up one: no free real T-72 with pictures), no coaxial gun or foot soldiers yet.
 
 ## CI, checks and tools
 
@@ -191,7 +204,7 @@ steps go in one window, after the checks run on `main`, and end with the owner t
 - [ ] **The instruments, seen and heard live** · look. The 10 Nov feel and fuller recordings (and the recorded guitar): does it still sound like MIDI?
 - [x] **The piano's 88-key panel** (owner, 11 Nov 2026) · P2 · S · code. [done 11 Nov] A display under the book, lighting with the piece (book-only).
 - [x] **The instruments, the rest** · P3 · S · code. The bar's piano and kit playable in place; a bandstand for the park guitar. [done 11 Nov]
-- [ ] **Companion drone NPC**: mockup done, waiting on "go" · pick.
+- [x] **The companion drone, seen live** (owner, 9 Nov 2026) · look. Built 14 Nov on PIP (`src/111dd-flybot.js`, `src/111de-companion.js`, `tests/flybot.cjs`): his yes on the look and on merging PIP and the drone. [merged 14 Nov]
 - [ ] **THE SPECKLED BAND at `/holmes`** (owner, 13 Nov 2026) · look. Built 13 Nov (`src/holmes/`, `worker/holmes.js`, `tests/holmes.cjs`). Needs the `ANTHROPIC_API_KEY` secret on the worker and one real play with Claude answering (only a stand-in so far); his yes on the look, the daily limit (`HOLMES_DAILY`, 200) and whether it joins the holodeck. Speech in a browser with no recognition of its own (the Quest's) needs an `AI` binding in `wrangler.jsonc` (left out: `wrangler dev` then wants a Cloudflare token, which stops the site check); until then you type there. [taking: claude/holmes-page, 13 Nov]
 - [ ] **PIP the flying bot** (owner, 11 Nov 2026) · look. Built 11 Nov (`src/111dd-flybot.js`, `worker/flybot.js`, `tests/flybot.cjs`). Needs the `ANTHROPIC_API_KEY` secret on the worker; his yes on the look, the name and the daily limit (`BOT_DAILY`, 150). Model: Haiku 5.5 (owner, 12 Nov).
 - [x] **Your AI double** (owner, 9 Nov 2026; done 9 Nov) · P2 · M · code. `src/162gb-twin.js`, `worker/twin.js`, `tests/twin.cjs`. Removed 10 Nov 2026 with all the bots.
@@ -203,8 +216,14 @@ steps go in one window, after the checks run on `main`, and end with the owner t
 - [ ] **Climbing the puff trees; placing them** · P3 · pick.
 - [ ] **Ragdolls for today's bodies** · P3 · L · pick + code. Owner, 7 Nov ("go with your recommendations"): knock-overs stay dormant until
   today's cast's bodies get a ragdoll; `tests/physx.cjs` checks them again then. When they come: stand up where they fell, not where they were.
+- [x] **THE BIG CAT furry, by a pole down Market St** (owner, 14 Nov 2026) · P2 · S · code + look. Done: worktree-agent-a4e3f10d0a6cacb08, 14 Nov.
 
 ## Apartments
+- [x] **Flat: realism pass** (owner, 14 Nov 2026: "make apartment super cozy and realistic", "Add depth and nuane to the floor and walls"; done 14 Nov) · P2 · L · code. Boards, plaster, brick and trim with relief; laid out again with Polyfork's pieces; lamps that light. Still to come: a real kitchen model (Polyfork has none; the catalog's boxy fridge, sink and stove stand in), soft goods with cloth. Waits for his look and yes.
+- [x] **GRAPHICS HIGH the rich picture: soft shadows, 720 lines, contact shade** (owner, 14 Nov 2026; done 14 Nov) · P2 · M · code. Frame cost on a real machine not measured yet. Waits for his look and yes.
+- [x] **Every sound in the SOUND menu; footsteps lowest, ambience off by default** (owner, 14 Nov 2026; done 14 Nov) · P2 · S · code. Waits for his look and yes.
+- [x] **Market St re-laid, the lofts into the clouds, the corner bodega, the bath house's ♨** (owner, 13 Nov 2026; done 13 Nov) · P2 · L · code. Waits for his look and yes.
+- [x] **The bodega bigger, its door in sight** (owner, 14 Nov 2026: "the bodega is way too small, cant see front door"; done 14 Nov) · P2 · S · code. Waits for his look and yes.
 - [ ] **The four apartment houses on West St** (owner, 10–11 Nov 2026, `mockups/apartments.html` option B) · P2 · L · code. West St's road back from Market St for four lots; four house blocks, each its own brick (walk-up, brownstone, pre-war, cast-iron loft); the Tower goes. [taking: claude/trusting-fermat-sybm7o, 11 Nov]
 - [ ] **Four sizes of flat, buy up** (owner, 11 Nov 2026: "Start small, buy up", "Comes along") · P2 · L · code. Small, medium, big, big with a half floor; everyone starts in No. 1 and buys up; the layout comes along, what no longer fits goes to PUT AWAY. [taking: claude/trusting-fermat-sybm7o, 11 Nov]
 - [ ] **The loft: No. 4's big room with a half floor** (owner, 12 Nov 2026, a photo: "match this layout exactly") · P2 · L · code. Double height, a mezzanine with a library wall, stair, beams, brick; DECORATE changes floors, walls, colours and lights there too. [taking: claude/keen-turing-39a42r, 12 Nov]
@@ -234,6 +253,7 @@ steps go in one window, after the checks run on `main`, and end with the owner t
 - [x] **Vehicle editor follow-ups** · P3 · S · look. Done 10 Nov: a resized car or kart drives at its size, the traffic's models have their parts, the horse is in (colours and size), the train shows before you go down, the horse's COAT picker.
 
 - [x] **The vehicles, the owner's list** (12 Nov 2026) · look + code. Done 12 Nov: every item built. Follow-ups for the owner: the hospital has no inside; the rovers are not solid; dropped things are left to their own timer.
+- [x] **The kei vans in their own colours, roaming at their own paces and styles** (owner, 14 Nov 2026: "the small vans should be in dif colors and drive around ferely"; done 14 Nov) · P2 · M · code. Waits for his look and yes.
 - [ ] **Jets follow-ups** · P3 · S · pick. Fires and ice are worked out on each player's page (where a stream lands matches, how a fire
   spreads may not); characters burn and freeze but do not run from the fire.
 - [ ] **The physics extras (#512) never tried in a real game** · P3 · M · look + check. The bar's dartboard (beside its darts 301 game:
@@ -369,3 +389,22 @@ Last (owner, 7 Nov 2026: "we will do VR checks last"): every check and look line
 - **P2 · L · code** Cards with other players at THE CANTINA's tables: a room on the website (a Durable Object as the `Block` is), seats, the deck and who holds which card decided there (13 Nov 2026; one player's for now).
 - **P2 · M · code** Talking to the regulars in the headset: speak, and the answer on a panel by their head (13 Nov 2026; the keyboard panel is built).
 - **P3 · M · code** The other regulars' lives (about twenty more bodies in the room have none yet), and the regulars moving: the waiter's rounds, the dealer's hands (13 Nov 2026).
+
+## The Last Chance
+
+- [ ] **P1 · S (him) · look** Try `/saloon` in the Quest 3: only run on a screen and in software rendering so far (16 Nov 2026).
+- [ ] **P2 · pick** The people are Polyfork's low-poly frontier bodies, as he chose for YATAI '86; no free realistic bodies in western dress were found. His call whether that stands here.
+- [ ] **P2 · L · code** The next pieces, one at a time: the piano (playable), the poker and faro table (cards dealt and played), the stove and lamps (lit and trimmed by hand), the cellar, your own body and arms.
+- [ ] **P2 · M · find** Recorded sound in place of the made ones (shots, glass, the room, a real piano), and voices pre-recorded with ElevenLabs for the written lines.
+- [ ] **P3 · M · code** A check of whole nights at speed, and of the hands in an emulated Quest 3.
+
+
+## SKIRMISH TABLE (`/chess`)
+
+- **P3** SKIRMISH TABLE's seven later unit types (Alchemist, Necromancer and his Skeletons, Wolf, Ogre, Ghost, Dragon Whelp, Captain; 22 Nov 2026) have never been seen in a real Quest 3 nor their sounds heard: whether each reads at a glance at 6 cm, the table's group tabs and chips by ray, the calm of the burning ground. Their costs and numbers are a first guess, untried by people. The nine cut types are in `archive/chess-units/` until the owner names one.
+- **P3** SKIRMISH TABLE's remade creatures and sounds (22 Nov 2026) have not been seen in a real Quest 3, and nobody has listened to a single sound: each was checked only by its length and level, the cuts from long recordings chosen by loudness alone, so a wrong moment of a recording may be in use. The Ogre, Ghost and Skeleton are built stand-ins on the people's bones, not found models; the Dragon Whelp's walk is its own clip with the leg swings widened, and its struck clip is made in the bake. A levelled sword or the Captain's banner still reaches past its square.
+
+- **P3** SKIRMISH TABLE's world (23 Nov 2026: Kilnhold, the gorge, the far country) has not been seen in a real Quest 3: whether the place round you (no passthrough now) is comfortable seated, how the far picture (11 dots a degree) and the ground's paint read at the headset's sharpness, the tree cards from a leaning head, the frame rate with the sky's full-view draw, and the level of the waterfall and the bird's cry. ENTER AR still says AR.
+- **P3** SKIRMISH TABLE as rebuilt on 22 Nov 2026 (the board only, baked, pieces at rest without bones) has not been seen in a real Quest 3: the frame rate in passthrough, whether the bars and names read well at half a metre, how the dungeon (its tall east wall and west rock, its lava) sits on a real table in passthrough and whether its 90 cm footprint wants a smaller default size, the embers' glow against a bright room, fixed foveation at 0.7, and the grip's thumbstick sizing the table are still to be tried by a person. The levels are in `archive/chess-levels/` until the owner asks for one back.
+- **P3** SKIRMISH TABLE has never been run on a real Quest 3 since its maps, teams, campaign and upgrades (21 Nov 2026): frame rate in passthrough on each landscaped map, the table's buttons by ray and pinch, and every sound, are still to be tried by a person. The three worlds (22 Nov 2026: Glimmerdeep, the Rimewater, Cinderscar) the same, and their sounds have never been heard. YOUR UNITS has no panel in the headset (it is on the screen's menu).
+

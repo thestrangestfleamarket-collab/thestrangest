@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Halcyon 747 Night Flight</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: full-bleed 3D canvas; a single boarding-pass style card sits over it until the viewer boards. */
+  :root {
+    color-scheme: dark;
+    --night: #03050c; --ink: #0b1226; --navy: #12254a; --paper: #efe8d6; --dim: #9aa0b4; --gold: #d2ab52; --line: rgba(210, 171, 82, 0.35);
+    --display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  html, body { height: 100%; margin: 0; background: var(--night); color: var(--paper); overflow: hidden; font-family: var(--body); }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: auto;
+    padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: radial-gradient(120% 90% at 50% 110%, rgba(18, 37, 74, 0.55), rgba(3, 5, 12, 0.92) 60%), rgba(3, 5, 12, 0.6);
+    transition: opacity 0.6s ease; box-sizing: border-box;
+  }
+  #overlay.off { opacity: 0; pointer-events: none; }
+  .pass { width: min(100%, 720px); background: linear-gradient(180deg, rgba(11, 18, 38, 0.94), rgba(7, 11, 24, 0.94)); border: 1px solid var(--line); border-radius: 6px; margin: auto; }
+  .pass header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 18px 28px; border-bottom: 1px dashed var(--line); }
+  .pass header span { font: 500 12px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+  .pass .body { padding: 26px 28px 8px; }
+  h1 { font: 600 clamp(38px, 7vw, 60px)/0.98 var(--display); letter-spacing: 0.01em; margin: 0 0 12px; text-wrap: balance; }
+  .pass p { margin: 0 0 18px; max-width: 58ch; color: var(--dim); font-size: 15px; line-height: 1.55; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 20px; margin: 0 0 22px; }
+  dt { font: 500 10.5px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  dd { margin: 0; font: 500 15px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 28px 24px; }
+  button { font: 600 15px/1 var(--body); padding: 14px 22px; border-radius: 4px; border: 1px solid var(--gold); background: var(--gold); color: #1a1405; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--paper); }
+  button:disabled { opacity: 0.45; cursor: default; border-color: var(--dim); background: transparent; color: var(--dim); }
+  button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+  #overlay:not(.ready) .actions button { visibility: hidden; }
+  #loading { padding: 0 28px 24px; font: 500 12px/1 var(--mono); letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; }
+  .keys { border-top: 1px dashed var(--line); padding: 16px 28px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 28px; font-size: 13px; color: var(--dim); }
+  .keys b { color: var(--paper); font: 500 12px/1.6 var(--mono); }
+  #hint { position: fixed; left: 50%; bottom: calc(18% + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 4px; background: rgba(8, 12, 24, 0.78); border: 1px solid var(--line); font-size: 14px; opacity: 0; transition: opacity 0.15s; pointer-events: none; white-space: nowrap; }
+  #hint.on { opacity: 1; }
+  #toast { position: fixed; left: 50%; top: calc(24px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(90vw, 560px); padding: 10px 16px; border-radius: 4px; background: rgba(8, 12, 24, 0.82); border: 1px solid var(--line); font-size: 14px; line-height: 1.4; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; }
+  #toast.on { opacity: 1; }
+  #guide { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px; border-radius: 4px; background: rgba(8, 12, 24, 0.84); border: 1px solid var(--line); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  #guide b { font: 500 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+  #guide i { font: 400 11px/1 var(--mono); color: var(--dim); font-style: normal; }
+  #menu { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 14px; border-radius: 4px; background: rgba(8, 12, 24, 0.92); border: 1px solid var(--line); font-size: 14px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - 32px); overflow: auto; }
+  #menu h2 { margin: 0 0 6px; font: 500 12px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+  #menu .row { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1.5fr) 30px; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 3px; cursor: pointer; }
+  #menu .row.sel { background: rgba(210, 171, 82, 0.16); }
+  #menu .row span { color: var(--dim); } #menu .row b { font-weight: 500; text-align: center; min-width: 0; }
+  #menu button { padding: 4px 0; font-size: 16px; background: transparent; color: var(--paper); border-color: var(--line); }
+  #menu p { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+  #menu[hidden], #guide[hidden] { display: none; }
+  #dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(239, 232, 214, 0.75); pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { #overlay, #hint, #toast { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="dot"></div>
+<div id="hint"></div>
+<div id="toast" role="status"></div>
+<div id="guide" hidden></div>
+<div id="menu" hidden></div>
+<div id="overlay">
+  <div class="pass">
+    <header><span>Halcyon Air · Boarding pass</span><span>HC 747 · Seat: any</span></header>
+    <div class="body">
+      <h1>A 747-400, alone, at night</h1>
+      <p>A full-scale Boeing 747-400 cruising on autopilot under a moonlit sky. Walk both decks, sit anywhere, open the bins, lower a window shade, visit the flight deck.</p>
+      <dl>
+        <div><dt>Aircraft</dt><dd>747-400 · 1:1</dd></div>
+        <div><dt>Flight level</dt><dd>FL350</dd></div>
+        <div><dt>Speed</dt><dd>Mach 0.85</dd></div>
+        <div><dt>Souls on board</dt><dd id="souls">1</dd></div>
+      </dl>
+    </div>
+    <div id="loading">Preparing the aircraft…</div>
+    <div class="actions"><button id="vr">Enter VR</button><button id="start" class="ghost">Board on this screen</button></div>
+    <div class="keys">
+      <div><b>Quest</b> · left stick walk · right stick turn · trigger use · A jump · X go to the next area · B/Y step outside · click the left stick for the settings menu, the right for the 1:20 model view</div>
+      <div><b>Desktop</b> · WASD walk · mouse look · Space jump · C crouch · click or E use · M settings menu (weather, time of day, take-off and landing) · H flying guide · V change view (first person, third person, outside 360) · G 1:20 model view · scroll or +/- zoom · T next area · F step outside · L cabin lights · B a bump of turbulence · add ?clouds=slices to the address if it runs slowly</div>
+    </div>
+  </div>
+</div>
+<script type="module">__PLANE__</script>
+</body>
+</html>

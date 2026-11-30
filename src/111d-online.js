@@ -24,7 +24,7 @@ ONLINE.hear.puts=m=>{ if(m.all){ for(const k in ONLINE.puts){ const H=ONLINE.put
   let sock=null, last=null, acc=0, keep=0, meAcc=1, meSent='', EL=null;
 
   const roomKey=()=>{ if(MODS.apts&&MODS.apts.inReal)return 'apt:'+(MODS.apts.host||ONLINE.me||MODS.apts.num||''); const c=ROOMS.cur; return c&&c.off?c.off:''; };   // your apartment is off the map (not a ROOMS room); scope players to it by its number
-  const lookKey=()=>{ '@later'; const b=BODIES.pick(), L=LOOKS.L||{}, body=BODIES.by[b]; return b!=='walker'&&body?'b:'+b+(body.look?':'+body.look():''):(wn=>'w'+(L.bare?1:0)+(wn?'..'+LOOKS.code()+'.'+wn:(LOOKS.code()!=='M00'?'.':'')+(LOOKS.code()!=='M00'?'.'+LOOKS.code():'')))(EQUIP.code?EQUIP.code():''); };   // the fourth part is what you wear (EQUIP.code): it dyes their copy of you and puts your gear on it   // (a body with a look of its own, your avatar, sends it: b:avatar:<code>)
+  const lookKey=()=>{ const b=BODIES.pick(), L=LOOKS.L||{}, body=BODIES.by[b]; return b!=='walker'&&body?'b:'+b+(body.look?':'+body.look():''):(wn=>'w'+(L.bare?1:0)+(wn?'..'+LOOKS.code()+'.'+wn:(LOOKS.code()!=='M00'?'.':'')+(LOOKS.code()!=='M00'?'.'+LOOKS.code():'')))(EQUIP.code?EQUIP.code():''); };   // the fourth part is what you wear (EQUIP.code): it dyes their copy of you and puts your gear on it   // (a body with a look of its own, your avatar, sends it: b:avatar:<code>)
   const myName=()=>((LOOKS.L&&LOOKS.L.name)||'').trim()||('TENANT'+(MODS.apts&&MODS.apts.num?' '+MODS.apts.num:'')); ONLINE.myName=myName;
   const send=m=>{ if(sock&&sock.readyState===1)sock.send(JSON.stringify(m)); }; ONLINE.send=m=>send(m);
   /* ---------- other players are solid: you are pushed out of them as out of a character ---------- */
@@ -66,6 +66,15 @@ ONLINE.hear.puts=m=>{ if(m.all){ for(const k in ONLINE.puts){ const H=ONLINE.put
 
   /* ---------- their bodies: one built body per look (the Walker in clothes, shod or barefoot, or a body of its own), shared by everyone wearing it ---------- */
   const BUILT=new Map();
+  // your own figure as the others build it (the ramen cart's cook draws it: 146bg): its mesh, its scale in world units, and its bones' matrices posed as you stand now
+  let SELF=null; ONLINE.self=()=>{ '@later'; const k=lookKey(), b=built(k); if(!b)return null; if(SELF&&SELF.k===k)return SELF;
+    if(SELF&&SELF.me){ for(const m of [SELF.me.material,SELF.me.customDistanceMaterial,SELF.me.customDepthMaterial])if(m)m.dispose(); }
+    const g=new THREE.Group(); let S;
+    if(b.body){ const M=BODIES.mesh(b.body); S={k,kind:'b',me:M.me,PM:M.PM,body:b.body}; musScale(g,1); }
+    else{ const FM=figureMesh(b.PCS,'online'); S={k,kind:'w',me:FM.me,PM:FM.PM,FM,PCS:b.PCS}; musScale(g,b.bh||1); }
+    S.scale=[g.scale.x,g.scale.y,g.scale.z];
+    S.pose=()=>{ const B=W3.lastB; if(!B)return null; if(S.kind==='b')BODIES.pose(B,S.PM,S.body,st); else S.PCS.forEach((pc,i)=>S.FM.set(i,R.frameOf(pc.on||pc.n,B))); return S.PM.value; };
+    return SELF=S; };
   ONLINE.refig=pre=>{ for(const o of ONLINE.others.values())if(String(o.look||'').startsWith(pre))o.key=''; };   // their bodies built again (a body whose data came after they were first drawn: the avatar)
   // a dyed shirt or trousers: one material a colour, shared by everyone dyed it
   const dyeMat=h=>{ const M=R.MATS, n='dye'+h; if(!M.includes(n)){ M.push(n); const c=new THREE.Color(h); W3.ramp.push([1,.9,.7,.42].map(q=>c.clone().multiplyScalar(q))); } return M.indexOf(n); };

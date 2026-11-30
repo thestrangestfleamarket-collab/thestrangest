@@ -22,14 +22,14 @@ await grab('arcade',async()=>{ const {X,Z,faceTex,bq,C}=SHARED.BOD, Y=SHARED.BOD
   HOLO.hide=()=>{ hp.hidden=true; };
   // a program is a page of its own (src/holo/): running one leaves the market's page for it, so nothing of the market stays loaded; the page keeps you in your room with the server and brings you back here
   HOLO.url=P=>location.protocol==='file:'?'.'+P.page.replace(/^(\/[a-z]+)/,'$1.html'):P.page;
-  HOLO.go=P=>{ try{ sessionStorage.setItem('holo',JSON.stringify({...(ONLINE.card?ONLINE.card():{}),back:location.pathname+location.search,game:P.name})); }catch(e){} (HOLO.nav||(u=>location.assign(u)))(HOLO.url(P)); };
-  HOLO.start=P=>{ '@later'; if(!P||!P.page||!HOLO.hall&&!HOLO.worn)return; const c=P.cost||0; if(!INV.afford(c))return say('THE HOLODECK TAKES $'+c+' FOR THIS PROGRAM.','#c8a090'); INV.pay(c); HOLO.hide(); HOLO.go(P); };
+  HOLO.go=P=>{ try{ sessionStorage.setItem('holo',JSON.stringify({...(ONLINE.card?ONLINE.card():{}),back:location.pathname+location.search,game:P.name,...(P.card||{})})); }catch(e){} (HOLO.nav||(u=>location.assign(u)))(HOLO.url(P)); };
+  HOLO.start=P=>{ if(!P||!P.page||!HOLO.hall&&!HOLO.worn)return; const c=P.cost||0; if(!INV.afford(c))return say('THE HOLODECK TAKES $'+c+' FOR THIS PROGRAM.','#c8a090'); INV.pay(c); HOLO.hide(); HOLO.go(P); };
 
   const box4=(x0,y0,x1,y1)=>{ const a=X(x0), b=X(x1), c=Z(y0), d=Z(y1); return [Math.min(a,b),Math.min(c,d),Math.max(a,b),Math.max(c,d)]; };
   const MKA=(k,map,emap)=>k==='B'?new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,alphaTest:.5}):new THREE.MeshLambertMaterial({map,alphaTest:.5,side:THREE.DoubleSide,...(emap?{emissiveMap:emap,emissive:0xffffff,emissiveIntensity:1.3}:{})});
   const LW=MS.lot('arcade',180), TA=TURN(LW,WP.arcade.face), L=TA.L, W=L.x1-L.x0, lcx=(L.x0+L.x1)/2, at=(u,v)=>{ const p=TA.pt(u,v); return [X(p[0]),Z(p[1])]; }, k6=6, c0=Math.floor((W*24-35*k6)/2), on=MS.word('ARCADE',c0,118,k6), litc=c=>Object.assign(c.slice(),{e:1});
   // Polyfork #12 (the bodega's building, 068a): its only door is the double door on its chamfered front corner; s=-1 when it stands mirrored. Its walls, that door's spot outside and where you come out.
-  SHARED.pfDoor=(x,zf,zi,s)=>{ const M=TILE/.84, c=1.29*M, xa=x-5.53*M*s, xb=x+4.41*M*s, za=zf+zi*11.06*M, zb=zf+zi*1.12*M, dx=x+3.12*M*s, dz=zf+zi*2.41*M, nx=s*Math.SQRT1_2, nz=-zi*Math.SQRT1_2, r=(a,b,c_,d)=>[Math.min(a,c_),Math.min(b,d),Math.max(a,c_),Math.max(b,d)];
+  SHARED.pfDoor=(x,zf,zi,s,k=1.25)=>{ const M=TILE/.84*k/1.25, c=1.29*M, xa=x-5.53*M*s, xb=x+4.41*M*s, za=zf+zi*11.06*M, zb=zf+zi*1.12*M, dx=x+3.12*M*s, dz=zf+zi*2.41*M, nx=s*Math.SQRT1_2, nz=-zi*Math.SQRT1_2, r=(a,b,c_,d)=>[Math.min(a,c_),Math.min(b,d),Math.max(a,c_),Math.max(b,d)];
     return {sol:[r(xa,za,xb-c*s,zb),r(xb-c*s,za,xb,zb-zi*c)],door:[dx+nx*.25*TILE,0,dz+nz*.25*TILE],out:[dx+nx*1.3*TILE,dz+nz*1.3*TILE,0,Math.atan2(nx,nz)]}; };
   const PFA=WP.arcade.pf==='bodega'?SHARED.pfDoor(X((LW.x0+LW.x1)/2),Z(LW.y1),Math.sign(Z(LW.y1-1)-Z(LW.y1)),-1):null;
   if(WP.arcade.pf==='bodega'){ const fy=LW.y1, X=SHARED.BOD.X, Z=SHARED.BOD.Z; (SHARED.PFCORNER=SHARED.PFCORNER||[]).push({id:'arcade',x:X((LW.x0+LW.x1)/2),zf:Z(fy),zi:Math.sign(Z(fy-1)-Z(fy)),rot:TA.hd(0),flip:true}); }   // the Hudson entrance's east corner in the bodega's building, mirrored (owner, 8 Nov 2026)

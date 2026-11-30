@@ -9,7 +9,7 @@ import {AWAY, SOL, STORE, SYS, TILE, TURN, WP, ZU} from './006-map-pre.js';
   const rep=t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; };
   // a box whose faces tile their picture every s metres
   const boxG=(w,h,d,s)=>{ const g=new THREE.BoxGeometry(w,h,d), uv=g.attributes.uv, dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]]; for(let f=0;f<6;f++)for(let v=0;v<4;v++){ const i=f*4+v; uv.setXY(i,uv.getX(i)*dims[f][0]/s,uv.getY(i)*dims[f][1]/s); } return g; };
-  const make=()=>{ '@later'; const MS=STORE.main; if(!MS||!MS.lot||!WP.play)return null;
+  const make=()=>{ const MS=STORE.main; if(!MS||!MS.lot||!WP.play)return null;
     const {X,Z}=SHARED.BOD, LW=MS.lot('play',190), TP=TURN(LW,WP.play.face), L=TP.L, f0=TP.pt((L.x0+L.x1)/2,L.y1), a0=TP.pt(L.x0,L.y1), a1=TP.pt(L.x1,L.y1), b0=TP.pt(L.x0,L.y0);
     const Wm=Math.hypot(X(a1[0])-X(a0[0]),Z(a1[1])-Z(a0[1]))/MH, Dm=Math.hypot(X(b0[0])-X(a0[0]),Z(b0[1])-Z(a0[1]))/MH;
     const G=new THREE.Group(); G.position.set(X(f0[0]),SHARED.groundY?SHARED.groundY(X(f0[0]),Z(f0[1])):0,Z(f0[1])); G.rotation.y=TP.hd(0); G.scale.set(MH,MV,MH); scene.add(G);

@@ -627,7 +627,7 @@ STOREK.theatre={THFONT,THFRONT,thAt,thFront,theatreCarpet,theatreWall,theatreScr
 const PFONT={...STOREK.theatre.THFONT,D:'####.#...##...##...##...##...#####.',F:'######....#....####.#....#....#....',L:'#....#....#....#....#....#....#####',V:'#...##...##...##...##...#.#.#..#...',
   Y:'#...##...#.#.#..#....#....#....#...',0:'.###.#...##..###.#.###..##...#.###.',1:'..#...##....#....#....#....#...###.',2:'.###.#...#....#...#...#...#...#####',
   4:'...#...##..#.#.#..#.#####...#....#.',6:'..##..#...#....####.#...##...#.###.',8:'.###.#...##...#.###.#...##...#.###.'};
-const PLAYK=PLB=>{ '@later'; const PLMID=(PLB.x0+PLB.x1)/2;
+const PLAYK=PLB=>{ const PLMID=(PLB.x0+PLB.x1)/2;
 const PFRONT=(()=>{ let o=null; const build=()=>{ const W=Math.round((PLB.x1-PLB.x0)*24), H=PLB.h, a=new Array(W*H).fill(null), px=(c,z,col)=>{ c=Math.floor(c); z=Math.floor(z); if(c>=0&&c<W&&z>=0&&z<H)a[z*W+c]=col; };
   const box=(c0,z0,c1,z1,col)=>{ for(let z=Math.floor(z0);z<z1;z++)for(let c=Math.floor(c0);c<c1;c++)px(c,z,col); }, U=x=>(x-PLB.x0)*24, lit=c=>{ const o=c.slice(); o.e=1; return o; };
   const text=(s,c,z,k,col,ol)=>{ for(const pass of ol?[0,1]:[1])[...s].forEach((ch,i)=>{ const g=PFONT[ch]; if(!g)return; for(let j=0;j<7;j++)for(let q=0;q<5;q++)if(g[j*5+q]==='#'){
@@ -786,9 +786,9 @@ const MUBAN=(()=>{ let o=null; const build=()=>{ '@later'; const c=MUC, B=MUS.f,
     if(i===3){ for(let z=0;z<40;z++)for(let q=0;q<W;q++){ const dx=q+.5-cx, dz=z+.5-20, r=Math.hypot(dx,dz); if(r>15)continue; const t=(Math.log(Math.max(r,.5)/15)/-.55+Math.atan2(dz,dx)/(2*Math.PI)+8)%1; put(q,z+cz-20,t<.18?d:g); } }
     return {x,W,H,z0:62,a}; }); };
   return {get all(){ return o||(o=build()); }}; })();
-function muDoor(u,z){ '@later'; const c=MUC, a=Math.abs(u); if(z>=82||a>1.5)return null; if(z>=76||a>1.25)return z>=80||a>1.45?c.stoneD:c.stoneL;
+function muDoor(u,z){ const c=MUC, a=Math.abs(u); if(z>=82||a>1.5)return null; if(z>=76||a>1.25)return z>=80||a>1.45?c.stoneD:c.stoneL;
   if(a<.03)return [40,30,20]; const p=a%1.2, q=z%36; if(p<.08||p>1.12||q<3||z>=74)return [96,72,40]; if(Math.abs(p-.2)<.04&&Math.abs(z-38)<3)return [200,166,90]; return q<5||q>31?[118,90,50]:[136,104,58]; }
-function museumOutside(b,nx,ny,X,Y,z,f,cap){ '@later'; const c=MUC, u=(X*ny-Y*nx)*24, sx=b.id==='lmuscopy'?b.x0-MUS.f.x0:0;
+function museumOutside(b,nx,ny,X,Y,z,f,cap){ const c=MUC, u=(X*ny-Y*nx)*24, sx=b.id==='lmuscopy'?b.x0-MUS.f.x0:0;
   if((b.id==='lmusfront'||b.id==='lmuscopy')&&ny<0&&Math.abs(Y-b.y0)<.2){ const d=muDoor(X-(b.x0+b.x1)/2,z); if(d)return sh(d,f); }
   if(!b.plain&&ny<0&&Math.abs(Y-b.y0)<.2)for(const n of MUBAN.all){ const cc=Math.floor((n.x+sx-X)*24+n.W/2), zz=Math.floor(z-n.z0); if(cc>=0&&cc<n.W&&zz>=0&&zz<n.H){ const o=n.a[zz*n.W+cc]; if(o)return sh(o,f); } }
   if(z>=cap-4)return null;
@@ -823,7 +823,7 @@ function glassCase(r,Z,H,o={}){ '@later'; const cab=o.cab||[62,58,54], B=[];
   return B; }
 function plinth(r,Z,col,o={}){ return fb(r,0,1,0,1,0,Z,col,(s,t,z,len)=>{ const a=t*len*FP; if(z<3)return sh(col,.7); if(z>=Z-1)return sh(col,1.1); if(s==='f'&&!o.noLabel){ const l=label(a,z,Z,len*FP); if(l)return l; } return worn(col,t,z,11); },()=>o.top||sh(col,1.06)); }
 const MARB=[226,220,206], MARBD=[194,188,174], MARBL=[240,236,226];
-function column(x,y,H){ '@later'; const s=.3, flute=sided({x0:x-s*.8,y0:y-s*.8,x1:x+s*.8,y1:y+s*.8,z0:12,z1:H-16,foot:0,nb:1,c:MARB,top:()=>MARBL,
+function column(x,y,H){ const s=.3, flute=sided({x0:x-s*.8,y0:y-s*.8,x1:x+s*.8,y1:y+s*.8,z0:12,z1:H-16,foot:0,nb:1,c:MARB,top:()=>MARBL,
     fs:(nx,ny,X,Y,z,k)=>{ const u=Math.floor((nx?Y:X)*24*1.4), q=((u%4)+4)%4; return sh(q===0?MARBD:q===2?MARBL:MARB,k*(z<2?.9:1)); }});
   const vol=sided({x0:x-s*1.25,y0:y-s*1.25,x1:x+s*1.25,y1:y+s*1.25,z0:H-16,z1:H-6,foot:0,c:MARB,top:()=>MARBL,
     fs:(nx,ny,X,Y,z,k)=>{ const u=(nx?Y-y:X-x)*24, a=Math.abs(u)-9, v=z-5, r=Math.hypot(a,v); if(Math.abs(u)<5)return sh(z>7?MARBL:MARB,k); const t=(Math.atan2(v,a)/(2*Math.PI)+r/3.2+8)%1; return sh(r<5&&t<.35?MARBD:MARB,k); }});
@@ -837,12 +837,12 @@ function scanBoxes(name,r,z0){ '@later'; const S=MUSCAN[name], raw=atob(S.runs),
   return B; }
 return {FP,rect,sub,fb,worn,metal,art,plane,line,ell,bone,BONE,glassCase,plinth,column,label,scanBoxes,BRZ,BRZL,MARB,MARBD,MARBL}; })();
 (()=>{ const {FP,rect,fb,worn,art,plane,line,ell,bone,BONE,plinth,column,BRZ,BRZL,MARB,MARBD,MARBL}=MUK, c=MUC;
-function porticoSteps(x,y){ '@later'; SHARED.PNAME='museum portico steps'; const W=9, D=3;
+function porticoSteps(x,y){ SHARED.PNAME='museum portico steps'; const W=9, D=3;
   return prop([{x0:x-W/2,y0:y-D/2,x1:x+W/2,y1:y+D/2,z0:0,z1:1,foot:1,c:MARB,top:(X,Y)=>{ const v=Y-(y-D/2); if(v<1.2&&Math.abs(v%.4-.38)<.03||Math.abs(X-(x-W/2))<.05||Math.abs(X-(x+W/2))<.05)return mt('concrete',MARBD);
     const i=Math.floor((X-x+W)/1.2), j=Math.floor(v/.8); if(((X-x+W)%1.2)<.03||(v%.8)<.03&&v>1.2)return mt('concrete',sh(MARBD,.95)); return mt('concrete',hash(i,j,1801)<.4?sh(MARB,.96):MARB); },fi:()=>sh(MARBD,.62),fj:()=>sh(MARBD,.8)}],null,{walk:true,flat:true}); }
 const portColumn=(x,y)=>{ SHARED.PNAME='museum column'; return prop(column(x,y,150)); };
 const hallColumn=(x,y)=>{ SHARED.PNAME='museum column'; return prop(column(x,y,190)); };
-function entablature(x,y,nm='MUSEUM OF EARTH',k=1,pn){ '@later'; SHARED.PNAME=pn||(k>1?'bank entablature':'museum entablature'); const W=8.8, r=rect(x,y,[0,-1],W,.9), Z=150, H=k>1?32:26, B=[];
+function entablature(x,y,nm='MUSEUM OF EARTH',k=1,pn){ SHARED.PNAME=pn||(k>1?'bank entablature':'museum entablature'); const W=8.8, r=rect(x,y,[0,-1],W,.9), Z=150, H=k>1?32:26, B=[];
   B.push(fb(r,0,1,0,1,Z,Z+H,MARB,(s,t,z,len)=>{ const a=(1-t)*len*FP, L=len*FP;
     if(z>=H-5)return z>=H-2?MARBL:Math.floor(a/4)%2?MARBD:MARB;
     if(z<10)return z%3===0?MARBD:z<3?sh(MARB,.96):MARB;
@@ -865,7 +865,7 @@ function infoDesk(x,y){ '@later'; SHARED.PNAME='information desk'; const r=rect(
   B.push(fb(r,.7,.86,.5,.75,H,H+12,[40,40,44],(s,t,z)=>s==='f'?(z>2&&t>.1&&t<.9?muLit([90,130,160]):[40,40,44]):[48,48,52],()=>[44,44,48]));
   B.push(fb(r,.5,.54,.3,.4,H,H+3,BRZL,null,()=>BRZL));
   return prop(B); }
-function museumBench(x,y){ '@later'; SHARED.PNAME='museum bench'; const r=rect(x,y,[0,1],2,.6), L=[70,46,36], S=[34,34,36], B=[];
+function museumBench(x,y){ SHARED.PNAME='museum bench'; const r=rect(x,y,[0,1],2,.6), L=[70,46,36], S=[34,34,36], B=[];
   for(const t of [.04,.92])B.push(fb(r,t,t+.04,.05,.95,0,12,S,null,()=>S));
   B.push(fb(r,0,1,0,1,12,17,L,(s,t,z)=>z<1?sh(L,.7):L,(t,d)=>{ const a=Math.floor(t*48), b=Math.floor(d*14); return (a%6===3&&b%4===2)?sh(L,.7):(a+b)%7===0?sh(L,1.08):L; }));
   return prop(B); }
@@ -1147,7 +1147,8 @@ await grab('bodega',async()=>{ const solids=SOL.up, fixed=FIX.up, SHL=[]; let BO
   const B0=LBLD[0], B00={...B0}, W=LSEED.walk, CURB=LSEED.street, FAR=LSEED.grass, RD=-8;
   const OX=(B00.x0+B00.x1)/2, OY=B00.y1, K=BLDK, X=x=>(x-OX)*TILE*K, Z=y=>(y-OY)*TILE*K, Y=z=>z*ZU*K, XS=x=>(x-OX)*TILE, ZS=y=>(y-OY)*TILE, YS=z=>z*ZU, MX=x=>x/TILE+OX, MY=z=>z/TILE+OY; if(OX!==ORIGIN[0]||OY!==ORIGIN[1])console.warn('the bodega lot is not on the level file\'s origin',OX,OY,ORIGIN); Object.assign(SHARED.BOD,{X,Z,Y,XS,ZS,YS,MX,MY,OX,OY,B0});
   const MAP={x0:WESTX,x1:EASTX,y0:B00.y0,y1:FAR+12}, RG=RING, WEND=LEVEL.streets.west.y1!=null?LOTY(LEVEL.streets.west.y1):RING.wy1;
-  const HUD=SHARED.BOD.HUD=WP.bodega.row===2||!!WP.bodega.pf; if(!HUD){ B0.x0=LOTX(WP.bodega.x0); B0.x1=LOTX(WP.bodega.x1); }   // on the Hudson row (owner, 7 Nov 2026) the old front is not built: the inside keeps its own size
+  const HUD=SHARED.BOD.HUD=WP.bodega.row===2||!!WP.bodega.pf; if(!HUD){ B0.x0=LOTX(WP.bodega.x0); B0.x1=LOTX(WP.bodega.x1); }
+  if(WP.bodega.pf==='bodega'){ const P=WP.bodega, k=P.pfk||1.25, s=P.corner==='w'?-1:1, u=k/(.84*K), x0=LOTX(P.x0), x1=LOTX(P.x1); SHARED.BOD.PFB={k,s,u,zu:k*24/(.84*K),cx:(x0+x1)/2+s*Math.max(0,(x1-x0)/2-4.425*u-.05/K),yf:LOTY(P.y1)+.9*u,lot:{x0,x1,y0:LOTY(P.y0),y1:LOTY(P.y1)}}; }   // Polyfork's corner building (#12) on its lot, in lot tiles: its size k, s -1 when its cut corner is to the west, pushed to that side, its front wall on the street line (its awning over the pavement)   // on the Hudson row (owner, 7 Nov 2026) the old front is not built: the inside keeps its own size
   const BODOFF=B0.y0+3.75; SHARED.BOD.BODOFF=BODOFF;
   const SB={...B0,x0:1330+OFFDX/BLDK,x1:1330+OFFDX/BLDK+(B0.x1-B0.x0)}; SHARED.BOD.SB=SB; SHARED.BOD.SHOPDX=X(SB.x0)-X(B0.x0);
   const holed=f=>(x,y)=>[MAPSTAIR,...RING.stairs].some(S=>x>=S.x0&&x<S.x1&&y>=S.y0&&y<S.y1)?null:f(x,y);
@@ -1242,6 +1243,12 @@ await grab('bodega',async()=>{ const solids=SOL.up, fixed=FIX.up, SHL=[]; let BO
       M.milkcrates(bo.x0+.25,bo.y1+.18,3); M.milkcrates(bo.x1-1.05,bo.y1+.18,2); }
     M.gatebox(bo.x0+.2,bo.x1-.2,bo.y1,114); M.bell(bm,bo.y1,98); M.meterbox(bo.x0+.9,bo.y1,30); M.number(bo.x0+1.6,bo.y1,82,'66');
     for(const p of PROPL.slice(n0))FRONT.push(p); }
+    else if(SHARED.BOD.PFB){ const F=SHARED.BOD.PFB, nx=x=>F.cx+F.s*(x-.425)*F.u, ny=z=>F.yf-(4.85-z)*F.u, nz=y=>Math.round(y*F.zu), a=nx(2.19), b=nx(-4), x0=Math.min(a,b), x1=Math.max(a,b), wy=ny(3.95), gy=ny(3.75), d0=F.s<0?x0:x1, at=t=>F.s<0?x0+t:x1-t, ps=(t,w)=>F.s<0?x0+t:x1-t-w, sp=(t0,t1)=>[Math.min(at(t0),at(t1)),Math.max(at(t0),at(t1))];   // the corner building's front (owner, 13 Nov 2026: "realistic signage, front decor, real bodega style"): the shop sign over the awning, neons and posters in the glass, the stand and buckets on the pavement; the cut corner (its door) kept clear
+      M.signbox(x0+.15,x1-.15,wy,nz(2.76),nz(3.62),[250,206,40],[196,30,34],'DELI GROCERY',true);
+      M.neon(at(1.1),gy,nz(1.95),'OPEN',[255,70,90]); M.neon(at(3.4),gy,nz(2.05),'COLD BEER',[255,80,70],1); M.neon(at(3.4),gy,nz(1.75),'CERVEZA FRIA',[90,160,255],1); M.neon(at(6.1),gy,nz(2),'ATM',[90,255,140]);
+      { const wh=[250,250,246], bk=[22,22,24]; M.signbox(...sp(5.4,6.8),gy,nz(.62),nz(.98),wh,[40,80,200],'LOTTO',false,1); M.poster(...sp(2.6,4.4),gy,nz(.6),nz(1.15),wh,[['WE ACCEPT',bk,1,3],['FOOD STAMPS',[200,40,40],1,10]]); M.poster(...sp(1.4,2.1),gy,nz(.62),nz(1.02),[40,90,170],[['ICE',wh,1,3]]); }
+      const sy=wy+.06; M.milkcrates(ps(1,.5),sy,3); M.produce(ps(1.8,2.2),sy,2.2); M.buckets(ps(4.2,.78),sy); M.newsrack(ps(5.15,.5),sy); M.icebox(ps(6.3,.9),sy); M.number(d0+F.s*.1,wy,nz(2.95),'66');
+      for(const p of PROPL.slice(n0))FRONT.push(p); }
     { const K=SHARED.GHOSTK.GSK, BP=WP.bath&&WP.bath.park?WP.bath:null; if(BP)K.s=K.s*.75; K.flip=!!(BP&&BP.face==='s'); const s=K.s; { const o=LAY.o('ghost'); K.o=BP?[LOTX((BP.x0+BP.x1)/2)-4*s,LOTY(BP.y0)]:[131+o.x/BLDK,W-8.3*s+o.y/BLDK]; K.HOME=[K.o[0]+.4*s,K.o[1]+4.1*s,K.o[0]+7.8*s,K.o[1]+9.1*s]; } const n3=PROPL.length;   // in Central Park three quarters of its size (owner, 8 Nov 2026: "lets put the bathhouse inside central park, 25% smaller")
       for(const [k,dx,dy] of PRESETS['Preset Ghost Street 1'])if(!/row house|utility pole/.test(k))CATALOG[k](K.o[0]-3.5*s+dx,K.o[1]-.45*s+dy);
       for(const p of PROPL.slice(n3))GHOSTST.push(p); SHARED.BOD.GHOSTST=GHOSTST; SHARED.BOD.GSK=K; gdShape(GHOSTST,K,LAMPS);

@@ -274,7 +274,7 @@ const AVATAR={}; window.AVATAR=AVATAR;
   const VAR=new Map(), BAD=new Set();
   const onMesh=(me,PM,b)=>{ const h=me.geometry.userData.hands; if(h)HANDS.add(me,PM,b,h); };
   const body={key:'avatar',label:'AVATAR',playable:true,flap:true,geo:empty,onMesh:(me,PM)=>onMesh(me,PM,body),look:()=>code(mine()),clip:n=>clip(L.f,n),act:S=>AVATAR.act(S),
-    failed:c=>BAD.has(String(c)),variant:c=>{ '@later'; const k=String(c); let b=VAR.get(k); if(b)return b; const M=decode(k), J=D[M.f];
+    failed:c=>BAD.has(String(c)),variant:c=>{ const k=String(c); let b=VAR.get(k); if(b)return b; const M=decode(k), J=D[M.f];
       if(!has(M.f,M.w)){ if(BAD.has(k))return null; need(M.f,M.w).then(()=>{ if(ONLINE.refig)ONLINE.refig('b:avatar'); }).catch(e=>{ BAD.add(k); console.warn('AVATAR',e); if(ONLINE.refig)ONLINE.refig('b:avatar'); }); return null; }
       b=fitTo({key:'avatar~'+k,flap:true,geo:()=>geoFor(J,M,M.bare),anim:J.anim||null,clip:n=>clip(M.f,n),act:AVATAR.act,onMesh:(me,PM)=>onMesh(me,PM,b)},M); VAR.set(k,b); return b; }};
   AVATAR.code=()=>code(L); AVATAR.codeOf=M=>code({...DEF(),...M}); AVATAR.worn=()=>mine().w; AVATAR.decode=decode; AVATAR.L=()=>L; AVATAR.ready=()=>has(L.f,L.w);

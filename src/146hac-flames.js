@@ -23,7 +23,7 @@ void main(){ vec2 p=vU*2.-1.; float r=length(p), n=fbm(p*1.6+vec2(vD.y*7.,-uT*6.
   vec3 fire=ramp(heat)*(1.+1.4*heat); vec4 f=vec4(fire*a,a*.25), s=vec4(vec3(.05,.045,.04)*a,a*.55); gl_FragColor=mix(f,s,smoke)*(1.-smoothstep(.85,1.,age)); }`});
   const jMe=own(new THREE.Mesh(jg,jMat)); jMe.renderOrder=6; jMe.name='fuel jet'; jMe.visible=false;
   // L: the stream's drops {q:{x,y,z,vx,vy,vz,t,life,sd}}, hot ones first
-  FL.jet=L=>{ '@later'; let n=0; const P=iP.array, V=iV.array, D=iD.array;
+  FL.jet=L=>{ let n=0; const P=iP.array, V=iV.array, D=iD.array;
     for(const q of L){ if(n>=NJ)break; const age=Math.min(1,q.t/q.life), s=(.05+age*.75)*M*(q.big||1), k=.035*(1-age*.6);
       P[n*4]=q.x; P[n*4+1]=q.y; P[n*4+2]=q.z; P[n*4+3]=s; V[n*3]=q.vx*k; V[n*3+1]=q.vy*k; V[n*3+2]=q.vz*k; D[n*2]=age; D[n*2+1]=q.sd||0; n++; }
     jg.instanceCount=n; jMe.visible=n>0; if(n){ iP.needsUpdate=true; iV.needsUpdate=true; iD.needsUpdate=true; } };
@@ -50,7 +50,7 @@ void main(){ vec2 p=vU*2.-1.; float r=length(p), n=fbm(p*1.6+vec2(vD.y*7.,-uT*6.
 void main(){ float v=vU.y, n=fbm(vec2(vU.x*5.,v*9.-uT*14.)), h=(1.-v*.55)*(.35+.65*vF)+(n-.5)*.9-smoothstep(.75,1.,v)*.35;
   if(h<.12)discard; vec3 c=h>.72?vec3(1.,.96,.72):h>.5?vec3(1.,.8,.2):h>.3?vec3(1.,.45,.06):vec3(.78,.13,.03); gl_FragColor=vec4(c*1.15,1.); }`});
   const TP=pool(()=>{ const m=own(new THREE.Mesh(tubeG(),tMat)); m.name='cel flame'; m.renderOrder=5; return m; });
-  FL.tube=(L,t)=>{ '@later'; let n=0; for(const S of L){ if(S.P.length<2)continue; const m=TP.get(n++), len=resample(S.P), w=Math.min(1,len/(2*M));
+  FL.tube=(L,t)=>{ let n=0; for(const S of L){ if(S.P.length<2)continue; const m=TP.get(n++), len=resample(S.P), w=Math.min(1,len/(2*M));
       ringUp(m.geometry,(v,i)=>M*(.05+.62*w*Math.pow(v,1.1))*(1+.22*Math.sin(t*23+i*1.9)+.12*Math.sin(t*41-i*3.1))); m.visible=true; } TP.hide(n); };
 
   /* ---------- PLASMA: a white-hot core, a blue glow round it (both added light) and lightning crackling along it ---------- */
@@ -64,7 +64,7 @@ void main(){ float v=vU.y, pulse=.75+.25*sin(v*60.-uT*90.), n=vn(vec2(vU.x*6.,v*
   const NA=5, SG=9, PP=pool(()=>{ const g=new THREE.Group(), c=new THREE.Mesh(tubeG(),pCore), o=new THREE.Mesh(tubeG(),pGlow), ag=new THREE.BufferGeometry();
       ag.setAttribute('position',new THREE.BufferAttribute(new Float32Array(NA*SG*2*3),3).setUsage(THREE.DynamicDrawUsage)); const a=new THREE.LineSegments(ag,arcMat);
       for(const x of [c,o,a]){ x.frustumCulled=false; x.raycast=()=>{}; } c.renderOrder=7; o.renderOrder=7; a.renderOrder=7; g.add(c,o,a); g.c=c; g.o=o; g.a=a; g.at=0; g.name='plasma'; return own(g); });
-  FL.plasma=(L,t)=>{ '@later'; let n=0; for(const S of L){ if(S.P.length<2)continue; const g=PP.get(n++), len=resample(S.P);
+  FL.plasma=(L,t)=>{ let n=0; for(const S of L){ if(S.P.length<2)continue; const g=PP.get(n++), len=resample(S.P);
       ringUp(g.c.geometry,v=>M*.035*(1+.3*Math.sin(t*60+v*30))*(v<.03?v/.03:1)); ringUp(g.o.geometry,v=>M*(.16+.06*Math.sin(t*17+v*9))*Math.min(1,.4+v*3));
       if(t-g.at>.05){ g.at=t; const p=g.a.geometry.attributes.position.array; let q=0;
         for(let k=0;k<NA;k++){ const i0=Math.floor(rnd()*(K-4)), i1=Math.min(K-1,i0+2+Math.floor(rnd()*4)), sp=(.12+rnd()*.25)*M; let x=C[i0].x, y=C[i0].y, z=C[i0].z;

@@ -14,7 +14,7 @@ const THEATRE={}; window.THEATRE=THEATRE;
   const geo=(F,L)=>{ const cy=F.D/2, rows=[];
     for(let i=0;i<L.ROWS;i++)for(const s of [-1,1]){ const a=cy+s*L.AISLE, b=a+s*L.NS*L.PITCH; rows.push({uc:L.ROW0+i*L.ROWD,h:i*L.RISE,v0:Math.min(a,b),v1:Math.max(a,b),vs:Array.from({length:L.NS},(_,k)=>Math.min(a,b)+(k+.5)*L.PITCH)}); }
     return {cy,rows}; };
-  const place=R=>{ '@later'; const {B,TB,LAY:L}=STORE.theatreFrame, F=frameOf(B,TB), G=geo(F,L), sp=(u,v,du,dv,h)=>{ const p=F.pw(u,v); return {x:p[0],z:p[1],hd:F.hd(du,dv),...(h!=null?{y:h*IKIT.MW}:{})}; };
+  const place=R=>{ const {B,TB,LAY:L}=STORE.theatreFrame, F=frameOf(B,TB), G=geo(F,L), sp=(u,v,du,dv,h)=>{ const p=F.pw(u,v); return {x:p[0],z:p[1],hd:F.hd(du,dv),...(h!=null?{y:h*IKIT.MW}:{})}; };
     R.spots={'DOORMAN, TICKETS WITH THE TICKET FOX':sp(L.DOOR+1.5,F.D-1,0,-1),USHER:sp(6,G.cy,1,0)};
     const S=[]; for(const r of G.rows)for(const v of r.vs)S.push(sp(r.uc,v,-1,0,r.h+SITH));
     R.seats=THEATRE.places=S; };

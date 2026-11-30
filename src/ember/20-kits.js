@@ -1,6 +1,8 @@
 // EMBERFALL: who stands on the field: your company as Cinderwatch's part-built people, each type in its own dress and arms, and the horde's rows in the rules with the Cinderwatch monsters that draw them
 const EMK = {}, EMI = {}, EM_LOOK = {};
 const EM_FOES = ['cwskel', 'cwbow', 'cwbrute'];
+// the swarm by land: which of Cinderwatch's monsters, how big it is drawn, its name in the rules
+const EM_SWARM = { ashen: ['skel', 1.05, 'Skeleton'], frost: ['wolf', 1.3, 'Dire Wolf'], fen: ['ghoul', 1.05, 'Ghoul'], ember: ['spider', 2, 'Cave Spider'], dunes: ['knight', 1, 'Skeleton Knight'] };
 const EM_BRUTE = { ashen: ['brute', 1.45], frost: ['jotun', 1.5], fen: ['brute', 1.45], ember: ['golem', 1.3], dunes: ['golem', 1.3] };
 
 function emKit(o) {
@@ -70,18 +72,22 @@ function emInitKits() {
   EMI.fire = staff([1, .42, .08], .22); EMI.sun = staff([1, .86, .5], .08, 'sun'); EMI.hex = staff([.5, .7, 1], .16);
   const I = KIT.item;
   Object.assign(EM_LOOK, {
-    bulwark: { kit: EMK.knight, weapon: I.blade, shield: I.shieldH, scale: 1, speed: 3.2 },
-    lancer: { kit: EMK.berserker, weapon: EMI.axe, wScale: 1.05, scale: 1.02, speed: 3.6 },
-    strider: { kit: EMK.rogue, weapon: EMI.dagger, scale: .93, speed: 4.6 },
-    slinger: { kit: EMK.archer, bow: true, scale: .95, speed: 3.4 },
-    ember: { kit: EMK.mage, weapon: EMI.fire, staff: true, orb: [2.4, .9, .2], scale: .95, speed: 3.2 },
-    mender: { kit: EMK.cleric, weapon: EMI.sun, staff: true, orb: [1.6, 1.3, .7], scale: .95, speed: 3.2 },
-    hexbinder: { kit: EMK.enchanter, weapon: EMI.hex, staff: true, orb: [.7, 1, 2], scale: .95, speed: 3.2 },
-    cwskel: { mon: 'skel', scale: 1, speed: 3.4 }, cwbow: { mon: 'bonebow', scale: 1, speed: 3.2 }, cwbrute: { mon: 'brute', scale: 1.45, speed: 2.4 },
+    bulwark: { kit: EMK.knight, weapon: I.blade, shield: I.shieldH, scale: 1.07, speed: 3.2 },
+    lancer: { kit: EMK.berserker, weapon: EMI.axe, wScale: 1.05, scale: 1.09, speed: 3.6 },
+    strider: { kit: EMK.rogue, weapon: EMI.dagger, scale: 1, speed: 4.6 },
+    slinger: { kit: EMK.archer, bow: true, scale: 1.02, speed: 3.4 },
+    ember: { kit: EMK.mage, weapon: EMI.fire, staff: true, orb: [2.4, .9, .2], scale: 1.02, speed: 3.2 },
+    mender: { kit: EMK.cleric, weapon: EMI.sun, staff: true, orb: [1.6, 1.3, .7], scale: 1.02, speed: 3.2 },
+    hexbinder: { kit: EMK.enchanter, weapon: EMI.hex, staff: true, orb: [.7, 1, 2], scale: 1.02, speed: 3.2 },
+    cwskel: { mon: 'skel', scale: 1.05, speed: 3.4 }, cwbow: { mon: 'bonebow', scale: 1.05, speed: 3.2 }, cwbrute: { mon: 'brute', scale: 1.45, speed: 2.4 },
   });
   MON.bonebow = Object.assign({}, MON.skel, { name: 'Skeleton archer', blade: false });
   RIGS.bonebow = m => { m.bow = true; return rigHuman(KIT.skel, SPEC.skel, m); };
   EYES.bonebow = EYES.skel;
+  Object.assign(SK.G.TERRAIN, {
+    q: { name: 'Chasm', solid: true, info: 'Cannot be crossed.' }, h: { name: 'Wall-walk', foot: 'stone' },
+    u: { name: 'Deep sand', cost: 2, foot: 'ash', info: 'Two move points to wade in.' }, g: { name: 'Rubble', cost: 2, cover: 0.5, foot: 'stone', info: 'Two move points to climb over; arrows do half damage to whoever is in it.' },
+  });
   const T = SK.G.TYPES;
   Object.assign(T, {
     cwskel: Object.assign({}, T.goblin, { name: 'Skeleton', info: 'Of the horde. Weak alone; +15% damage for each other skeleton beside the target.' }),

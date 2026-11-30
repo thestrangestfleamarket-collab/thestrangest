@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinderwar</title>
+<meta name="description" content="Cinderwar: two keeps in the corners of one wild map. Dig gold, raise an army, break the other keep.">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#020308">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23090b11'/%3E%3Cpath d='M3 13V6h2V4h2v2h2V4h2v2h2v7z' fill='%23e8b04a'/%3E%3Cpath d='M7 13V9h2v4z' fill='%23090b11'/%3E%3C/svg%3E">
+<style>
+html,body{position:fixed;left:0;top:0;right:0;bottom:0;margin:0;width:100%;height:100%;background:#020308;overflow:hidden;overscroll-behavior:none;touch-action:none;font:14px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#e9dfc8}
+body{user-select:none;-webkit-user-select:none}
+canvas#gl,canvas#hud{position:fixed;left:0;top:0;width:100%;height:100%;display:block;outline:none}
+#hud{pointer-events:none;z-index:1}
+#xr,#safe{display:none}
+.pn{position:fixed;z-index:3;background:rgba(9,11,17,.9);border:2px solid #5a4a2a;box-shadow:0 0 0 1px #000}
+#top{left:10px;top:10px;padding:6px 12px;display:flex;gap:18px;align-items:center}
+#top b{color:#ffd884;font-size:17px}
+#top span{color:#a79e8a}
+#mm{left:10px;bottom:10px;width:212px;height:212px;padding:4px}
+#mm canvas{position:static;width:204px;height:204px;display:block;image-rendering:pixelated;cursor:crosshair;transform:rotate(45deg) scale(.7)}
+#side{right:10px;bottom:10px;width:292px;padding:8px}
+#side h3{margin:0 0 6px;font-size:14px;color:#ffd884;letter-spacing:.06em;display:flex;justify-content:space-between}
+#side h3 small{color:#a79e8a;font-weight:400}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-height:66px}
+.cd{position:relative;height:64px;border:2px solid #5a4a2a;background:#141722;color:#e9dfc8;font:inherit;font-size:11px;line-height:1.15;padding:3px 2px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;overflow:hidden}
+.cd:hover{border-color:#e8b04a;background:#1c2030}
+.cd.off{opacity:.42;cursor:default}
+.cd.on{border-color:#ffe2a0;background:#2a2412}
+.cd i{font-style:normal;color:#ffd884}
+.cd u{text-decoration:none;position:absolute;left:3px;top:1px;color:#7f7662;font-size:10px}
+.cd s{text-decoration:none;position:absolute;right:3px;top:1px;color:#8fe08f;font-size:11px}
+.cd em{position:absolute;left:0;bottom:0;height:4px;background:#e8b04a;font-style:normal}
+#info{margin-top:7px;min-height:52px;color:#c9c0aa;font-size:12px}
+#info b{color:#fff}
+#msg{left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;color:#ffd884;display:none;pointer-events:none}
+#keys{right:10px;top:10px;padding:6px 10px;color:#a79e8a;font-size:11px;max-width:292px}
+#keys b{color:#e9dfc8;font-weight:400}
+#menu{position:fixed;z-index:5;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(2,3,8,.72)}
+#menu>div{background:#0b0d14;border:2px solid #e8b04a;padding:22px 28px;max-width:560px;text-align:center}
+#menu h1{margin:0 0 4px;font-size:34px;letter-spacing:.14em;color:#ffd884}
+#menu p{margin:6px 0 14px;color:#a79e8a}
+#menu .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+#menu button{font:inherit;color:#e9dfc8;background:#141722;border:2px solid #5a4a2a;padding:8px 12px;cursor:pointer}
+#menu button:hover{border-color:#e8b04a}
+#menu button.on{border-color:#ffe2a0;background:#2a2412;color:#fff}
+#menu button.go{font-size:18px;letter-spacing:.1em;color:#ffe2a0;border-color:#e8b04a;padding:11px 26px;margin-top:10px}
+#menu small{display:block;margin-top:14px;color:#6f6858;font-size:11px}
+#sel{position:fixed;z-index:2;border:1px solid #9fe89f;background:rgba(120,230,120,.1);display:none;pointer-events:none}
+#load{position:fixed;z-index:6;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:#e8b04a;font-size:20px;letter-spacing:.08em;pointer-events:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="safe"></div><div id="xr" hidden><button id="xrar" hidden></button><button id="xrvr" hidden></button></div>
+<div id="sel"></div>
+<div id="top" class="pn" hidden><b id="gold">0</b><span id="pop"></span><span id="clock"></span></div>
+<div id="msg" class="pn"></div>
+<div id="keys" class="pn" hidden><b>Left</b> select, drag a box · <b>Right</b> move, attack, dig · <b>A</b> attack-move · <b>S</b> stop · <b>Q W E R</b> cards · <b>Arrows</b>, screen edge or middle drag to pan · <b>Wheel</b> zoom · <b>Ctrl+1..9</b> set group · <b>H</b> home · <b>P</b> pause · <b>K</b> hide this</div>
+<div id="mm" class="pn" hidden><canvas id="mmc" width="176" height="176"></canvas></div>
+<div id="side" class="pn" hidden><h3><span id="sname">Build</span><small id="ssub"></small></h3><div id="cards"></div><div id="info"></div></div>
+<div id="menu" hidden><div>
+<h1>CINDERWAR</h1><p>Two keeps in the corners of one wild map. Dig gold, raise an army, break the other keep.</p>
+<div class="row" id="mland"></div><div class="row" id="mlevel"></div>
+<button class="go" id="mgo">MARCH</button>
+<small>Built on Cinderwatch by kevintngo (MIT).</small>
+</div></div>
+<div id="load">Cinderwar</div>
+<script>__THREE170__</script>
+<script>__WAR__</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 const UI = (() => {
   const U = { ctx: null, s: 3, mx: -1, my: -1, inside: false, touch: false, ptrs: new Map(), gest: null, btns: [], press: null, msg: null, keys: new Set(), titleT: 0, manual: true, goldShown: 0, insetTop: 0, hot: null, panning: false, wake: null, tile: null };
   const COLR = { bg: 'rgba(9,11,17,0.86)', bg2: 'rgba(24,27,38,0.94)', bd: '#5d4c35', bdHi: '#e8b04a', tx: '#efe4cd', dim: '#a79e8a', amber: '#e8b04a', ember: '#ff8a3c', cold: '#8fc7ff', red: '#e5553c', dark: '#0b0d14', ok: '#9fd08a' };
-  const GROUND = { '.': 'Open ground', d: 'Road', b: 'Bridge', s: 'Shallows: 2 to enter, block halved', i: 'Ice: block halved', f: 'Under the trees: 2 to enter, arrows halved', l: 'Lava: no way through', r: 'No way through' };
+  const NAMES = { '.': 'Open ground', d: 'Road', f: 'Cover' };
+  const groundText = (l, up) => { const t = SK.G.TERRAIN[l], w = []; if (t.solid) w.push('no way through'); if (t.cost > 1) w.push(t.cost + ' to enter'); if (t.cover) w.push('arrows halved'); if (t.slip) w.push('block halved'); if (up > 0) w.push('high ground: +1 reach at those below'); return (NAMES[l] || t.name) + (w.length ? ': ' + w.join(', ') : ''); };
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
   const _pv = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _c = { c: 0, r: 0 };
   function proj(x, y, z) { if (XR.on) return { x: R.dw / 2, y: R.dh * .62 }; _pv.set(x, y, z).project(R.cam); return { x: (_pv.x * .5 + .5) * R.dw, y: (1 - (_pv.y * .5 + .5)) * R.dh }; }
@@ -46,7 +47,7 @@ const UI = (() => {
   function init() {
     const cv = document.getElementById('hud'); U.ctx = cv.getContext('2d'); U.ctx.imageSmoothingEnabled = false;
     U.touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-    try { if (localStorage.getItem('emberfall.muted') === '1') AU.muted = true; EM.best = +localStorage.getItem('emberfall.best') || 0; } catch (e) {}
+    try { if (localStorage.getItem('emberfall.muted') === '1') AU.muted = true; } catch (e) {}
     const D = () => R.dpr || 1, pos = e => [e.clientX * D(), e.clientY * D()];
     window.addEventListener('pointerdown', e => {
       const [x, y] = pos(e); U.touch = e.pointerType !== 'mouse'; U.mx = x; U.my = y; U.inside = true; U.ptrs.set(e.pointerId, { x, y, x0: x, y0: y }); audioGesture(); CAM.za = null;
@@ -119,7 +120,7 @@ const UI = (() => {
 
     let mine = 0, foes = 0; for (const e of EM.ents.values()) if (e.owner === 0) mine++; else foes++;
     const play = !!st && G.phase === 'play', myTurn = play && EM.turn === 0 && !EM.over;
-    const wn = 'Wave ' + EM.wave, sub = !play ? 'A new land rises' : EM.over ? 'Overrun' : EM.auto ? 'The computer plays both' : myTurn ? 'Your turn' : 'The horde moves';
+    const wn = 'Wave ' + EM.wave, sub = !play ? (G.phase === 'crumble' ? 'The land falls' : 'A new land rises') : EM.over ? 'Overrun' : EM.auto ? 'The computer plays both' : myTurn ? 'Your turn' : 'The horde moves';
     const bw = PX.iconSize('banner')[0] * s, hw = PX.iconSize('helm')[0] * s, sw = PX.iconSize('skull')[0] * s, cnt = bw + g3 + tw(wn) + 8 * s + hw + 2 * s + tw('' + mine) + 6 * s + sw + 2 * s + tw('' + foes);
     const x0 = 5 * s + iL, y0 = 5 * s + iT + U.insetTop, wT = Math.max(cnt, tw(sub)) + pad * 2, hT = LH * 2 + pad * 2 + s;
     plate(x0, y0, wT, hT, myTurn ? { bd: '#8a6a3a' } : {});
@@ -164,12 +165,19 @@ const UI = (() => {
     }
     if (play && !EM.over && !EM.auto) {
       const usable = myTurn && st.units.some(q => GM.canUse(st, 0, q));
-      const hint = !myTurn ? '' : U.tile && !hov ? GROUND[EM.grid.tiles[U.tile.r][U.tile.c]] || '' : sel && sel.owner === 0 && (EM.moves.length || EM.acts.length) ? 'Blue: move there · Red: strike · Green: heal' : !usable ? 'All of yours are resting: end the turn' : !sel ? (U.touch ? 'Tap one of yours' : 'Click one of yours') : '';
+      const hint = !myTurn ? '' : U.tile && !hov ? groundText(EM.grid.tiles[U.tile.r][U.tile.c], +EM.grid.high[U.tile.r][U.tile.c] - Math.min(...EM.grid.high.slice(GR - 3).join('').split('').map(Number))) : sel && sel.owner === 0 && (EM.moves.length || EM.acts.length) ? 'Blue: move there · Red: strike · Green: heal' : !usable ? 'All of yours are resting: end the turn' : !sel ? (U.touch ? 'Tap one of yours' : 'Click one of yours') : '';
       if (hint && x0 + tw(hint) + pad * 2 < (yUp > yE - g3 ? xE : xHint) - g3) { const w = tw(hint) + pad * 2, h = LH + pad * 2 - s; plate(x0, yUp - h, w, h); text(hint, x0 + pad, yUp - h + pad - s, COLR.dim); }
     }
 
+    if (EM.boon && play && !EM.over) {
+      const t1 = 'WAVE ' + (EM.wave - 1) + ' HELD', t2 = 'Choose one', rows = EM.boon.map(o => [o.b.name, o.b.text(o)]), bh = LH * 2 + pad * 2 + s;
+      const w = Math.max(PX.measure(t1) * (s + 1), ...rows.map(r => Math.max(tw(r[0]), tw(r[1])) + pad * 4)) + pad * 4, h = PX.LINE * (s + 1) + LH + (bh + 2 * s) * rows.length + pad * 3, px = Math.round(W / 2 - w / 2), py = Math.round(H * .22);
+      plate(px, py, w, h, { bd: COLR.ember }); PX.text(c, t1, W / 2, py + pad, s + 1, '#ffd9a8', { align: 'c' }); text(t2, W / 2, py + pad + PX.LINE * (s + 1) + s, COLR.dim, { align: 'c' });
+      rows.forEach((r, i) => { const bx = px + pad * 2, bw2 = w - pad * 4, by = py + pad * 2 + PX.LINE * (s + 1) + LH + i * (bh + 2 * s), dy = button('boon' + i, bx, by, bw2, bh, () => emTake(i), true);
+        text(r[0], W / 2, by + dy + pad, '#ffe2a0', { align: 'c' }); text(r[1], W / 2, by + dy + pad + LH, COLR.tx, { align: 'c' }); });
+    }
     if (EM.over && play) {
-      const k = s + 1, t1 = 'OVERRUN IN WAVE ' + EM.over.wave, t2 = EM.over.held === 1 ? 'You held one wave' : 'You held ' + EM.over.held + ' waves', t3 = EM.best > 0 ? 'Best: wave ' + EM.best : '', bl = 'PLAY AGAIN';
+      const k = s + 1, t1 = 'OVERRUN IN WAVE ' + EM.over.wave, t2 = EM.over.held === 1 ? 'You held one wave' : 'You held ' + EM.over.held + ' waves', t3 = (EM.best > 0 ? 'Best here: wave ' + EM.best + ' · ' : '') + 'Next: ' + EM_LEVELS[(EM.level + 1) % EM_LEVELS.length].name, bl = 'PLAY AGAIN';
       const w = Math.max(PX.measure(t1) * k, tw(t2), tw(t3), tw(bl) + pad * 4) + pad * 4, bh = LH + pad * 2 + 2 * s, h = PX.LINE * k + LH * (t3 ? 2 : 1) + bh + pad * 3 + 4 * s, px = Math.round(W / 2 - w / 2), py = Math.round(H * .3);
       plate(px, py, w, h, { bd: COLR.ember }); PX.text(c, t1, W / 2, py + pad, k, '#ffd9a8', { align: 'c' });
       text(t2, W / 2, py + pad + PX.LINE * k + s, COLR.tx, { align: 'c' }); if (t3) text(t3, W / 2, py + pad + PX.LINE * k + s + LH, COLR.dim, { align: 'c' });
@@ -180,12 +188,12 @@ const UI = (() => {
       const m = U.msg; m.t += R.frameDt; const a = sat(Math.min(m.t * 3, (m.dur - m.t) * 2));
       if (m.t >= m.dur) U.msg = null; else { let sc = s + (m.big ? 2 : 1); while (sc > 2 && PX.measure(m.text) * sc + pad * 4 > Wr - iL - 6 * s) sc--; const w = PX.measure(m.text) * sc + pad * 4, h = PX.LINE * sc + pad * 2; c.globalAlpha = a; const yb = Math.max(Math.round(H * .16), y0 + hT + 4 * s); plate(Math.round(W / 2 - w / 2), yb, w, h, { bd: m.big ? COLR.ember : COLR.bdHi }); PX.text(c, m.text, W / 2, yb + pad, sc, m.big ? '#ffd9a8' : COLR.tx, { align: 'c' }); c.globalAlpha = 1; }
     }
-    if (U.titleT < 7 && play && EM.stands === 1 && !EM.over) {
+    if (U.titleT < 7 && play && !EM.over && !EM.boon) {
       const a = sat(Math.min((U.titleT - .4) * 1.5, (6.6 - U.titleT) * 1.2));
       if (a > 0) {
-        const sc = s * 2, t1 = 'Emberfall', t2 = [land, 'Hold against the horde, wave after wave.'];
+        const lv = G.B.level, t2 = wrap(lv.line, Math.min(W - pad * 8, 64 * 6 * s)).concat(['Emberfall · ' + (EM.level + 1) + ' of ' + EM_LEVELS.length]), t1 = lv.name; let sc = s * 2; while (sc > s && PX.measure(t1) * sc + pad * 6 > W) sc--;
         let w = PX.measure(t1) * sc; for (const l of t2) w = Math.max(w, tw(l)); w += pad * 4; const h = PX.LINE * sc + LH * t2.length + pad * 2 + 2 * s, yy = Math.round(H * .2);
-        c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yy, w, h); PX.text(c, t1, W / 2, yy + pad, sc, '#ffd9a8', { align: 'c' }); t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k === 0 ? COLR.tx : COLR.dim, { align: 'c' })); c.globalAlpha = 1;
+        c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yy, w, h); PX.text(c, t1, W / 2, yy + pad, sc, '#ffd9a8', { align: 'c' }); t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k < t2.length - 1 ? COLR.tx : COLR.dim, { align: 'c' })); c.globalAlpha = 1;
       }
     }
     if (HASH.fps) text(R.fpsText || '', x0, y0 + hT + g3, COLR.ok, { outline: COLR.dark });

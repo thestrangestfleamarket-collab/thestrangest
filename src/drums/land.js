@@ -19,7 +19,7 @@ export function dressLand(scene, street, garage, low) {
   // kerbs, a wide ground under everything, and every house finished: a drive and a garage door, a porch, a chimney, a bed under the windows, a hedge or a fence to the next lot
   box(M.kerb, 2 * RUN, 0.14, 0.16, 0, 0, ROADZ + 3.58); box(M.kerb, 2 * RUN, 0.14, 0.16, 0, 0, ROADZ - 3.58);
   const gd = new THREE.Mesh(new THREE.CircleGeometry(420, 48).rotateX(-Math.PI / 2), M.ground); gd.position.y = -0.16; group.add(gd);
-  const cars = [], yard = [];
+  const yard = [];
   for (const h of street.houses) {
     const s = h.far ? 1 : -1, front = h.z + s * h.d / 2, kerb = h.far ? FAR - 0.85 : PAVE + 0.85, dx = h.x + (h.i % 2 ? -1 : 1) * (h.w / 2 - 1.7), len = Math.abs(front - kerb);
     box(M.drive, 3, 0.06, len, dx, -0.012, (front + kerb) / 2);
@@ -45,7 +45,6 @@ export function dressLand(scene, street, garage, low) {
       // rocks edging the bed, a few of them, each its own size and turn
       for (let k = 0, n = 3 + Math.floor(R(30) * 7); k < n; k++) { const g = new THREE.DodecahedronGeometry(0.1 + R(31 + k) * 0.16, 0); g.scale(1, 0.6 + R(40 + k) * 0.3, 0.8 + R(50 + k) * 0.5); g.rotateY(R(60 + k) * 6); g.translate(h.x - (dx - h.x) * 0.35 + (R(70 + k) - 0.5) * (h.w - 4.5), 0.05, front + s * (0.85 + R(80 + k) * 0.2)); raw(M.rock, g); }
     }
-    if (Math.abs(h.x) > 8 && hsh(h.x, h.far ? 1 : 2) > 0.45) { const c = street.makeCar(Math.floor(hsh(h.x, 7) * 4)); c.position.set(dx, 0, (front + kerb) / 2 + s * 0.6); c.rotation.y = Math.PI / 2; cars.push(c); solids.push([dx - 1.1, c.position.z - 2.2, dx + 1.1, c.position.z + 2.2]); casters.push([dx, c.position.z, 1.7, 4, 1.3]); }
   }
   // your own house, joined to the garage's right side and back, and a hipped roof on the garage
   { const hx = 7.6, hz = 3.2, w = 9, d = 10, h = 3.1, br = SM.brick[0], f = hz - d / 2;
@@ -130,7 +129,7 @@ export function dressLand(scene, street, garage, low) {
   const sh = street.houses.find((h) => h.far && h.x === 6) || street.houses[0], sx = sh.x + (sh.i % 2 ? 2.4 : -2.6);
   const tc = new THREE.Color();
 
-  return { group, amb, cars,
+  return { group, amb,
     // sun: the way to it; day 0..1; dim: how much of the sun the cloud lets through; wx: the weather
     // what is set out in the yards is drawn only near you: beyond that the haze has it anyway
     near(x, z) { for (const m of yard) m.visible = (m.position.x - x) ** 2 + (m.position.z - z) ** 2 < 2500; },

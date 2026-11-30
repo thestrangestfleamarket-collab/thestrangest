@@ -1,5 +1,5 @@
 // EYES DOWN's apartment: a studio on the 31st floor, 7 by 5 metres, 1985; its walls, window and wet glass, furniture, lights, loose things, doors, and the spots where they wait
-import { THREE, RAPIER, LOW, scene, renderer, camera, P, G, grp, clamp, lerp, rnd, pick, mat, stat, block, dyn, sBox, sCyl, sBall, model, place, CLOCK } from './core.js';
+import { THREE, RAPIER, LOW, scene, renderer, camera, P, G, grp, clamp, lerp, rnd, pick, mat, stat, block, dyn, sBox, sCyl, sBall, model, place, CLOCK, ART } from './core.js';
 import { CITY, dot } from './city.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeG } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -37,7 +37,7 @@ function rainGlass() {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xb8c4d0, transparent: true, opacity: .14, roughness: .02, metalness: 0, normalMap: rt.texture, specularIntensity: 1, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
   m.normalScale.set(.6, -.6); ROOM.glassM = m; return m;
 }
-function drawRain(t) { const R = ROOM.rainRT; if (!R) return; R.sm.uniforms.t.value = t; const xr = renderer.xr.enabled, old = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(R.rt); renderer.render(R.qs, R.qc); renderer.setRenderTarget(old); renderer.xr.enabled = xr; }
+let rainT = 0; function drawRain(t) { const R = ROOM.rainRT; if (!R || t - rainT < (ROOM.lean >= 2 ? 1 / 15 : 1 / 30) && t >= rainT) return; rainT = t; R.sm.uniforms.t.value = t; const xr = renderer.xr.enabled, old = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(R.rt); renderer.render(R.qs, R.qc); renderer.setRenderTarget(old); renderer.xr.enabled = xr; }
 
 function walls(M) {
   const T = .35;
@@ -104,7 +104,7 @@ function kitchen(M) {
   const bl = new THREE.Group(), base = new THREE.Mesh(new THREE.CylinderGeometry(.07, .085, .14, 18), enamel(0xd9d1bd)); base.position.y = .07; bl.add(base);
   const jar = new THREE.Mesh(new THREE.CylinderGeometry(.07, .055, .2, 18, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xdfe8ea, transmission: .7, roughness: .08, transparent: true, opacity: .45, side: THREE.DoubleSide })); jar.position.y = .24; bl.add(jar);
   const lid2 = new THREE.Mesh(new THREE.CylinderGeometry(.073, .073, .02, 18), plain(0x2a2a2a, .5)); lid2.position.y = .35; bl.add(lid2); const blade = new THREE.Mesh(new THREE.BoxGeometry(.09, .004, .015), plain(0x999999, .3, { metal: 1 })); blade.position.y = .16; bl.add(blade);
-  bl.traverse(o => { o.castShadow = true; }); bl.position.set(2.28, .9, .3); scene.add(bl); block(.17, .36, .17, 2.28, 1.08, .3); ROOM.blender = { on: false, blade, g: bl, pos: V(2.28, 1.05, .3) };
+  bl.traverse(o => { o.castShadow = true; }); bl.position.set(2.28, .9, .3); bl.userData.dyn = true; scene.add(bl); block(.17, .36, .17, 2.28, 1.08, .3); ROOM.blender = { on: false, blade, g: bl, pos: V(2.28, 1.05, .3) };
   use('blender', 'the blender', V(2.28, 1.05, .32), 1.1, () => { ROOM.blender.on = !ROOM.blender.on; ROOM.sfx && ROOM.sfx('click', ROOM.blender.pos); return 'blender'; });
   // the refrigerator: enamel, a chrome handle, its own light, the door on a hinge
   const fm = enamel(0xe9e2cf); stat(.02, 0, .02, .07, 1.72, .7, fm); stat(.68, 0, .02, .73, 1.72, .7, fm); stat(.07, 0, .02, .68, .08, .7, fm); stat(.07, 1.66, .02, .68, 1.72, .7, fm); stat(.07, .08, .02, .68, 1.66, .07, fm);
@@ -112,11 +112,11 @@ function kitchen(M) {
   box(.6, 1.56, .01, inside, .375, .86, .08, scene, false);
   const fl = new THREE.PointLight(0xe8f4ff, 0, 2.4, 2); fl.position.set(.38, 1.5, .5); scene.add(fl); ROOM.lights.fridge = { L: fl, I: 2.2 };
   const hinge = new THREE.Group(); hinge.position.set(.73, 0, .73); scene.add(hinge); const door = box(.71, 1.7, .06, fm, -.355, .86, .03, hinge); box(.025, .5, .04, steel, -.65, 1.05, .09, hinge); box(.6, .7, .012, plain(0xe0e8ea, .5), -.355, .9, -.006, hinge, false);
-  ROOM.fridge.hinge = hinge; ROOM.fridge.door = door;
+  ROOM.fridge.hinge = hinge; ROOM.fridge.door = door; hinge.userData.dyn = true;
   const milk = model('long_life_food', { h: .24 }); ROOM.milk = dyn(milk, [sBox(.11, .24, .11, 0, .12, 0)], { x: .3, y: 1.02, z: .35, mass: 1, kind: 'carton' });
   use('fridge', 'the refrigerator', V(.4, 1, .75), 1.3, () => { ROOM.fridge.open = !ROOM.fridge.open; ROOM.sfx && ROOM.sfx(ROOM.fridge.open ? 'fridgeOpen' : 'fridgeShut', V(.4, 1, .6)); return 'fridge'; });
   use('stove', 'the stove', V(1.15, .95, .45), 1.2, () => { ROOM.stove.on = !ROOM.stove.on; ROOM.sfx && ROOM.sfx('click', ROOM.stove.pos); return 'stove'; });
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(.006, .008, .26, 8), new THREE.MeshPhysicalMaterial({ color: 0xcfe0e8, transmission: .8, roughness: .05, transparent: true, opacity: .55 })); stream.position.set(1.85, .83, .1); stream.visible = false; scene.add(stream);
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(.006, .008, .26, 8), new THREE.MeshPhysicalMaterial({ color: 0xcfe0e8, transmission: .8, roughness: .05, transparent: true, opacity: .55 })); stream.position.set(1.85, .83, .1); stream.visible = false; stream.userData.dyn = true; scene.add(stream);
   ROOM.tap = { on: false, stream, pos: V(1.85, .9, .15) };
   use('sink', 'the tap', V(1.85, .95, .4), 1.2, () => { ROOM.tap.on = !ROOM.tap.on; ROOM.sfx && ROOM.sfx('click', ROOM.tap.pos); return 'sink'; });
   const coil = new THREE.Mesh(new THREE.TorusGeometry(.075, .008, 6, 24), plain(0x222222, .6, { emissive: 0xff3300, ei: 0 })); coil.rotation.x = Math.PI / 2; coil.position.set(1.0, .905, .2); scene.add(coil); ROOM.coil = coil.material;
@@ -144,12 +144,12 @@ function living(M) {
   const ot = model('ottoman_01', { h: .42 }); place(ot, 3.55, 0, 3.9, Math.PI / 2); block(.62, .42, .88, 3.55, .21, 3.9, 0, 'soft');
   dyn(new THREE.Mesh(new THREE.BoxGeometry(.05, .02, .17), plain(0x1d1c1b, .5)), [sBox(.05, .02, .17)], { x: 3.5, y: .44, z: 3.7, mass: .15, kind: 'plastic', ry: .3, name: 'remote' });
   const cab = model('modern_wooden_cabinet', { long: 1.6 }); place(cab, 4.72, 0, 3.9, -Math.PI / 2); const ch = cab.userData.size.y; block(.5, ch, 1.6, 4.72, ch / 2, 3.9);
-  const tv = model('television_02', { h: .6 }); place(tv, 4.7, ch, 3.9, -Math.PI / 2);
+  const tv = model('television_02', { h: .6 }); place(tv, 4.7, ch, 3.9, -Math.PI / 2); ROOM.tvTop = ch;
   dyn(model('cassette_player', { long: .24 }), [sBox(.13, .05, .24, 0, .025, 0)], { x: 4.75, y: ch + .03, z: 4.45, mass: .6, kind: 'plastic', ry: -Math.PI / 2 });
   // the picture on the tube: what the station is showing, drawn by the game (sport, the late news, test cards, snow)
   const sc = document.createElement('canvas'); sc.width = 256; sc.height = 192; const tex = new THREE.CanvasTexture(sc); tex.colorSpace = THREE.SRGBColorSpace;
   const sg = new THREE.PlaneGeometry(.34, .26, 12, 10), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i) / .17, y = sp.getY(i) / .13; sp.setZ(i, .018 * (1 - x * x * .5 - y * y * .5)); } sg.computeVertexNormals();
-  const scr = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(4.44, ch + .33, 3.9); scr.scale.setScalar(1.15); scr.rotation.y = -Math.PI / 2; scene.add(scr);
+  const scr = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(4.44, ch + .33, 3.9); scr.scale.setScalar(1.15); scr.rotation.y = -Math.PI / 2; scr.userData.dyn = true; scene.add(scr);
   ROOM.tv = { ...ROOM.tv, canvas: sc, g: sc.getContext('2d'), tex, scr, pos: V(4.47, ch + .27, 3.9), noise: 0, last: 0 };
   const tl = new THREE.SpotLight(0x9fb8ff, 0, 7, 1.2, .9, 2); tl.position.set(4.44, ch + .28, 3.9); tl.target.position.set(1.5, .8, 3.9); scene.add(tl, tl.target); tl.castShadow = !LOW; tl.shadow.mapSize.set(512, 512); tl.shadow.bias = -.0005; tl.shadow.normalBias = .03; ROOM.lights.tv = { L: tl };
   use('tv', 'the television', V(4.5, ch + .2, 3.9), 1.4, () => { ROOM.tv.on = !ROOM.tv.on; ROOM.sfx && ROOM.sfx('tv', ROOM.tv.pos); return 'tv'; });
@@ -172,6 +172,29 @@ function living(M) {
 }
 function pillow(M) { const g = new THREE.SphereGeometry(.22, 20, 12); g.scale(1, .32, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) * (1 - Math.pow(Math.max(Math.abs(x), Math.abs(z)) / .22, 4) * .6)); } g.computeVertexNormals();
   const m = new THREE.Mesh(g, M.pillow); m.castShadow = m.receiveShadow = true; return m; }
+
+/* the things a life leaves on the walls: two prints from the Met's open collection, the month on the kitchen wall, tonight's paper, the encyclopedias you bought from a man at the door */
+function lived(M) {
+  const frame = plain(0x2a1d14, .5), print = (k, w, x, y, z, ry) => { const t = ART[k]; if (!t) return; const a = t.image.height / t.image.width, h = w * a, g = new THREE.Group();
+    box(w + .07, h + .07, .025, frame, 0, 0, 0, g); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .55 })); p.position.z = .014; g.add(p); box(w + .03, h + .03, .006, plain(0xe8e0cc, .8), 0, 0, .01, g, false); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); };
+  print('p20', .78, 3.85, 1.55, 4.955, Math.PI); print('p12', .62, 4.865, 1.4, .85, Math.PI / 2);
+  // the calendar: November 1985, the nights already got through crossed off
+  const cc = document.createElement('canvas'); cc.width = 256; cc.height = 384; const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = 4;
+  const cal = new THREE.Mesh(new THREE.PlaneGeometry(.3, .45), new THREE.MeshStandardMaterial({ map: ct, roughness: .8 })); cal.position.set(.012, 1.55, 2.62); cal.rotation.y = Math.PI / 2; scene.add(cal);
+  ROOM.calendar = night => { const g = cc.getContext('2d'); g.fillStyle = '#efe8d8'; g.fillRect(0, 0, 256, 384); g.fillStyle = '#3a4a5a'; g.fillRect(0, 0, 256, 150); g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 9; i++) g.fillRect(i * 31, 150 - i * 15, 22, i * 15);
+    g.fillStyle = '#b22'; g.font = 'bold 26px Georgia,serif'; g.textAlign = 'center'; g.fillText('NOVEMBER 1985', 128, 186); g.font = '11px sans-serif'; g.fillStyle = '#555'; 'SMTWTFS'.split('').forEach((d, i) => g.fillText(d, 20 + i * 36, 206));
+    g.font = '15px Georgia,serif'; for (let d = 1; d <= 30; d++) { const k = d + 4, x = 20 + (k % 7) * 36, y = 228 + Math.floor(k / 7) * 30; g.fillStyle = k % 7 === 0 ? '#b22' : '#222'; g.fillText(String(d), x, y);
+      if (d >= 18 && d < 17 + night) { g.strokeStyle = 'rgba(20,20,20,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 10, y - 14); g.lineTo(x + 10, y + 4); g.moveTo(x + 10, y - 14); g.lineTo(x - 10, y + 4); g.stroke(); } }
+    ct.needsUpdate = true; };
+  ROOM.calendar(1);
+  // tonight's paper on the table
+  const nc = document.createElement('canvas'); nc.width = 256; nc.height = 320; const g = nc.getContext('2d'); g.fillStyle = '#ddd6c4'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#111'; g.font = 'bold 22px Georgia,serif'; g.textAlign = 'center'; g.fillText('THE EVENING CITY', 128, 30); g.fillRect(10, 38, 236, 2);
+  g.font = 'bold 34px Impact,Arial Narrow,sans-serif'; g.fillText('3 MORE', 128, 80); g.fillText('VANISH IN', 128, 116); g.fillText('MIDTOWN TOWER', 128, 152); g.fillStyle = '#555'; g.fillRect(14, 166, 110, 80); g.fillStyle = '#333';
+  for (let y = 172; y < 310; y += 7) { g.fillRect(132, y, 110, 2); if (y > 252) g.fillRect(14, y, 110, 2); } const nt = new THREE.CanvasTexture(nc); nt.colorSpace = THREE.SRGBColorSpace;
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(.3, .375), new THREE.MeshStandardMaterial({ map: nt, roughness: .9 })); paper.rotation.set(-Math.PI / 2, 0, .5); paper.position.set(1.02, .756, 2.95); paper.receiveShadow = true; scene.add(paper);
+  // the encyclopedias, on the set's cabinet
+  if (ROOM.tvTop) place(model('book_encyclopedia_set_01', { long: .4 }), 4.72, ROOM.tvTop, 3.34, -Math.PI / 2);
+}
 
 function bedroom(M) {
   const bf = model('old_bed_frame', { long: 2.05 }); const s = bf.userData.size; place(bf, 6.45, 0, 1.1, s.x > s.z ? Math.PI / 2 : 0); block(.95, .55, 2.0, 6.45, .28, 1.1, 0, 'soft');
@@ -205,12 +228,12 @@ function bathroom(M) {
   const tub = enamel(0xf4f1e8); stat(6.2, 0, 3.75, 6.98, .1, 4.98, tub); stat(6.2, .1, 3.75, 6.98, .55, 3.82, tub); stat(6.2, .1, 4.91, 6.98, .55, 4.98, tub); stat(6.2, .1, 3.82, 6.27, .55, 4.91, tub); stat(6.91, .1, 3.82, 6.98, .55, 4.91, tub);
   box(.02, .02, 1.25, plain(0xb7bcc0, .3, { metal: 1 }), 6.2, 2.0, 4.36);
   const cg = new THREE.PlaneGeometry(1.2, 1.75, 30, 4), cp = cg.attributes.position; ROOM.curtainBase = cp.array.slice(); const cm = new THREE.MeshStandardMaterial({ color: 0xc7d4cf, roughness: .7, transparent: true, opacity: .82, side: THREE.DoubleSide });
-  const cur = new THREE.Mesh(cg, cm); cur.rotation.y = Math.PI / 2; cur.position.set(6.21, 1.12, 4.36); cur.castShadow = true; scene.add(cur); ROOM.curtain = cur;
+  const cur = new THREE.Mesh(cg, cm); cur.rotation.y = Math.PI / 2; cur.position.set(6.21, 1.12, 4.36); cur.castShadow = true; cur.userData.dyn = true; scene.add(cur); ROOM.curtain = cur;
   const wc = new THREE.Group(); const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.2, .15, .4, 20), por); bowl.position.y = .2; wc.add(bowl); const tank = new THREE.Mesh(new THREE.BoxGeometry(.42, .38, .18), por); tank.position.set(0, .6, .2); wc.add(tank);
   const seat = new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 8, 20), plain(0xeee9dc, .4)); seat.rotation.x = Math.PI / 2; seat.position.y = .41; wc.add(seat); wc.traverse(o => { o.castShadow = o.receiveShadow = true; }); wc.position.set(5.45, 0, 4.72); wc.rotation.y = Math.PI; scene.add(wc); block(.45, .8, .5, 5.45, .4, 4.72, 0, 'stone');
   // the door: shut it and bolt it
   const hinge = new THREE.Group(); hinge.position.set(5.05, 0, 4.1); scene.add(hinge); box(.04, 2.03, .8, M.doorW, 0, 1.015, -.4, hinge); box(.05, .05, .05, plain(0xc9a65a, .3, { metal: 1 }), -.05, 1.0, -.72, hinge);
-  ROOM.bathDoor.hinge = hinge; ROOM.bathDoor.col = P.world.createCollider(RAPIER.ColliderDesc.cuboid(.02, 1, .4).setTranslation(5.05, 1, 3.7).setCollisionGroups(grp(G.SOLID, 0))); hinge.rotation.y = -1.45;
+  ROOM.bathDoor.hinge = hinge; hinge.userData.dyn = true; ROOM.bathDoor.col = P.world.createCollider(RAPIER.ColliderDesc.cuboid(.02, 1, .4).setTranslation(5.05, 1, 3.7).setCollisionGroups(grp(G.SOLID, 0))); hinge.rotation.y = -1.45;
   use('bathdoor', 'the bathroom door', V(5.05, 1.1, 3.7), 1.2, () => { ROOM.bathDoor.shut = !ROOM.bathDoor.shut; ROOM.sfx && ROOM.sfx(ROOM.bathDoor.shut ? 'doorShut' : 'doorOpen', V(5.05, 1, 3.7)); return 'bathdoor'; });
 }
 
@@ -218,20 +241,20 @@ function entry(M) {
   // the front door: chain, deadbolt, spyhole
   const hinge = new THREE.Group(); hinge.position.set(.3, 0, 5.04); scene.add(hinge); box(.9, 2.08, .05, M.doorW, .45, 1.04, 0, hinge); const brass = plain(0xc9a65a, .3, { metal: 1 });
   const knob = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), brass); knob.position.set(.8, 1.0, -.05); hinge.add(knob); box(.06, .06, .02, brass, .8, 1.15, -.035, hinge); box(.02, .02, .02, plain(0x111111, .2), .45, 1.55, -.035, hinge);
-  ROOM.front.hinge = hinge; stat(.3, 0, 5.02, 1.2, 2.1, 5.07, null);
-  const chain = new THREE.Group(); for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(.009, .0025, 4, 8), brass); l.position.set(.95 + i * .018, 1.48 - Math.sin(i / 8 * Math.PI) * .03, 4.99); l.rotation.y = i % 2 ? Math.PI / 2 : 0; chain.add(l); } scene.add(chain); ROOM.chainMesh = chain;
-  const loose = new THREE.Group(); for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(.009, .0025, 4, 8), brass); l.position.set(1.12, 1.48 - i * .018, 4.99); l.rotation.y = i % 2 ? Math.PI / 2 : 0; loose.add(l); } scene.add(loose); ROOM.chainLoose = loose; chain.visible = false;
+  ROOM.front.hinge = hinge; hinge.userData.dyn = true; stat(.3, 0, 5.02, 1.2, 2.1, 5.07, null);
+  const chain = new THREE.Group(); for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(.009, .0025, 4, 8), brass); l.position.set(.95 + i * .018, 1.48 - Math.sin(i / 8 * Math.PI) * .03, 4.99); l.rotation.y = i % 2 ? Math.PI / 2 : 0; chain.add(l); } chain.userData.dyn = true; scene.add(chain); ROOM.chainMesh = chain;
+  const loose = new THREE.Group(); for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(.009, .0025, 4, 8), brass); l.position.set(1.12, 1.48 - i * .018, 4.99); l.rotation.y = i % 2 ? Math.PI / 2 : 0; loose.add(l); } loose.userData.dyn = true; scene.add(loose); ROOM.chainLoose = loose; chain.visible = false;
   use('chain', 'the door chain', V(1.0, 1.45, 4.95), 1.1, () => { ROOM.chain = !ROOM.chain; chain.visible = ROOM.chain; loose.visible = !ROOM.chain; ROOM.sfx && ROOM.sfx('chain', V(1, 1.45, 4.95)); return 'chain'; });
   use('front', 'the front door', V(.75, 1.1, 4.95), 1.0, () => 'front');
   // the light switch by the door
   box(.08, .12, .015, plain(0xe9e2cf, .4), 1.35, 1.25, 4.97); use('switch', 'the light switch', V(1.35, 1.25, 4.95), 1.0, () => { ROOM.lights.main.on = !ROOM.lights.main.on; ROOM.sfx && ROOM.sfx('click', V(1.35, 1.25, 4.95)); return 'switch'; });
   // the telephone on the wall, beige, its coiled cord
   const beige = plain(0xd9ccb0, .45), ph = new THREE.Group(); box(.07, .22, .1, beige, 0, 0, 0, ph); const hs = box(.05, .22, .06, beige, .045, 0, 0, ph); const cord = new THREE.Mesh(new THREE.TorusKnotGeometry(.03, .004, 80, 6, 2, 9), plain(0xcfc2a5, .5)); cord.position.set(.05, -.2, 0); cord.scale.set(.6, 2.2, .6); ph.add(cord);
-  ph.position.set(.04, 1.45, 4.0); scene.add(ph); ROOM.phone = { g: ph, hs, pos: V(.06, 1.45, 4.0), ringing: false };
+  ph.position.set(.04, 1.45, 4.0); ph.userData.dyn = true; scene.add(ph); ROOM.phone = { g: ph, hs, pos: V(.06, 1.45, 4.0), ringing: false };
   use('phone', 'the telephone', V(.1, 1.45, 4.0), 1.2, () => 'phone');
   // the closet: a door left an inch open
   stat(1.3, 0, 4.2, 1.33, 2.2, 5, M.panel); stat(1.92, 0, 4.2, 1.95, 2.2, 5, M.panel); stat(1.3, 2.2, 4.2, 1.95, 2.25, 5, M.panel);
-  const ch = new THREE.Group(); ch.position.set(1.33, 0, 4.2); scene.add(ch); box(.6, 2.18, .03, M.doorW, .3, 1.09, -.015, ch); ch.rotation.y = .18; ROOM.closet = { hinge: ch, a: .18 };
+  const ch = new THREE.Group(); ch.position.set(1.33, 0, 4.2); scene.add(ch); box(.6, 2.18, .03, M.doorW, .3, 1.09, -.015, ch); ch.rotation.y = .18; ch.userData.dyn = true; ROOM.closet = { hinge: ch, a: .18 };
   block(.62, 2.2, .04, 1.62, 1.1, 4.21);
   use('closet', 'the closet', V(1.62, 1.2, 4.15), 1.1, () => { ROOM.closet.want = ROOM.closet.a > .5 ? .05 : 1.4; ROOM.sfx && ROOM.sfx('doorOpen', V(1.62, 1.2, 4.2)); return 'closet'; });
 }
@@ -278,7 +301,7 @@ function build() {
     doorW: mat('dark_paneled_wood', { tile: 2, color: 0x7a5a40 }) };
   rainGlass(); walls(M);
   window_(M, 2.6, 4.6, .85, 2.35, 'up'); window_(M, 5.1, 5.9, .95, 2.25, 'down');
-  kitchen(M); living(M); bedroom(M); bathroom(M); entry(M); spots(); outsideLight();
+  kitchen(M); living(M); lived(M); bedroom(M); bathroom(M); entry(M); spots(); outsideLight();
   // dust in the light
   const N = LOW ? 150 : 400, pg = new THREE.BufferGeometry(), pa = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pa[i * 3] = rnd(.2, 6.8); pa[i * 3 + 1] = rnd(.2, 2.5); pa[i * 3 + 2] = rnd(.2, 4.8); } pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
   const dust = new THREE.Points(pg, new THREE.PointsMaterial({ size: .006, map: dot(), transparent: true, opacity: .45, depthWrite: false, color: 0xffe0c0, blending: THREE.AdditiveBlending })); scene.add(dust); ROOM.dust = dust;
@@ -295,7 +318,7 @@ function drawTV(dt) {
     g.fillStyle = '#16304a'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#2a4a6e'; g.fillRect(0, 120, W, 72); g.fillStyle = '#c9a07a'; g.beginPath(); g.arc(128 + Math.sin(t * .7) * 2, 70, 22, 0, 7); g.fill(); g.fillStyle = '#1d1d26'; g.fillRect(96, 92, 64, 50);
     g.fillStyle = '#b11'; g.fillRect(0, 150, W, 26); g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.textAlign = 'left'; g.fillText(NEWS[Math.floor(t / 6) % NEWS.length], 8, 169); T.k = .5 + Math.sin(t * 3) * .05 + Math.random() * .06;
   } else if (T.ch === 1) { const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0']; bars.forEach((c, i) => { g.fillStyle = c; g.fillRect(i * W / 7, 0, W / 7 + 1, Hh * .75); }); g.fillStyle = '#111'; g.fillRect(0, Hh * .75, W, Hh * .25); T.k = .7; }
-  else { const id = g.createImageData(W, Hh); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); T.k = .55 + Math.random() * .2; }
+  else { const id = T.snow || (T.snow = g.createImageData(W, Hh)); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); T.k = .55 + Math.random() * .2; }
   // the tube: scanlines and a faint roll
   g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < Hh; y += 2) g.fillRect(0, y, W, 1); g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, (t * 40) % Hh, W, 14);
   T.tex.needsUpdate = true;
@@ -308,7 +331,7 @@ function update(dt, t) {
   const BD = ROOM.bathDoor, want = BD.shut ? 0 : -1.45; BD.a = lerp(BD.hinge.rotation.y, want, 1 - Math.exp(-dt * 7)); BD.hinge.rotation.y = BD.a; BD.col.setCollisionGroups(grp(G.SOLID, BD.shut && Math.abs(BD.a) < .2 ? G.PLAYER | G.HAND : 0));
   const C = ROOM.closet; if (C.want !== undefined) { C.a = lerp(C.a, C.want, 1 - Math.exp(-dt * 6)); C.hinge.rotation.y = C.a; }
   const L = ROOM.lights, pw = ROOM.power, k = CITY.signs ? CITY.signs[0].k : 1;
-  const m = L.main, on = m.on && pw; m.k = lerp(m.k ?? 1, on ? 1 - (m.dip || 0) : 0, 1 - Math.exp(-dt * 25)); m.L.intensity = m.I * m.k; m.fill.intensity = m.fI * m.k; m.glow.emissiveIntensity = .9 * m.k; m.L.visible = m.fill.visible = m.k > .01;
+  const m = L.main, on = m.on && pw; m.k = lerp(m.k ?? 1, on ? 1 - (m.dip || 0) : 0, 1 - Math.exp(-dt * 25)); m.L.intensity = m.I * m.k; m.fill.intensity = m.fI * m.k; m.glow.emissiveIntensity = .9 * m.k;
   L.under.L.intensity = L.under.I * (pw ? m.k * .5 + .5 : 0) * (m.on ? 1 : .0); L.under.m.emissiveIntensity = pw && m.on ? 1.2 : 0;
   L.bed.L.intensity = L.bed.on && pw ? L.bed.I : 0;
   const B = L.bath; B.flick -= dt; if (B.flick < 0) B.flick = Math.random() < .08 ? rnd(.03, .2) : rnd(1, 6); const bo = B.on && pw && !(B.flick < .2 && Math.random() < .5); B.L.intensity = bo ? B.I : 0; B.m.emissiveIntensity = bo ? 1.2 : .05;
@@ -318,7 +341,7 @@ function update(dt, t) {
   ROOM.tap.stream.visible = ROOM.tap.on; ROOM.coil.emissiveIntensity = lerp(ROOM.coil.emissiveIntensity, ROOM.stove.on && pw ? 2.5 : 0, dt * .6);
   drawTV(dt); const T = ROOM.tv; L.tv.L.intensity = T.on && pw ? 5 * T.k : 0; L.tv.L.color.setHSL(.6, .4, .7 + T.k * .1);
   // the curtain stirs; the mirror draws only when you are near it
-  const cp = ROOM.curtain.geometry.attributes.position, base = ROOM.curtainBase; for (let i = 0; i < cp.count; i++) { const x = base[i * 3], y = base[i * 3 + 1]; cp.setZ(i, Math.sin(x * 26) * .035 + Math.sin(t * .8 + x * 3) * .01 * (1 - (y + .875) / 1.75) + (ROOM.curtainPush || 0) * Math.exp(-Math.pow((x - (ROOM.curtainAt || 0)) * 4, 2)) * (1 - (y + .875) / 1.75)); } cp.needsUpdate = true; ROOM.curtain.geometry.computeVertexNormals();
+  const cp = ROOM.curtain.geometry.attributes.position, base = ROOM.curtainBase; for (let i = 0; i < cp.count; i++) { const x = base[i * 3], y = base[i * 3 + 1]; cp.setZ(i, Math.sin(x * 26) * .035 + Math.sin(t * .8 + x * 3) * .01 * (1 - (y + .875) / 1.75) + (ROOM.curtainPush || 0) * Math.exp(-Math.pow((x - (ROOM.curtainAt || 0)) * 4, 2)) * (1 - (y + .875) / 1.75)); } cp.needsUpdate = true; if ((ROOM.cuN = (ROOM.cuN || 0) + 1) % 3 === 0) ROOM.curtain.geometry.computeVertexNormals();
   camera.getWorldPosition(_v); ROOM.mirror.rf.visible = _v.x > 4.9 && _v.z > 2.9;
   const dp = ROOM.dust.geometry.attributes.position; for (let i = 0; i < dp.count; i++) { dp.setY(i, dp.getY(i) + Math.sin(t * .3 + i) * .0004 - .00008); if (dp.getY(i) < .1) dp.setY(i, 2.5); } dp.needsUpdate = true;
 }

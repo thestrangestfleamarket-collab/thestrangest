@@ -100,7 +100,7 @@ const FOSSIL={}; window.FOSSIL=FOSSIL;
   // the parts of the given tags (null: all) as one mesh, its feet at 0 and centred
   const GEO={}, gOf=k=>GEO[k]||(GEO[k]=(k==='cyl'?new THREE.CylinderGeometry(1,1,1,8,1):k==='cone'?new THREE.ConeGeometry(1,1,8,1):k==='box'?new THREE.BoxGeometry(1,1,1):new THREE.IcosahedronGeometry(1,1)).toNonIndexed());
   const MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0}); MAT.userData.keep=true;
-  const mesh=(L,tags,keep)=>{ '@later'; const P=[], N=[], C=[], m4=new THREE.Matrix4(), n3=new THREE.Matrix3(), c=new THREE.Color(), a=new V3();
+  const mesh=(L,tags,keep)=>{ const P=[], N=[], C=[], m4=new THREE.Matrix4(), n3=new THREE.Matrix3(), c=new THREE.Color(), a=new V3();
     for(const [tg,k,col,p,q,s] of L){ if(tags&&!tags.includes(tg))continue; const g=gOf(k), pa=g.attributes.position.array, na=g.attributes.normal.array; m4.compose(p,q,s); n3.getNormalMatrix(m4); c.setHex(col);
       for(let i=0;i<pa.length;i+=3){ a.set(pa[i],pa[i+1],pa[i+2]).applyMatrix4(m4); P.push(a.x,a.y,a.z); a.set(na[i],na[i+1],na[i+2]).applyMatrix3(n3).normalize(); N.push(a.x,a.y,a.z); C.push(c.r,c.g,c.b); } }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
@@ -127,13 +127,13 @@ const FOSSIL={}; window.FOSSIL=FOSSIL;
   FOSSIL.sites=()=>SITES;
   const hs=(s,i,k)=>{ let h=0; for(const ch of s+':'+i+':'+k)h=Math.imul(h^ch.charCodeAt(0),2654435761); h^=h>>>15; return ((h>>>0)%100000)/100000; };
   const free=(x,z,r)=>!!(WEEDS.inPark&&WEEDS.inPark(x,z,2))&&!(FOUNT.wet&&FOUNT.wet(x,z,r))&&!SOL.up.some(s=>s[0]<x+r&&s[2]>x-r&&s[1]<z+r&&s[3]>z-r);
-  const holes=s=>{ '@later'; if(s.H)return s.H; const cx=SHARED.BOD.XS(s.x), cz=SHARED.BOD.ZS(s.y), R=(s.size||3)*T, n=s.holes||6, H=[];
+  const holes=s=>{ if(s.H)return s.H; const cx=SHARED.BOD.XS(s.x), cz=SHARED.BOD.ZS(s.y), R=(s.size||3)*T, n=s.holes||6, H=[];
     for(let i=0;i<n*6&&H.length<n;i++){ const a=hs(s.id,i,1)*6.283, d=(.3+.7*hs(s.id,i,2))*R, x=cx+Math.cos(a)*d, z=cz+Math.sin(a)*d; if(free(x,z,.6*T)&&H.every(h=>Math.hypot(h.x-x,h.z-z)>1.4*T))H.push({x,z,i:H.length}); }
     if(!H.length)return null; s.H=H; s.cx=cx; s.cz=cz; return H; };
   const hkey=(s,h)=>'dig:'+s.id+':'+h.i, ready=(s,h)=>INV.ready(hkey(s,h));
   const gy=(x,z)=>typeof SHARED.groundY==='function'?SHARED.groundY(x,z):0;
   const DIRT=0x6a4c30, DIRTD=0x2e2218;
-  const build=s=>{ '@later'; const H=holes(s); if(!H)return; drop(s); const G=new THREE.Group(), L=[], q0=new Q(), rec=(k,c,x,y,z,sx,sy,sz)=>L.push(['',k,c,new V3(x,y,z),q0,new V3(sx,sy,sz)]);
+  const build=s=>{ const H=holes(s); if(!H)return; drop(s); const G=new THREE.Group(), L=[], q0=new Q(), rec=(k,c,x,y,z,sx,sy,sz)=>L.push(['',k,c,new V3(x,y,z),q0,new V3(sx,sy,sz)]);
     for(const h of H){ const y=gy(h.x,h.z)-G.position.y; if(ready(s,h)){ rec('ball',DIRT,h.x,y+.05*T,h.z,.6*T,.4*T,.55*T); rec('ball',BONE,h.x+.15*T,y+.4*T,h.z,.14*T,.06*T,.09*T); rec('ball',BONED,h.x-.18*T,y+.37*T,h.z+.1*T,.1*T,.05*T,.07*T); }
       else { rec('cyl',DIRTD,h.x,y+.005*T,h.z,.36*T,.01*T,.36*T); rec('ball',DIRT,h.x+.45*T,y,h.z+.2*T,.22*T,.1*T,.2*T); } }
     // the rope round it on short stakes, and its sign
@@ -216,7 +216,7 @@ const FOSSIL={}; window.FOSSIL=FOSSIL;
   const hallDraw=()=>{ '@later'; if(!HALL||!(STORE.inside[HALL_AT]&&STORE.inside[HALL_AT].done))return; hallClear(); const F=HALL.F;
     for(const a of AN){ if(!FOSSIL.hall[a.id])continue; const [u,v,du,dv]=SLOT[a.id], m=FOSSIL.model(a.id), p=F.pw(u,v); m.scale.setScalar(MW); m.position.set(p[0],(a.body==='slab'?.9:.3)*MW,p[1]); m.rotation.y=F.hd(du,dv)-Math.PI/2; m.frustumCulled=false; scene.add(m); HALL.M.push(m); } };
   const f0=STORE.furnish&&STORE.furnish[HALL_AT]; STORE.furnish=STORE.furnish||{};
-  STORE.furnish[HALL_AT]=Sx=>{ '@later'; if(f0)f0(Sx); const F=IKIT.frame({x0:Sx.B.x0,y0:Sx.B.y0,x1:Sx.B.x1,y1:Sx.B.y1}), K=IKIT.room(F,o=>scene.add(o)), {box,cyl,use,pic,words}=K;
+  STORE.furnish[HALL_AT]=Sx=>{ if(f0)f0(Sx); const F=IKIT.frame({x0:Sx.B.x0,y0:Sx.B.y0,x1:Sx.B.x1,y1:Sx.B.y1}), K=IKIT.room(F,o=>scene.add(o)), {box,cyl,use,pic,words}=K;
     const wood=0x3a2a1e, brass=0xb08838, len={trex:12.6,trike:9.4,mastodon:5.6,raptor:3.6,sabre:2.4};
     for(const a of AN){ const [u,v,,dv]=SLOT[a.id], l=len[a.id]; if(l){ const ww=a.id==='trex'||a.id==='trike'||a.id==='mastodon'?1.6:.9, ex=dv?[ww,l/2]:[l/2,ww];
         box(u-ex[0],v-ex[1],u+ex[0],v+ex[1],0,.3,wood); box(u-ex[0]-.04,v-ex[1]-.04,u+ex[0]+.04,v+ex[1]+.04,0,.06,0x241a12); K.sol(u-ex[0],v-ex[1],u+ex[0],v+ex[1]);

@@ -21,7 +21,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
   const SHOW=[{id:'H91BxkBXttE',yt:'H91BxkBXttE',file:'',title:'NIGHT OF THE LIVING DEAD',year:1968,len:5697,slot:Math.ceil((5697+600)/900)*900}];
   // the playlist: an admin's own list from the screen's menu (shared, on the screen's record), else the free films above
   let plK='', PL=SHOW, CYCLE=0; const slotOf=len=>Math.ceil((len+600)/900)*900;
-  const list=()=>{ '@later'; const p=cur().playlist, k=JSON.stringify(p||null); if(k!==plK){ plK=k; PL=Array.isArray(p)&&p.filter(f=>f&&f.id&&(f.file||f.yt)&&f.len>0).length?p.filter(f=>f&&f.id&&(f.file||f.yt)&&f.len>0).map(f=>({id:f.id,file:f.file||'',yt:f.yt||'',title:String(f.title||f.id).toUpperCase(),year:f.year||'',len:+f.len,slot:slotOf(+f.len)})):SHOW; CYCLE=PL.reduce((a,f)=>a+f.slot,0)*1000; } return PL; };
+  const list=()=>{ const p=cur().playlist, k=JSON.stringify(p||null); if(k!==plK){ plK=k; PL=Array.isArray(p)&&p.filter(f=>f&&f.id&&(f.file||f.yt)&&f.len>0).length?p.filter(f=>f&&f.id&&(f.file||f.yt)&&f.len>0).map(f=>({id:f.id,file:f.file||'',yt:f.yt||'',title:String(f.title||f.id).toUpperCase(),year:f.year||'',len:+f.len,slot:slotOf(+f.len)})):SHOW; CYCLE=PL.reduce((a,f)=>a+f.slot,0)*1000; } return PL; };
   const showAt=t=>{ const L=list(), k=Math.floor((t-EPOCH)/CYCLE), r=t-EPOCH-k*CYCLE; let s0=EPOCH+k*CYCLE, a=0; for(let i=0;i<L.length;i++){ const f=L[i]; if(r<a+f.slot*1000)return {i,f,start:s0+a}; a+=f.slot*1000; } return {i:0,f:L[0],start:s0}; };
   CINEMA.films=FILMS; CINEMA.list=()=>list(); CINEMA.showAt=showAt;
   CINEMA.upcoming=(n=6,t=Date.now())=>{ const o=[]; let s=showAt(t); for(let k=0;k<Math.min(n,list().length*2);k++){ o.push({title:s.f.title,year:s.f.year,id:s.f.id,yt:s.f.yt||'',start:s.start,end:s.start+s.f.len*1000}); s=showAt(s.start+s.f.slot*1000+1); } return o; };
@@ -145,7 +145,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
   let holeM=null, lgt=null;
   // the room lit by the picture: its average colour, read a few times a second (a film from our own site; a YouTube picture can't be read, so its poster's colour)
   const LC=new THREE.Color(0,0,0), LT=new THREE.Color(); let lsT=0, scv=null, ytCol=null;
-  const glow=(on,fl)=>{ '@later'; if(!lgt)return; const now=performance.now();
+  const glow=(on,fl)=>{ if(!lgt)return; const now=performance.now();
     if(!on)LT.setRGB(0,0,0); else if(now-lsT>100){ lsT=now; let c=null;
       if(fl&&fv&&fv.readyState>=2)try{ scv=scv||Object.assign(document.createElement('canvas'),{width:8,height:5}); const g=scv.getContext('2d',{willReadFrequently:true}); g.drawImage(fv,0,0,8,5); const d=g.getImageData(0,0,8,5).data; let r=0,gg=0,b=0; for(let i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; } const n=d.length/4*255; c=[r/n,gg/n,b/n]; }catch(e){ c=null; }
       c=c||ytCol||[.45,.47,.55]; LT.setRGB(c[0],c[1],c[2]).convertSRGBToLinear(); }
@@ -164,7 +164,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
     wrap.style.transform='translate('+((W-V.w*k)/2-V.x*k)+'px,'+((H-V.h*k)/2-V.y*k)+'px) scale('+k+')'; wrap.style.filter='none';
     if(CUT)CUT.uniforms.uOn.value=0; if(PS2.keepAlpha)PS2.keepAlpha(false);
     if(vFail||!snd.on){ soundBtn.textContent=vFail?vFail.toUpperCase():'🔇 tap for sound'; Object.assign(soundBtn.style,{display:'block',left:W/2+'px',top:(H-16)+'px'}); } else soundBtn.style.display='none'; };
-  const buildHole=m=>{ '@later'; if(holeM)return; const fm=m.fm; fm.updateMatrixWorld(); const w=fm.geometry.parameters.width/2, h=fm.geometry.parameters.height/2, N=new THREE.Vector3(0,0,1).transformDirection(fm.matrixWorld);
+  const buildHole=m=>{ if(holeM)return; const fm=m.fm; fm.updateMatrixWorld(); const w=fm.geometry.parameters.width/2, h=fm.geometry.parameters.height/2, N=new THREE.Vector3(0,0,1).transformDirection(fm.matrixWorld);
     holeM=new THREE.Mesh(new THREE.PlaneGeometry(1,1),HOLE); holeM.renderOrder=2;
     lgt=new THREE.PointLight(0xffffff,0,w*7,1.2); lgt.userData.in=()=>CINEMA.on; lgt.position.setFromMatrixPosition(fm.matrixWorld).addScaledVector(N,w*.9); lgt.position.y-=h*.3; LITE.recs.push(lgt); holeM.quaternion.copy(fm.quaternion); holeM.position.setFromMatrixPosition(fm.matrixWorld).addScaledVector(N,.02); holeM.visible=false; holeM.u={w:w*2,h:h*2}; scene.add(holeM);
     const hb=new THREE.Mesh(new THREE.BoxGeometry(w*2,h*2,.3*TILE),new THREE.MeshBasicMaterial({visible:false})); hb.quaternion.copy(fm.quaternion); hb.position.copy(holeM.position); scene.add(hb);
@@ -242,7 +242,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
     for(let i=0;i<46;i++){ const x=R()*W, y=R()*H, r=(.03+R()*.14)*H, gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,'rgba(116,90,48,.24)'); gr.addColorStop(1,'rgba(116,90,48,0)'); g.fillStyle=gr; g.fillRect(x-r,y-r,2*r,2*r); }
     g.fillStyle='rgba(104,64,34,.3)'; for(let i=0;i<9;i++){ const x=R()*W; g.fillRect(x,0,3+R()*6,H*(.15+R()*.5)); }
     g.fillStyle='#4a2c1e'; g.fillRect(0,0,W,10); g.fillRect(0,H-10,W,10); };
-  const drawCanopy=()=>{ '@later'; const {front,side}=canopy, L=lines(), n=L.length, auto=!own('marquee'), R=rnd(L.join('').length*131+7);
+  const drawCanopy=()=>{ const {front,side}=canopy, L=lines(), n=L.length, auto=!own('marquee'), R=rnd(L.join('').length*131+7);
     { const {g,cv,tex}=front, W=cv.width, H=cv.height, rh=(H-20)/n; board(g,W,H,R); g.fillStyle='#16110d'; g.textAlign='center'; g.textBaseline='middle';
       L.forEach((t,i)=>{ hand(g,t,W/2,10+rh*(i+.55),W-110,rh*(auto&&n>1&&i===0?.46:.7),R); }); tex.needsUpdate=true; }
     { const {g,cv,tex}=side; board(g,cv.width,cv.height,R); tex.needsUpdate=true; } };
@@ -252,7 +252,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
       const dark=(x0,y0,x1,y1)=>{ let n=0, m=0; for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=(y*w+x)*4; m++; if(Math.max(d[i],d[i+1],d[i+2])>40)n++; } return n<m*.03; };
       let t=0, b=0, l=0, r=0; while(t<h*.3&&dark(0,t,w,t+1))t++; while(b<h*.3&&dark(0,h-1-b,w,h-b))b++; while(l<w*.3&&dark(l,t,l+1,h-b))l++; while(r<w*.3&&dark(w-1-r,t,w-r,h-b))r++;
       return [l,t,w-l-r,h-t-b]; }catch(e){ return [0,0,w,h]; } };
-  const drawPoster=()=>{ '@later'; const {g,cv,tex}=post, W=cv.width, H=cv.height, src=posterSrc(), mine=!!own('poster');   // the picture fills the whole case, black behind it
+  const drawPoster=()=>{ const {g,cv,tex}=post, W=cv.width, H=cv.height, src=posterSrc(), mine=!!own('poster');   // the picture fills the whole case, black behind it
     g.fillStyle='#000'; g.fillRect(0,0,W,H); g.textAlign='center'; g.textBaseline='middle';
     g.fillStyle='#d8a845'; fit(g,'COMING SOON',W-40,40); g.fillText('COMING SOON',W/2,H*.42); g.fillStyle='#faf8f0'; fit(g,title(),W-30,22); g.fillText(title(),W/2,H*.56); tex.needsUpdate=true;
     if(!src)return; const img=new Image(); img.crossOrigin='anonymous';
@@ -261,11 +261,11 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
     img.src=src; };
   // the ground floor stepped out to the pavement: old green paint under layers of torn posters, two wooden doors under a bare bulb, a crooked poster case ringed with bulbs, the box office set into it
   // a w by h sheet with a window cut in it (the box office), its picture still spread over the whole sheet
-  const holed=(w,h,cx,cy,hw,hh)=>{ '@later'; const S=new THREE.Shape([new THREE.Vector2(-w/2,-h/2),new THREE.Vector2(w/2,-h/2),new THREE.Vector2(w/2,h/2),new THREE.Vector2(-w/2,h/2)]);
+  const holed=(w,h,cx,cy,hw,hh)=>{ const S=new THREE.Shape([new THREE.Vector2(-w/2,-h/2),new THREE.Vector2(w/2,-h/2),new THREE.Vector2(w/2,h/2),new THREE.Vector2(-w/2,h/2)]);
     S.holes.push(new THREE.Path([new THREE.Vector2(cx-hw,cy-hh),new THREE.Vector2(cx-hw,cy+hh),new THREE.Vector2(cx+hw,cy+hh),new THREE.Vector2(cx+hw,cy-hh)])); const g=new THREE.ShapeGeometry(S), P=g.attributes.position, U=g.attributes.uv;
     for(let i=0;i<P.count;i++)U.setXY(i,P.getX(i)/w+.5,P.getY(i)/h+.5); return g; };
   const POSTC=['#c8463c','#3c6ea8','#d8b040','#6a9a48','#a050a0','#e07a30','#2a2a2a','#e8e0c8','#58a8a0','#b03060'];
-  const storefront=({at,ry,tw,Yb,Wb,cS,dS,dir,EXT,lo,hi,post})=>{ '@later'; const F=new THREE.Group(), y0=Yb(0), top=Yb(118), R=rnd(97), L=v=>dir*v;
+  const storefront=({at,ry,tw,Yb,Wb,cS,dS,dir,EXT,lo,hi,post})=>{ const F=new THREE.Group(), y0=Yb(0), top=Yb(118), R=rnd(97), L=v=>dir*v;
     const put=(me,s,out,y)=>{ me.position.copy(at(s,out,y)); me.rotation.y=ry; F.add(me); return me; }, flat=(w,h,m)=>new THREE.Mesh(new THREE.PlaneGeometry(w,h),m), blk=(w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));
     const glow=m=>new THREE.MeshBasicMaterial({map:m.tex,toneMapped:false}), bS=dS+L(-3.2*tw), pS=dS+L(3.4*tw), BW=2.3*tw, win={y0:Yb(36),y1:Yb(84)}, dw=1.7*tw, dh=Yb(84)-y0;
     { const px=64/tw, W=Math.round(Wb*px), H=Math.round((top-y0)*px), c=canv(W,H), g=c.g, U=s=>(Wb/2+(s-cS)*dir)*px, kick=Math.round(H*.07);
@@ -299,7 +299,7 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
         G.rotation.z=.04; const H=new THREE.Group(); H.add(G); H.position.copy(at(pS,EXT,yc)); H.rotation.y=ry; F.add(H); post.group=H; } }
     post.group=post.group||F; scene.add(F); return {F,bS,BW,win}; };
   // the box office set into the wall: a chicken-wire window over a low counter with a bell and a cash tin, the ticket fox behind it, the showtimes on an old television at the back
-  const boxOffice=({at,ry,tw,Yb,EXT,bS,BW,win,ox,oz})=>{ '@later'; const D=EXT-.12*tw, H=Yb(104)-Yb(0), kc=at(bS,EXT-D/2,0), y0=SHARED.groundY(kc.x,kc.z), G=new THREE.Group(), R=rnd(31); G.position.set(kc.x,y0,kc.z); G.rotation.y=ry; scene.add(G);
+  const boxOffice=({at,ry,tw,Yb,EXT,bS,BW,win,ox,oz})=>{ const D=EXT-.12*tw, H=Yb(104)-Yb(0), kc=at(bS,EXT-D/2,0), y0=SHARED.groundY(kc.x,kc.z), G=new THREE.Group(), R=rnd(31); G.position.set(kc.x,y0,kc.z); G.rotation.y=ry; scene.add(G);
     const WALL=new THREE.MeshLambertMaterial({color:0x343f39}), WOOD=new THREE.MeshLambertMaterial({color:0x5a3b27}), IN=new THREE.MeshLambertMaterial({color:0x6a4a38}),
       GL=new THREE.MeshPhongMaterial({color:0xb8c0a8,specular:0x606050,shininess:30,transparent:true,opacity:.16,depthWrite:false});
     const bx=(w,h,d,m,x,y,z)=>{ const me=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); me.position.set(x,y,z); me.castShadow=me.receiveShadow=true; G.add(me); return me; };
@@ -324,14 +324,14 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
     G.updateMatrixWorld(); const lamp=new THREE.PointLight(0xffc88a,4,3*tw,1.6); lamp.position.set(0,H*.8,0).applyMatrix4(G.matrixWorld); LITE.recs.push(lamp);
     G.traverse(o=>{ o.userData.seenOut=true; }); return {G,sc,key:'',x:kc.x,z:kc.z,ox,oz}; };
   // the neon on top of the marquee: STARLITE in pink tubes, its I gone dark (it catches now and then)
-  const neonDraw=(c,on)=>{ '@later'; const g=c.g, W=c.cv.width, H=c.cv.height, T='STARLITE'; g.clearRect(0,0,W,H); g.font='900 '+Math.round(H*.74)+'px '+HAND; g.textBaseline='middle'; g.lineJoin='round';
+  const neonDraw=(c,on)=>{ const g=c.g, W=c.cv.width, H=c.cv.height, T='STARLITE'; g.clearRect(0,0,W,H); g.font='900 '+Math.round(H*.74)+'px '+HAND; g.textBaseline='middle'; g.lineJoin='round';
     const w=g.measureText(T).width, sc=Math.min(1,(W-60)/w); g.save(); g.translate(W/2,H/2+4); g.scale(sc,1); let x=-w/2;
     for(let i=0;i<T.length;i++){ const ch=T[i], cw=g.measureText(ch).width, dead=i===5&&!on; g.textAlign='center';
       if(ch!==' '){ if(!dead){ g.shadowColor='#ff3c7c'; g.shadowBlur=26; g.strokeStyle='#ff4f8a'; g.lineWidth=13; g.strokeText(ch,x+cw/2,0); g.shadowBlur=8; g.strokeStyle='#ffd0e0'; g.lineWidth=4; g.strokeText(ch,x+cw/2,0); }
         else { g.shadowBlur=0; g.strokeStyle='#5a2a3c'; g.lineWidth=11; g.strokeText(ch,x+cw/2,0); g.strokeStyle='#7a4a5a'; g.lineWidth=3; g.strokeText(ch,x+cw/2,0); } }
       x+=cw; } g.restore(); c.tex.needsUpdate=true; };
   const neonShow=()=>{ neon.me.material.map=(neon.on?neon.lit:neon.dead).tex; if(neon.light)neon.light.intensity=neon.on?3.2:2.6; };   // the sign is drawn once each way and swapped, never redrawn
-  const buildSigns=()=>{ '@later'; if(canopy)return; const SD=STORE.streetDoor&&STORE.streetDoor.theatre, LT=STORE.main&&STORE.main.lot&&STORE.main.lot('theatre',300); if(!SD||!LT)return;
+  const buildSigns=()=>{ if(canopy)return; const SD=STORE.streetDoor&&STORE.streetDoor.theatre, LT=STORE.main&&STORE.main.lot&&STORE.main.lot('theatre',300); if(!SD||!LT)return;
     const B=SHARED.BOD, Yb=B.Y, tw=Math.abs(B.X(1)-B.X(0)), bx=B.X(SD.door[0]), bz=B.Z(SD.door[1]); let ox=B.X(SD.out[0])-bx, oz=B.Z(SD.out[1])-bz; const l=Math.hypot(ox,oz)||1; ox/=l; oz/=l;
     const alongX=Math.abs(oz)>=Math.abs(ox), ry=Math.atan2(ox,oz), e=alongX?[B.Z(LT.y0),B.Z(LT.y1)]:[B.X(LT.x0),B.X(LT.x1)], oc=alongX?B.Z(SD.out[1]):B.X(SD.out[0]), f0=Math.abs(e[0]-oc)<Math.abs(e[1]-oc)?e[0]:e[1];
     const s0=alongX?B.X(LT.x0):B.Z(LT.y0), s1=alongX?B.X(LT.x1):B.Z(LT.y1), lo=Math.min(s0,s1), hi=Math.max(s0,s1), Wb=hi-lo, cS=(lo+hi)/2, dS=alongX?bx:bz, dir=alongX?Math.cos(ry):-Math.sin(ry), EXT=CINEMA.EXT*tw;
@@ -354,11 +354,11 @@ import {FADE, SOL, STORE, SYS, TILE} from './006-map-pre.js';
         const c=new THREE.Color(ovr.col||'#ffffff').multiplyScalar(ovr.bri==null?1:ovr.bri); for(const i of [0,1,4]){ const mm=box.material[i]; if(mm&&mm.color)mm.color.copy(c); } canopy.key=''; sign(); }});
     if(TEXT.cur['sign.THEATRE MARQUEE']!=null)SIGNS.list[SIGNS.list.length-1].set({text:TEXT.cur['sign.THEATRE MARQUEE']});
     sign(); };
-  const sign=()=>{ '@later'; if(canopy){ const k=lines().join('|'); if(k!==canopy.key){ canopy.key=k; drawCanopy(); } }
+  const sign=()=>{ if(canopy){ const k=lines().join('|'); if(k!==canopy.key){ canopy.key=k; drawCanopy(); } }
     if(post){ const k=posterSrc()+'|'+title()+'|'+own('poster'); if(k!==post.key){ post.key=k; drawPoster(); } }
     if(box_o){ const k=CINEMA.upcoming(1)[0].start+'|'+ytOn(); if(k!==box_o.key){ box_o.key=k; CINEMA.drawTimes(box_o.sc.g,box_o.sc.cv.width,box_o.sc.cv.height); box_o.sc.tex.needsUpdate=true; } } };
   // the showtimes, as the box office's screen draws them: the film on now and the next ones, in the viewer's own time
-  CINEMA.drawTimes=(g,W,H,n=6)=>{ '@later'; const L=CINEMA.upcoming(n), P=CINEMA.playing(), hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).toUpperCase();
+  CINEMA.drawTimes=(g,W,H,n=6)=>{ const L=CINEMA.upcoming(n), P=CINEMA.playing(), hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).toUpperCase();
     g.fillStyle='#0b0c10'; g.fillRect(0,0,W,H); g.fillStyle='#d8a845'; g.fillRect(0,0,W,H*.15); g.fillStyle='#0b0c10'; g.textAlign='center'; g.textBaseline='middle'; fit(g,'SHOWTIMES',W*.8,H*.1); g.fillText('SHOWTIMES',W/2,H*.075);
     const rh=(H*.83)/n; L.forEach((f,i)=>{ const y=H*.17+rh*(i+.5), now=i===0&&P&&!P.yt&&P.id===f.id; g.fillStyle=now?'#2a1e10':i%2?'#111318':'#0d0f13'; g.fillRect(0,y-rh/2,W,rh);
       g.textAlign='left'; g.fillStyle=now?'#ffcf6a':'#e8e4da'; fit(g,now?'NOW':hm(f.start),W*.24,rh*.5); g.fillText(now?'NOW':hm(f.start),W*.04,y);

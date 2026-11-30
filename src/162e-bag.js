@@ -62,7 +62,7 @@ window.BAG=BAG;
   // a thing's picture everywhere (the bag, the quick bar, the vault; owner, 8 Nov 2026: "lets use the 3d models in inventory too and quickslot, etc. no more icons to represent anything"): its own 3D model (INSPECT.model) photographed in a little studio, turned three-quarters; a few a frame, blank until its turn, every list redrawn as they come
   const URL=new Map(), WANT=new Set(), BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', TS=96; let TR=null, TC=null, TSC=null, TCV=null, TPX=null, again=0;
   BAG.icon=id0=>{ const id=kindOf(id0), u=URL.get(id); if(u)return u; WANT.add(id); return BLANK; };
-  const shoot=id=>{ '@later'; if(!TR){ TR=new THREE.WebGLRenderTarget(TS,TS); TR.texture.colorSpace=THREE.SRGBColorSpace; TC=new THREE.OrthographicCamera(-1,1,1,-1,.01,100); TSC=new THREE.Scene(); const k=new THREE.DirectionalLight(0xffffff,2.2); k.position.set(-2,4,3); TSC.add(new THREE.AmbientLight(0xffffff,1.1),new THREE.HemisphereLight(0xdfe8ff,0x3a3020,.6),k); TCV=document.createElement('canvas'); TCV.width=TCV.height=TS; TPX=new Uint8Array(TS*TS*4); }
+  const shoot=id=>{ if(!TR){ TR=new THREE.WebGLRenderTarget(TS,TS); TR.texture.colorSpace=THREE.SRGBColorSpace; TC=new THREE.OrthographicCamera(-1,1,1,-1,.01,100); TSC=new THREE.Scene(); const k=new THREE.DirectionalLight(0xffffff,2.2); k.position.set(-2,4,3); TSC.add(new THREE.AmbientLight(0xffffff,1.1),new THREE.HemisphereLight(0xdfe8ff,0x3a3020,.6),k); TCV=document.createElement('canvas'); TCV.width=TCV.height=TS; TPX=new Uint8Array(TS*TS*4); }
     let m=null; try{ m=INSPECT.model(id); }catch(e){} if(!m)return BLANK; TSC.add(m); m.updateMatrixWorld(true);
     const b=new THREE.Box3().setFromObject(m); if(b.isEmpty()){ TSC.remove(m); return BLANK; } const c=b.getCenter(new THREE.Vector3()), z=b.getSize(new THREE.Vector3()), r=Math.max(z.x,z.y,z.z)*.6||1;
     TC.left=TC.bottom=-r; TC.right=TC.top=r; TC.far=r*12; TC.updateProjectionMatrix(); TC.position.set(c.x+Math.sin(.7)*r*5,c.y+r*2.6,c.z+Math.cos(.7)*r*5); TC.lookAt(c); TC.updateMatrixWorld(true);
@@ -71,7 +71,7 @@ window.BAG=BAG;
     const im=TCV.getContext('2d').createImageData(TS,TS); for(let y=0;y<TS;y++)im.data.set(TPX.subarray((TS-1-y)*TS*4,(TS-y)*TS*4),y*TS*4); TCV.getContext('2d').putImageData(im,0,0); return TCV.toDataURL(); };
   SYS.add('win',()=>{ if(!WANT.size)return; let k=0; for(const id of WANT){ WANT.delete(id); try{ URL.set(id,shoot(id)); }catch(e){ URL.set(id,BLANK); console.warn('BAG picture',id,e); } if(++k>=3)break; } again=1; },'162e-bag pictures');
   SYS.every(()=>{ if(!again||WANT.size)return; again=0; try{ redraw(); }catch(e){} if(HUD.qdraw)HUD.qdraw(); },300,'162e-bag pictures redraw');
-  BAG.look=id=>{ '@later'; const P=look(id).clone(); return P; };   // a thing at its real size, its foot at 0 (the shop's shelves)
+  BAG.look=id=>{ const P=look(id).clone(); return P; };   // a thing at its real size, its foot at 0 (the shop's shelves)
   if(HUD.qdraw)HUD.qdraw();
   if(SH){ const im=new Image(); im.onload=()=>{ SIMG=im; CV.clear(); URL.clear(); if(HUD.qdraw)HUD.qdraw(); if(SYS.started&&BAG.draw)try{ BAG.draw(); }catch(e){} }; im.src=SH.png; }
 

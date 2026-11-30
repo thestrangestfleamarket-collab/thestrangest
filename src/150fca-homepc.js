@@ -5,4 +5,4 @@ import {ROOMK} from './150a-bedroom.js';
 { ROOMK.parts.push(c=>{ '@apts'; const {R}=c, S=FIXIT.SETS&&FIXIT.SETS.pc_home; if(!S||R.kinds['HOME COMPUTER'])return;
     const D={kind:'HOME COMPUTER',name:'HOME COMPUTER',loose:false,m:0,wire:'bbs',sol:[],shf:[],dept:'electronics',deptName:'ELECTRONICS'};
     Object.defineProperty(D,'tpl',{configurable:true,enumerable:true,get(){ const t=S.make(); Object.defineProperty(D,'tpl',{value:t,enumerable:true}); return t; }}); R.kinds['HOME COMPUTER']=D; });
-  ROOMK.wires.bbs=(un,c)=>{ '@later'; c.hit(un,()=>'THE COMPUTER',()=>DRONE.open()); }; }
+  ROOMK.wires.bbs=(un,c)=>{ c.hit(un,()=>'THE COMPUTER',()=>DRONE.open()); }; }

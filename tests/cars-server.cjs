@@ -17,7 +17,7 @@ const run=async()=>{ const a=await open('alice'), b=await open('bob'); await wai
   ok(cars(c).some(m=>m.k==='c1'&&m.by==='dev-bob')&&cars(c).some(m=>m.k==='c1'&&m.by===null&&m.at==='5,6,1.2'),'bob drives it and leaves the game: it is parked where he was, free '+JSON.stringify(cars(c)));
   a.close(); c.close(); };
 
-(async()=>{ const w=spawn('npx',['wrangler','dev','--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+(async()=>{ const w=spawn('npx',['wrangler','dev','-c',(()=>{ const fs=require('fs'), path=require('path'), c=path.join(__dirname,'..','.cars-server-wrangler.jsonc'); fs.writeFileSync(c,fs.readFileSync(path.join(__dirname,'..','wrangler.jsonc'),'utf8').replace(/^\s*"ai"\s*:\s*\{[^}]*\},?\s*$/m,'')); process.on('exit',()=>{ try{ fs.unlinkSync(c); }catch(e){} }); return c; })(),'--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
   let log=''; w.stdout.on('data',d=>log+=d); w.stderr.on('data',d=>log+=d);
   let up=false; for(let i=0;i<120&&!up;i++){ await wait(1000); up=await fetch(BASE+'/').then(r=>r.ok).catch(()=>false); }
   if(!up){ console.log('FAIL: the worker never started\n'+log); w.kill(); process.exit(1); }

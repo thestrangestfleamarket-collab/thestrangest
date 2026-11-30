@@ -24,7 +24,7 @@ import {MSHOP} from './059i-mshops.js';
   const SVN={hotel:'THE FRONT DESK (REST $10: FULL HEALTH)',tailor:'THE TAILOR\'S COUNTER (CHANGE WHAT YOU WEAR)',barber:'THE BARBER\'S COUNTER (CHANGE YOUR HAIR)'};
   // a good on a shelf or the table: its own 3D model, its real size or the space's if it is bigger (owner, 8 Nov 2026: "no more icons to represent anything")
   const good=(id,room,at,y,ry)=>{ if(!BAG.look)return null; const g=BAG.look(id), b=new THREE.Box3().setFromObject(g), z=b.getSize(new THREE.Vector3()), k=Math.min(1,room/Math.max(z.x,z.y,z.z,1e-3)); g.scale.multiplyScalar(k); g.position.set(at[0],y,at[1]); g.rotation.y=ry; return g; };
-  MSHOP.kit._=A=>{ '@later'; const R=A.R, F=IKIT.frame(R), MW=IKIT.MW, K=IKIT.room(F,o=>A.add(o),()=>{}), {box,cyl,ball,glow,pic,words,use,seat,own}=K, W=F.W, D=F.D, tm=D/(R.y1-R.y0);
+  MSHOP.kit._=A=>{ const R=A.R, F=IKIT.frame(R), MW=IKIT.MW, K=IKIT.room(F,o=>A.add(o),()=>{}), {box,cyl,ball,glow,pic,words,use,seat,own}=K, W=F.W, D=F.D, tm=D/(R.y1-R.y0);
     const sol=(u0,v0,u1,v1)=>A.sol(R.x0+Math.min(u0,u1)/tm,R.y0+Math.min(v0,v1)/tm,R.x0+Math.max(u0,u1)/tm,R.y0+Math.max(v0,v1)/tm), HT=A.WH/24*tm;
     const [FL,WA,WS,WOOD,EX]=LOOK[A.id]||DEF, tr=A.who&&CHARS.trade?CHARS.trade({key:A.who}):null, goods=(tr&&tr.sells||[]).filter(id=>!ARCHI(id));
     const shop=()=>{ if(SERVE[A.id])return SERVE[A.id](); for(const [N,f] of TALK.shops||[])if(N&&N.key===A.who)return f();   // a keeper with a shop of their own (the Tomato, the Mushroom Seller)

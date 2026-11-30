@@ -83,6 +83,7 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
@@ -370,6 +371,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Cinderstride (the mechs at /mech; the land from its seed, walking and guns, bots fighting, two pages by a code, then the table in an emulated Quest 3, in VR and in passthrough)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' mech')
+        run: node tests/mech.cjs dist/mech.html
       - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' sodium')

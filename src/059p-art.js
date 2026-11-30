@@ -18,7 +18,7 @@ await grab('art',async()=>{ if(AWAY.has('art')||!WP.art)return;
   const GAL=[['THE NORTHERN MASTERS',[104,124,106]],['THE SOUTHERN MASTERS',[150,78,70]],['THE ROMANTICS',[124,110,134]],['PARIS AND AFTER',[110,128,152]]];
   const D={w:'f',a:cx,wd:3,h:82};
   const fk=(nx,ny,at,k)=>nx+','+ny+','+at.toFixed(2)+'@'+k;
-  const GROUP=t=>{ '@later'; const a=t.a; if(/Friedrich|Turner|Géricault/.test(a))return 2; if(/Seurat|Caillebotte|Monet|Gogh|Klimt/.test(a))return 3;
+  const GROUP=t=>{ const a=t.a; if(/Friedrich|Turner|Géricault/.test(a))return 2; if(/Seurat|Caillebotte|Monet|Gogh|Klimt/.test(a))return 3;
     if(/Botticelli|Michelangelo|Caravaggio|Velázquez|Goya/.test(a))return 1; return 0; };
   const size=t=>{ const ar=t.w/t.h; if(ar>4)return [4.6,4.6/ar]; const big=/Night Watch|Medusa|Meninas|Earthly Delights|Ghent|Grande Jatte|Rainy Day|Innocents/.test(t.t); let h=big?2.4:ar<.8?1.7:1.35, w=h*ar; if(!big&&w>2.6){ w=2.6; h=w/ar; } return [w,h]; };
   let DATA=null, LAY=null;
@@ -42,11 +42,11 @@ await grab('art',async()=>{ if(AWAY.has('art')||!WP.art)return;
   const ban=(x,z,f)=>{ '@later'; for(const [bx,s,col] of BAN){ const d=x-bx; if(Math.abs(d)>2.1||z<60||z>174)continue; if(z>170)return sh([40,36,34],f); if(Math.abs(d)>1.95||z<64)return sh(col,f*.7); if(Math.abs(z-72)<1.5)return sh([226,214,180],f);
       const tw=(s.length*6-1)*2; if(glyph(s,2,tw/2-d*24,z,128))return sh([236,226,196],f); return sh(col,f*(.96+.08*hash(Math.floor(x*24),Math.floor(z/2),1757))); } return null; };
   const front=(nx,ny,x,y,z,f,cap)=>{ if(ny>0){ const c=ban(x,z,f); if(c)return c; } const [mx,my]=mus(x,y); return MK.museumOutside(OB,-nx,-ny,mx,my,z,f,cap)||sh(STONEL,f); };
-  const FW=[[0,1],[-1,0],[0,-1],[1,0]], mpS=(k,x,y,rot=0)=>{ '@later'; const fn=CATALOG[k]; SHARED.BOD.K.STUDIO.face(FW[rot]); let p; try{ p=fn(+x.toFixed(3),+y.toFixed(3)); }finally{ SHARED.BOD.K.STUDIO.face(null); } if(!p)return null; p.kind=k;
+  const FW=[[0,1],[-1,0],[0,-1],[1,0]], mpS=(k,x,y,rot=0)=>{ const fn=CATALOG[k]; SHARED.BOD.K.STUDIO.face(FW[rot]); let p; try{ p=fn(+x.toFixed(3),+y.toFixed(3)); }finally{ SHARED.BOD.K.STUDIO.face(null); } if(!p)return null; p.kind=k;
     const px=(p.x0+p.x1)/2, py=(p.y0+p.y1)/2, q=TP.pt(SX-px+dx-OX,SY-py+dy); SHARED.BOD.placeAt(p,(2+TP.q)%4,px,py,q[0],q[1],true); return p; };
   const lamp=(x,y,z,r,c)=>LAMPS.push({own:1,room:1,day:true,x,y,z,r,c});
   // the benches, and the lamps round the walls and under the skylight
-  const set0=()=>{ '@later'; const M=MK.MUS, py=MB.y0-3;
+  const set0=()=>{ const M=MK.MUS, py=MB.y0-3;
     mpS('museum portico steps',M.mid,(py+MB.y0)/2); for(const d of [-3.7,-1.2,1.2,3.7])mpS('museum column',M.mid+d,py+.7); mpS('art entablature',M.mid,py+.7,2);
     for(const x of [cx-3.5,cx+3.5])put('museum bench',x,(B.y0+B.y1)/2,1); put('dust in the air',cx-3,B.y1-7);
     for(const [x,y] of [[cx-6,B.y0+2.2],[cx+6,B.y0+2.2],[cx-6,B.y1-2.2],[cx+6,B.y1-2.2],[B.x0+2.2,(B.y0+B.y1)/2],[B.x1-2.2,(B.y0+B.y1)/2]])lamp(x,y,FZ*.78,11,[1.55,1.46,1.3]);
@@ -251,7 +251,7 @@ await grab('art',async()=>{ if(AWAY.has('art')||!WP.art)return;
   STORE.pre.art=async()=>{ await LOAD('art'); if(!DATA){ DATA=await ART(); try{ TOURS=await ARTTOURS()||{}; }catch(e){ TOURS={}; } try{ TEX=await ARTTEX(); }catch(e){ TEX=null; } layout(); } };
   rec('art','THE ART MUSEUM',B,D,true).away=1;   // its inside stands off the map: inside it the whole map is hidden, not just what is near
   STORE.artFrame={B,FZ,cx,DOORY,data:()=>DATA};   // the inside's corner, its walls' height, the paintings' list, for what furnishes it
-  STEPS.push(()=>{ '@later'; room('art','THE ART MUSEUM',B,{floor:null,in:()=>STONE,out:front,cope:STONEL},D,set0,{xo:1,noCeil:1,noWins:1}); const S=STORE.inside.art;
+  STEPS.push(()=>{ room('art','THE ART MUSEUM',B,{floor:null,in:()=>STONE,out:front,cope:STONEL},D,set0,{xo:1,noCeil:1,noWins:1}); const S=STORE.inside.art;
     if(S&&!S.done){ const g0=S.go; S.go=()=>{ g0(); for(const [a,c] of [[B.x0,cx-5],[cx-5,cx+5],[cx+5,B.x1]])K.flat(a,B.y0,c,B.y1,.15,marble,'L'); build(); if(STORE.furnish&&STORE.furnish.art)STORE.furnish.art(STORE.artFrame); }; }
     if(S)S.un=()=>{ A_.gen=(A_.gen||0)+1; for(const G of A_.groups){ const inG=o=>{ for(let q=o;q;q=q.parent)if(q===G)return true; return false; }; for(let i=UI.things.length-1;i>=0;i--)if(UI.things[i].obj&&inG(UI.things[i].obj))UI.things.splice(i,1);
       PERFX.owned.delete(G); G.removeFromParent(); G.traverse(c=>{ if(c.geometry)c.geometry.dispose(); for(const q of c.material?[].concat(c.material):[]){ if(q.map)q.map.dispose(); q.dispose(); } }); } A_.groups=[]; A_.built=false; A_.hung=0; };   // dropped when you leave (the paintings come back next time)

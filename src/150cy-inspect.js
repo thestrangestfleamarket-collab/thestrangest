@@ -50,7 +50,7 @@ import {SYS} from './006-map-pre.js';
   INSPECT.close=()=>{ if(!P)return; P.hidden=true; INSPECT.on=false; INSPECT.id=null; drop(); };
     // for the families' makers: one material per colour, kept; a STALL-style recipe (MUSH, VEG) as meshes; simple shapes for the things with no model of their own
   const MATS=new Map(), KINDS={ metal:{m:1,r:.32}, steel:{m:1,r:.14}, chrome:{m:1,r:.08}, iron:{m:1,r:.45}, gold:{m:1,r:.28}, brass:{m:1,r:.3}, copper:{m:1,r:.34}, tin:{m:1,r:.22}, wood:{r:.72}, bark:{r:.92,flat:1}, stone:{r:.9}, rock:{r:.95,flat:1}, ceramic:{r:.35,cc:.4}, clay:{r:.8}, food:{r:.58}, bread:{r:.72}, meat:{r:.5,cc:.25,ccr:.4}, fruit:{r:.45,cc:.3,ccr:.5}, cloth:{r:.96,sh:.5}, leather:{r:.68}, paper:{r:.85}, plastic:{r:.4,cc:.45,ccr:.2}, rubber:{r:.9}, wax:{r:.4,cc:.5,ccr:.3}, skin:{r:.55,cc:.15}, wet:{r:.18,cc:.6,ccr:.1}, leaf:{r:.5,sh:.6}, bone:{r:.6}, default:{r:.55} };
-  INSPECT.mat=(c,o={})=>{ '@later'; if(o.glow){ const gk='g'+c+(o.ei||''); let gm=MATS.get(gk); if(!gm){ gm=new THREE.MeshBasicMaterial({color:c,toneMapped:false}); MATS.set(gk,gm); } return gm; }
+  INSPECT.mat=(c,o={})=>{ if(o.glow){ const gk='g'+c+(o.ei||''); let gm=MATS.get(gk); if(!gm){ gm=new THREE.MeshBasicMaterial({color:c,toneMapped:false}); MATS.set(gk,gm); } return gm; }
     const kind=o.kind||(o.glass?'glass':o.gem?'gem':'default'), base=KINDS[kind]||KINDS.default, glassy=kind==='glass'||kind==='gem';
     const key=c+'|'+kind+'|'+(o.flat?1:0)+'|'+(o.rough??'')+'|'+(o.metal??'')+'|'+(o.emissive??'')+'|'+(o.ei??''); let m=MATS.get(key);
     if(!m){ const P={color:c,side:THREE.DoubleSide,flatShading:!!(o.flat||base.flat),roughness:o.rough!=null?o.rough:(base.r!=null?base.r:.55),metalness:o.metal!=null?o.metal:(base.m||0)};
@@ -65,7 +65,7 @@ import {SYS} from './006-map-pre.js';
   INSPECT.part=part;
   INSPECT.recipe=K=>{ const g=new THREE.Group(); let i=0; K.f((...a)=>g.add(part(...a)),K.s,0,()=>(i=(i*7+3)%10)/10); return g; };
   const B=(g,...a)=>{ g.add(part(...a)); return g; };
-  INSPECT.shape=(kind,c=0x8a6a4a,c2=0xe8e0c8)=>{ '@later'; const g=new THREE.Group();
+  INSPECT.shape=(kind,c=0x8a6a4a,c2=0xe8e0c8)=>{ const g=new THREE.Group();
     if(kind==='book'){ B(g,'box',c,0,0,0,.2,.052,.28,0,0,0,{kind:'leather'}); B(g,'box',c2,.01,0,0,.188,.044,.27,0,0,0,{kind:'paper'}); B(g,'box',c,-.098,0,0,.014,.058,.286,0,0,0,{kind:'leather'}); B(g,'box',0xcbb27a,.06,0,.146,.02,.03,.004,0,0,0,{kind:'gold',metal:1,rough:.3}); }
     else if(kind==='bottle'){ B(g,'cyl',c,0,.08,0,.05,.15,.05,0,0,0,{kind:'wet'}); B(g,'cyl',0xdfeee8,0,.12,0,.062,.24,.062,0,0,0,{glass:1}); B(g,'cone',0xdfeee8,0,.265,0,.062,.07,.062,0,0,0,{glass:1}); B(g,'cyl',0xdfeee8,0,.33,0,.023,.08,.023,0,0,0,{glass:1}); B(g,'cyl',0x8a6a44,0,.385,0,.026,.045,.026,0,0,0,{kind:'wood'}); }
     else if(kind==='jar'){ B(g,'cyl',c,0,.07,0,.07,.13,.07,0,0,0,{kind:'wet'}); B(g,'cyl',0xe6f0ec,0,.09,0,.08,.18,.08,0,0,0,{glass:1}); B(g,'cyl',c2,0,.195,0,.086,.035,.086,0,0,0,{kind:'metal',metal:1,rough:.35}); B(g,'tor',c2,0,.178,0,.08,.08,.025,Math.PI/2,0,0,{kind:'metal',metal:1,rough:.35}); }

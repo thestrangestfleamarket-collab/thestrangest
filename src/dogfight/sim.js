@@ -40,8 +40,8 @@ export class Fight {
   fwd(s, o) { return rot(s.q, [0, 0, 1], o); }
   // a pilot's ship goes straight to where their hand or mouse puts it (goal), as fast as its class can, its nose turned the way they point (aim, or where it is going)
   fly(s, dt) { const C = CLASS[s.cls], I = s.in;
-    if (I.goal) { const g = I.goal, gl = hyp(g[0], g[1], g[2]), lim = gl > ARENA * 0.95 ? ARENA * 0.95 / gl : 1, top = C.speed * 4 * (I.boost ? 1.5 : 1), k = Math.min(1, 10 * dt); let w = [(g[0] * lim - s.p[0]) * 5, (g[1] * lim - s.p[1]) * 5, (g[2] * lim - s.p[2]) * 5]; const m = hyp(w[0], w[1], w[2]); if (m > top) w = w.map(v => v * top / m);
-      for (let i = 0; i < 3; i++) { s.v[i] += (w[i] - s.v[i]) * k; s.p[i] += s.v[i] * dt; } const sp = hyp(s.v[0], s.v[1], s.v[2]); s.thr = clamp(sp / (C.speed * 4), 0.15, 1);
+    if (I.goal) { const g = I.goal, gl = hyp(g[0], g[1], g[2]), lim = gl > ARENA * 0.95 ? ARENA * 0.95 / gl : 1, top = C.speed * 6 * (I.boost ? 1.4 : 1), k = Math.min(1, 10 * dt); let w = [(g[0] * lim - s.p[0]) * 5, (g[1] * lim - s.p[1]) * 5, (g[2] * lim - s.p[2]) * 5]; const m = hyp(w[0], w[1], w[2]); if (m > top) w = w.map(v => v * top / m);
+      for (let i = 0; i < 3; i++) { s.v[i] += (w[i] - s.v[i]) * k; s.p[i] += s.v[i] * dt; } const sp = hyp(s.v[0], s.v[1], s.v[2]); s.thr = clamp(sp / (C.speed * 6), 0.15, 1);
       const want = I.aim || (sp > 12 ? look(s.v) : null); if (want) toward(s.q, want, Math.min(1, 14 * dt)); return; }
     const slow = 1 - 0.35 * s.thr; mul(s.q, [Math.sin(-clamp(I.pitch, -1, 1) * C.pitch * slow * dt / 2), 0, 0, Math.cos(clamp(I.pitch, -1, 1) * C.pitch * slow * dt / 2)], s.q); mul(s.q, [0, Math.sin(-clamp(I.yaw, -1, 1) * C.yaw * dt / 2), 0, Math.cos(clamp(I.yaw, -1, 1) * C.yaw * dt / 2)], s.q); mul(s.q, [0, 0, Math.sin(clamp(I.roll, -1, 1) * C.roll * dt / 2), Math.cos(clamp(I.roll, -1, 1) * C.roll * dt / 2)], s.q); norm(s.q);
     s.thr = clamp(s.thr + clamp(I.thr, -1, 1) * 0.7 * dt, 0.15, 1); const f = this.fwd(s), sp = C.speed * s.thr * (I.boost ? 1.45 : 1), k = Math.min(1, C.accel * dt); for (let i = 0; i < 3; i++) { s.v[i] += (f[i] * sp - s.v[i]) * k; s.p[i] += s.v[i] * dt; } }

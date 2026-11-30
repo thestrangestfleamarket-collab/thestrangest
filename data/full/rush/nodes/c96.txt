@@ -1,0 +1,8 @@
+c96 size 1.79 x 1.38 x 4.50  (node: tris | centre | size | materials)
+    #9 glass_low_glass_0                    1046 |   0.00   0.85   0.06 |  1.54  0.67  4.19 | glass
+   #10 glass_low_main_frame_0              24414 |   0.00   0.71   0.05 |  1.79  1.07  4.39 | main_frame
+   #11 glass_low_interior2_0                 408 |   0.00   0.72   0.18 |  1.50  0.95  2.36 | interior2
+   #12 glass_low_plate_0                     960 |   0.00   0.51  -0.02 |  0.28  0.44  4.32 | plate
+   #13 glass_low_interior_bottom_0          2420 |  -0.00   0.69   0.26 |  1.56  1.08  3.78 | interior_bottom
+   #14 glass_low_wheels_and_parts_0         9320 |   0.00   0.63  -0.04 |  1.57  1.27  4.42 | wheels_and_parts
+   #16 fs_vector_bulbs_base_low_fs_vector   3794 |   0.00   1.29   0.28 |  1.00  0.18  0.54 | fs_vector

@@ -54,6 +54,7 @@ let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c)bad++; };
   { const r=await fetch(BASE+'/plane'); ok(r.status===200&&/<title>Halcyon 747/.test(await r.text()),'/plane (HALCYON 747) is handed to anyone, no login'); const a=await fetch(BASE+'/plane-assets/stars.json'); ok(a.status===200,'/plane-assets/ hands out its files'); }
   { const r=await fetch(BASE+'/giant'), a=await fetch(BASE+'/giant-assets/chopper.glb'), o=await fetch(BASE+'/giant-assets/crash_light.ogg'); ok(r.status===200&&/<title>Giant/.test(await r.text())&&a.status===200&&o.status===200,'/giant (GIANT, a test), its helicopter and its sounds are handed to anyone, no login'); }
   { const r=await fetch(BASE+'/cinder'); ok(r.status===200&&/<title>Cinderwatch/.test(await r.text()),'/cinder (CINDERWATCH) is handed to anyone, no login'); }
+  { const r=await fetch(BASE+'/rush'); ok(r.status===200&&/<title>Sodium Rush/.test(await r.text()),'/rush (SODIUM RUSH) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/sodium'); ok(r.status===200&&/<title>Sodium Loop/.test(await r.text()),'/sodium (SODIUM LOOP) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/frontline'); ok(r.status===200&&/<title>Tabletop Frontline/.test(await r.text()),'/frontline (TABLETOP FRONTLINE) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/qzar'); ok(r.status===200&&/Slowfire Duel/.test(await r.text()),'/qzar (SLOWFIRE DUEL) is handed to anyone, no login'); }

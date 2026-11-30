@@ -131,6 +131,7 @@ subprocess.run(['node', 'tools/sodium.cjs'], check=True)   # SODIUM LOOP (src/so
 subprocess.run(['node', 'tools/frontline.cjs'], check=True)   # TABLETOP FRONTLINE (src/frontline/): its own page, dist/frontline.html
 subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html
+subprocess.run(['node', 'tools/rush.cjs'], check=True)   # SODIUM RUSH (src/rush/): its own page, dist/rush.html, made of SODIUM LOOP's built script and the racing
 subprocess.run(['node', 'tools/race.cjs'], check=True)   # LIVING ROOM GRAND PRIX (src/race/): its own page, dist/race.html, and its cars and sounds, dist/race-assets/
 subprocess.run(['node', 'tools/ionfall.cjs'], check=True)   # IONFALL ARENA (src/ionfall/): its own page, dist/ionfall.html, and dist/ionfall-assets/
 subprocess.run(['node', 'tools/laser.cjs'], check=True)   # LASER TAG (src/laser/): its own page, dist/laser.html

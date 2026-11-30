@@ -1,0 +1,9 @@
+c74 size 1.82 x 1.39 x 4.50  (node: tris | centre | size | materials)
+    #4 crown_vic_taxi_main_frame_0         22218 |   0.00   0.72   0.02 |  1.82  1.09  4.46 | main_frame
+    #5 crown_vic_taxi_interior2_0            408 |   0.00   0.73   0.15 |  1.52  0.97  2.40 | interior2
+    #6 crown_vic_taxi_plate_0                960 |   0.00   0.52  -0.06 |  0.28  0.44  4.39 | plate
+    #7 crown_vic_taxi_glass_0                576 |   0.00   0.67   0.03 |  1.51  0.30  4.25 | glass
+    #8 crown_vic_taxi_glass_window_0         310 |   0.00   1.01   0.33 |  1.41  0.38  2.34 | glass_window
+    #9 crown_vic_taxi_interior_bottom_0     2368 |  -0.00   0.70   0.23 |  1.58  1.10  3.83 | interior_bottom
+   #10 crown_vic_taxi_wheels_and_parts_0    6862 |   0.00   0.41   0.04 |  1.59  0.82  4.25 | wheels_and_parts
+   #17 taxi_sign_taxi_sign_0                 164 |   0.00   1.32   0.17 |  0.41  0.14  0.15 | taxi_sign

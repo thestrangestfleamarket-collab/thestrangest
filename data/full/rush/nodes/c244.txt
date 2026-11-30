@@ -1,0 +1,2 @@
+c244 size 1.78 x 1.66 x 4.50  (node: tris | centre | size | materials)
+    #4 Jumbo-Car001_jumbo-car_0            15919 |   0.00   0.83   0.00 |  1.78  1.66  4.50 | jumbo-car

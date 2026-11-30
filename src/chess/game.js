@@ -246,9 +246,10 @@ export function defaultTeam(map, owner) {
 export function wave(s, events, rand = Math.random) {
   const n = ++s.horde.wave, m = mapOf(s.map), free = [], list = [];
   for (let y = 0; y < m.zone; y++) for (let x = 0; x < s.cols; x++) if (!ground(s, x, y).solid && !unitAt(s, x, y)) free.push({ x, y });
-  for (let i = 0; i < Math.min(12, 3 + n); i++) list.push('goblin');
-  for (let i = 0; i < Math.min(4, Math.floor(n / 2)); i++) list.push('gobshot');
-  for (let i = 0; i < Math.min(2, Math.floor(n / 4)); i++) list.push('troll');
+  const [swarm, shot, brute] = m.foes || ['goblin', 'gobshot', 'troll'];   // a map may name its own horde
+  for (let i = 0; i < Math.min(12, 3 + n); i++) list.push(swarm);
+  for (let i = 0; i < Math.min(4, Math.floor(n / 2)); i++) list.push(shot);
+  for (let i = 0; i < Math.min(2, Math.floor(n / 4)); i++) list.push(brute);
   const up = n > 1 ? { hp: Math.min(20, 2 * (n - 1)), pow: Math.min(8, Math.floor((n - 1) / 2)) } : null, made = [];
   let id = s.units.reduce((a, u) => Math.max(a, u.id), 200);
   for (const type of list) { if (!free.length) break; const at = free.splice(Math.floor(rand() * free.length), 1)[0], u = piece(++id, type, 1, at.x, at.y, up && { ...up }); s.units.push(u); made.push(u.id); }

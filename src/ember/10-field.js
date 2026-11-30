@@ -12,7 +12,7 @@ function setLook(i) {
   const N = NIGHTS[i], b = BIOMES.find(x => x.key === N[1]) || BIOMES[0], L = lookOf(b); L.hi[0] *= 1.3; L.mi[0] *= 1.5; L.mist[2] *= .7; G.night = i;
   applyLook(L); setWeather(b.wx, true); SH.uWind.value = b.sway || 1; SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);
   STAD.moon = b.moonPos; const sc = LT.moon.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 20; sc.bottom = -20; sc.updateProjectionMatrix();
-  if (sim) { sim.wx.wet = N[2]; sim.wx.wind = N[3]; }
+  if (sim) { sim.wx.wet = N[2]; sim.wx.wind = N[3]; } STAD.lum = [.5, .62, .56, .42, .6][i]; if (STAD.crowdMat) for (const m of STAD.crowdMat) m.color.setScalar(STAD.lum);
 }
 // words on the grass: each lit dot of CINDERWATCH's pixel letters laid as a small white slab
 function fieldText(S, str, cx, cz, dot, rot, col) {
@@ -21,8 +21,8 @@ function fieldText(S, str, cx, cz, dot, rot, col) {
 }
 // everything here is laid out in metres, a real stadium's, and put in the scene at MU: the table is the true thing made small
 function buildStadium() {
-  const YD = .9144, FW = 26.67 * YD, FL = 60 * YD, M = MU, S = new Soup(), turfA = C(0x3f6a34), turfB = C(0x375e2e), white = C(0xe8e6da), stone = COL.stone, stoneD = COL.stoneD, rng = makeRng(4242), met = { l: L_METAL, jit: 0 };
-  const put = (soup, shadow) => { const m = new THREE.Mesh(soup.build(), MAT.world); m.scale.setScalar(M); m.castShadow = !!shadow; m.receiveShadow = true; m.frustumCulled = false; m.updateMatrixWorld(true); R.scene.add(m); return m; };
+  const YD = .9144, FW = 26.67 * YD, FL = 60 * YD, M = MU; let S = new Soup(); const SNEAR = S, turfA = C(0x3f6a34), turfB = C(0x375e2e), white = C(0xe8e6da), stone = COL.stone, stoneD = COL.stoneD, rng = makeRng(4242), met = { l: L_METAL, jit: 0 };
+  const cull = m => { m.geometry.computeBoundingSphere(); m.frustumCulled = true; return m; }, put = (soup, shadow) => { const m = new THREE.Mesh(soup.build(), MAT.world); m.scale.setScalar(M); m.castShadow = !!shadow; m.receiveShadow = true; m.frustumCulled = false; m.updateMatrixWorld(true); R.scene.add(m); return m; };
   const ZC = -5.5, NEAR = 8, FAR = 24, END = 15, RISE = .42, DEEP = .8;
   // the slab and the turf: a stripe every five yards, the end zones in each side's colour
   S.box(FL * 2 + 52, 3, FW * 2 + 58, 0, -1.53, ZC, COL.earthD, { l: L_DIRT, jit: .03 });
@@ -43,18 +43,19 @@ function buildStadium() {
   for (const s of [-1, 1]) { const x = s * FL, bx = x + s * 1.9; S.cyl(.17, 3.05, bx, 1.52, 0, COL.gold, { l: L_METAL, rough: .4, n: 12 }); S.box(1.9, .17, .17, x + s * .95, 3.05, 0, COL.gold, { l: L_METAL, rough: .4 }); S.box(.15, .15, 5.64, x, 3.05, 0, COL.gold, { l: L_METAL, rough: .4 });
     for (const z of [-2.82, 2.82]) { S.cyl(.07, 10.7, x, 3.05 + 5.35, z, COL.gold, { l: L_METAL, rough: .4, n: 10 }); S.box(.03, .5, .12, x, 13.5, z + .08, C(0xff7a20), { l: L_CLOTH, sway: 1.6, dbl: true, jit: 0 }); }
     S.cyl(.42, 1.8, bx, .9, 0, TEAMS[s < 0 ? 0 : 1].jersey, { l: L_CLOTH, n: 12 }); S.cyl(.5, .06, bx, .03, 0, COL.iron, { l: L_METAL, n: 12 }); }
-  // the rock the stadium stands on
+  // the rock the stadium stands on (from here to the low wall nothing throws a shadow: it is built apart, in pieces that are left out when they are behind you)
+  const FARS = []; const far = () => { const n = new Soup(); FARS.push(n); S = n; }; far();
   for (let i = 0; i < 70; i++) { const a = i / 70 * TAU, rx = FL + 27, rz = FW + 30; S.rock(rng.range(4, 7.5), Math.cos(a) * rx * rng.range(.97, 1.04), rng.range(-7, -4.5), ZC + Math.sin(a) * rz * rng.range(.97, 1.04), i % 3 ? stoneD : COL.basalt, { sq: .8 }); }
   // the stands: stone steps all the way round, a plank seat on each, an iron rail at the front, stairs up the aisles, a wall and lamps at the back
   const people = [], step = (len, x, z, rows, side, alongX, sec) => { const bx = (wa, hh, da, a, y, d, c, o) => alongX ? S.box(wa, hh, da, x + a, y, z + side * d, c, o) : S.box(da, hh, wa, x + side * d, y, z + a, c, o);
     for (let r = 0; r < rows; r++) { const o = r * DEEP, h = .5 + r * RISE, yy = h;
-      bx(len, h + .2, DEEP, 0, h / 2 - .1, o, r % 2 ? stone : stoneD, { l: L_MASON, jit: .03 });
-      for (let t = -len / 2; t < len / 2 - .5; t += 9) { const l = Math.min(7.9, len / 2 - t - .3); if (l > .6) { bx(l, .05, .34, t + 1 + l / 2, yy + .42, .12, COL.wood, { l: L_WOOD, jit: .03 }); for (let q = .4; q < l; q += 2.4) bx(.06, .42, .2, t + 1 + q, yy + .21, .12, COL.woodD, { l: L_WOOD, jit: 0 }); } bx(.9, RISE / 2, DEEP / 2, t + .5, yy + RISE / 4, -.2, COL.basalt, { l: L_MASON, jit: .02 }); if (r % 6 === 0) bx(.05, .9, .05, t + .02, yy + .45, -.3, COL.iron, met); }
+      bx(len, h + .2, DEEP, 0, h / 2 - .1, o, stone, { l: L_MASON, jit: .03 });
+      for (let t = -len / 2; t < len / 2 - .5; t += 15) { const l = Math.min(13.9, len / 2 - t - .3); if (l > .6) { bx(l, .05, .34, t + 1 + l / 2, yy + .42, .12, COL.wood, { l: L_WOOD, jit: .03 }); for (let q = .4; q < l; q += 2.4) bx(.06, .42, .2, t + 1 + q, yy + .21, .12, COL.woodD, { l: L_WOOD, jit: 0 }); } bx(.9, RISE / 2, DEEP / 2, t + .5, yy + RISE / 4, -.2, r % 2 ? stoneD : stone, { l: L_MASON, jit: .02 }); }
       if (r === 0) { for (let t = -len / 2; t <= len / 2 + .01; t += 2.5) bx(.05, 1.05, .05, t, yy + .52, -.36, COL.iron, met); bx(len, .05, .05, 0, yy + 1.05, -.36, COL.ironL, met); bx(len, .04, .04, 0, yy + .55, -.36, COL.iron, met); }
       if (r === rows - 1) { bx(len, 2.2, .3, 0, yy + 1.1, DEEP * .5 + .15, stoneD, { l: L_MASON, jit: .04 }); bx(len, .1, .4, 0, yy + 2.25, DEEP * .5 + .15, stone, { l: L_MASON }); for (let t = -len / 2 + 2; t <= len / 2 - 1; t += 8) { bx(.1, 2.6, .1, t, yy + 3.5, DEEP * .5 + .15, COL.woodD, met); bx(.34, .42, .34, t, yy + 4.9, DEEP * .5 + .15, COL.ironL, met); bx(.22, .26, .22, t, yy + 4.9, DEEP * .5 + .15, [3, 1.9, .8], { jit: 0, emis: .9 }); } }
-      for (let t = -len / 2 + 1.3; t < len / 2 - .4; t += .56) { const tt = ((t + len / 2) % 9); if (tt < 1.2) continue; if (rng() > .16) { const a = t + rng.range(-.06, .06); people.push(alongX ? [x + a, yy + .44, z + side * (o + .12), 0, side, sec + ((t + len / 2) / len > .5 ? 1 : 0), r] : [x + side * (o + .12), yy + .44, z + a, side, 0, sec, r]); } } } };
+      for (let t = -len / 2 + 1.3; t < len / 2 - .4; t += .56) { const tt = ((t + len / 2) % 15); if (tt < 1.1) continue; if (rng() > .07) { const a = t + rng.range(-.06, .06); people.push(alongX ? [x + a, yy + .44, z + side * (o + .12), 0, side, sec + ((t + len / 2) / len > .5 ? 1 : 0), r] : [x + side * (o + .12), yy + .44, z + a, side, 0, sec, r]); } } } };
   const zf = -(FW + 9), zn = FW + 9, xe = FL + 8;
-  step(FL * 2 + 4, 0, zf, FAR, -1, true, 0); step(FL - 6, -(FL / 2 + 2), zn, NEAR, 1, true, 2); step(FL - 6, FL / 2 + 2, zn, NEAR, 1, true, 4); step(FW * 2 + 6, -xe, 0, END, -1, false, 6); step(FW * 2 + 6, xe, 0, END, 1, false, 7);
+  far(); step(FL * 2 + 4, 0, zf, FAR, -1, true, 0); far(); step(FL - 6, -(FL / 2 + 2), zn, NEAR, 1, true, 2); far(); step(FL - 6, FL / 2 + 2, zn, NEAR, 1, true, 4); far(); step(FW * 2 + 6, -xe, 0, END, -1, false, 6); far(); step(FW * 2 + 6, xe, 0, END, 1, false, 7); far();
   // the corners: stone towers that close the bowl, a banner on each
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const rows = sz < 0 ? FAR : NEAR, hh = .5 + Math.min(rows, END) * RISE + 2, x = sx * (xe + 4), z = sz < 0 ? zf - 4 : zn + 2.5; S.box(9, hh, 9, x, hh / 2 - .1, z, stoneD, { l: L_MASON, jit: .04 }); S.box(9.6, .3, 9.6, x, hh, z, stone, { l: L_MASON }); for (let k = 0; k < 4; k++) S.box(1.2, .8, 1.2, x + (k % 2 ? 3.9 : -3.9), hh + .5, z + (k < 2 ? 3.9 : -3.9), stone, { l: L_MASON }); S.box(.5, 1.6, .06, x - sx * 4.53, hh * .55, z, [2.6, 1.7, .7], { jit: 0, emis: .7 });
     S.cyl(.09, 9, x, hh + 4.5, z, COL.woodD, { l: L_WOOD }); S.box(3, 2, .04, x + 1.6, hh + 7.8, z, TEAMS[sx < 0 ? 0 : 1].jersey, { l: L_CLOTH, sway: 1.4, dbl: true, jit: .05 }); }
@@ -66,6 +67,7 @@ function buildStadium() {
   for (const [x, z] of masts) { const H = 34; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) S.box(.22, H, .22, x + dx * .9, H / 2, z + dz * .9, COL.iron, { l: L_METAL, jit: 0, r: [dz * -.018, 0, dx * .018] });
     for (let y = 2; y < H; y += 2.6) { const k = 1 - y / H * .62; for (const a of [0, 1]) { S.box(a ? .1 : 1.8 * k, .1, a ? 1.8 * k : .1, x + (a ? .9 * k : 0), y, z + (a ? 0 : .9 * k), COL.iron, met); S.box(a ? .1 : 1.8 * k, .1, a ? 1.8 * k : .1, x - (a ? .9 * k : 0), y, z - (a ? 0 : .9 * k), COL.iron, met); } S.box(.07, 3.1, .07, x, y + 1.3, z + .9 * k, COL.iron, { l: L_METAL, jit: 0, r: [0, 0, .6] }); S.box(.07, 3.1, .07, x + .9 * k, y + 1.3, z, COL.iron, { l: L_METAL, jit: 0, r: [.6, 0, 0] }); }
     const ry = Math.atan2(-x, -z); S.box(7, 4.2, .5, x, H + 1.5, z, COL.iron, { l: L_METAL, jit: 0, r: [.35, ry, 0] }); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const u = (i - 2) * 1.3, v = (j - 1) * 1.25; S.box(.9, .9, .2, x + Math.cos(ry) * u + Math.sin(ry) * .32, H + 1.5 + v, z - Math.sin(ry) * u + Math.cos(ry) * .32, [5, 4.4, 3.4], { jit: 0, emis: 1, r: [.35, ry, 0] }); } }
+  S = SNEAR;
   // the low wall round the grass and its boards
   const wall = (x, z, len, ax) => { ax ? S.box(len, 1.1, .3, x, .55, z, stoneD, { l: L_MASON, jit: .04 }) : S.box(.3, 1.1, len, x, .55, z, stoneD, { l: L_MASON, jit: .04 }); ax ? S.box(len, .08, .42, x, 1.14, z, stone, { l: L_MASON }) : S.box(.42, .08, len, x, 1.14, z, stone, { l: L_MASON });
     for (let t = -len / 2 + 2.6, k = 0; t < len / 2 - 2; t += 5.2, k++) { const c = k % 3 === 0 ? TEAMS[0].jersey : k % 3 === 1 ? COL.bone : TEAMS[1].jersey, sgn = (ax ? z : x) > 0 ? -1 : 1; ax ? S.box(4.6, .8, .04, x + t, .56, z + sgn * .17, c, { l: L_CLOTH, jit: .02 }) : S.box(.04, .8, 4.6, x + sgn * .17, .56, z + t, c, { l: L_CLOTH, jit: .02 }); ax ? S.box(3.2, .14, .05, x + t, .56, z + sgn * .18, mulC(c, .45), { jit: 0 }) : S.box(.05, .14, 3.2, x + sgn * .18, .56, z + t, mulC(c, .45), { jit: 0 }); } };
@@ -82,20 +84,25 @@ function buildStadium() {
     S.box(.24, .26, .5, cx, 1.58, cz, [.1, .1, .12], { l: L_METAL, jit: 0, r: [0, ry, 0] }); S.cyl(.08, .2, cx + Math.sin(ry) * .34, 1.58, cz + Math.cos(ry) * .34, [.05, .05, .06], { n: 12, jit: 0, r: [HPI, 0, -ry] }); S.box(.04, .04, .04, cx, 1.74, cz, [4, .3, .2], { jit: 0, emis: 1 }); S.box(.3, .04, .04, cx - Math.cos(ry) * .2, 1.4, cz + Math.sin(ry) * .2 - .3, COL.iron, met); }
   // the scoreboard's frame over the far stand
   const BX = -30, BY = .5 + FAR * RISE + 13, BZ = zf - FAR * DEEP - 4.2; for (const dx of [-7.5, 7.5]) S.box(.6, BY + 4, .6, BX + dx, (BY + 4) / 2, BZ, COL.iron, { l: L_METAL }); S.box(17.6, 7.6, .5, BX, BY, BZ - .3, COL.woodD, { l: L_WOOD }); S.box(18.4, .4, 1.2, BX, BY + 4, BZ, COL.wood, { l: L_WOOD }); for (const dx of [-9.4, 9.4]) for (let k = 0; k < 3; k++) S.box(1.2, 1.6, .9, BX + dx, BY - 2.4 + k * 2.2, BZ, [.08, .08, .09], { jit: 0 });
-  put(S, true);
-  // the grass, blade by blade
-  { const G0 = new Soup(), g1 = C(0x4f8a3a), g2 = C(0x6aa648); for (let i = 0; i < 22000; i++) { const x = rng.range(-FL - 5, FL + 5), z = rng.range(-FW - 6, FW + 6), inb = Math.abs(x) < FL && Math.abs(z) < FW, hh = inb ? rng.range(.05, .09) : rng.range(.08, .2); G0.cone(.016, hh, x, .04 + hh / 2, z, mulC(rng() < .5 ? g1 : g2, rng.range(.6, 1)), { n: 3, sway: .5, jit: 0, r: [rng.range(-.3, .3), rng() * TAU, rng.range(-.3, .3)] }); } STAD.grass = put(G0, false); }
-  // the crowd, every one a person: the front rows in full, the rows behind plainer; eight sections that jump one after another when the house cheers
-  const secs = []; for (let i = 0; i < 8; i++) secs.push(new Soup());
-  for (const [x, y, z, sx, sz, sec, row] of people) { const f = rng(), c = mulC(f < .36 ? TEAMS[0].jersey : f < .7 ? TEAMS[1].jersey : rng.pick([COL.clothT, COL.clothD, COL.leather, COL.bone, COL.slate]), rng.range(.7, 1.1)), k = rng.range(.92, 1.1), h = .55 * k, w = rng.range(.38, .5), C2 = secs[sec], sk = mulC(COL.skin, rng.range(.5, 1.1)), tr = mulC(rng.pick([COL.clothD, COL.slate, COL.leather]), rng.range(.5, .9)), hair = mulC(rng.pick([COL.black, COL.woodD, COL.bone, COL.leather]), rng.range(.6, 1.1)), near = row < 5;
-    const fx = -sx, fz = -sz, B = (wa, hh, df, a2, u, d2, col, o2) => C2.box(sx ? df : wa, hh, sx ? wa : df, x + (sx ? 0 : a2) + fx * d2, y + u, z + (sx ? a2 : 0) + fz * d2, col, o2 || { l: L_CLOTH, jit: .06 }), up = rng() < .1;
-    B(w, h, .24, 0, h / 2, 0, c); B(.2, .23, .22, 0, h + .16, .01, sk, { jit: .04 }); B(.215, .09, .23, 0, h + .29, -.005, hair, { jit: .04 });
-    if (!near) { B(w * .9, .15, .46, 0, .04, .2, tr); if (up) B(w + .16, .5, .1, 0, h + .2, 0, c); continue; }
-    B(.05, .06, .03, 0, h + .14, .125, mulC(sk, .9), { jit: 0 });
-    for (const sd of [-1, 1]) { B(.15, .15, .46, sd * w * .27, .04, .2, tr); B(.13, .44, .13, sd * w * .27, -.2, .4, tr); B(.12, .08, .26, sd * w * .27, -.4, .45, COL.black, { jit: 0 });
-      if (up) { B(.1, .5, .1, sd * (w / 2 + .05), h + .2, 0, c); B(.1, .1, .1, sd * (w / 2 + .05), h + .5, 0, sk, { jit: 0 }); } else { B(.1, .32, .1, sd * (w / 2 + .05), h * .68, .01, c); B(.09, .09, .28, sd * (w / 2 + .05), h * .38, .14, sk, { jit: 0 }); } }
-    const q = rng(); if (q < .22) { B(.23, .07, .24, 0, h + .33, 0, c); B(.2, .025, .12, 0, h + .3, .17, mulC(c, .8)); } else if (q < .36) B(w + .03, .09, .27, 0, h - .04, 0, mulC(f < .5 ? TEAMS[0].helmet : TEAMS[1].helmet, .9)); else if (q < .42) { B(.03, .7, .03, w / 2 + .1, h + .35, .08, COL.woodD, { l: L_WOOD, jit: 0 }); B(.4, .26, .015, w / 2 + .32, h + .56, .08, c, { l: L_CLOTH, sway: .8, dbl: true, jit: 0 }); } }
-  secs.forEach(C2 => STAD.crowd.push(put(C2, false))); STAD.people = people.length;
+  put(S, true); for (const n of FARS) cull(put(n, false));
+  // the grass, blade by blade, in strips
+  { const g1 = C(0x4f8a3a), g2 = C(0x6aa648); STAD.grass = []; for (let k = 0; k < 8; k++) { const G0 = new Soup(), x0 = -FL - 5 + k * (FL * 2 + 10) / 8; for (let i = 0; i < 1000; i++) { const x = x0 + rng() * (FL * 2 + 10) / 8, z = rng.range(-FW - 6, FW + 6), inb = Math.abs(x) < FL && Math.abs(z) < FW, hh = inb ? rng.range(.05, .09) : rng.range(.08, .2); G0.cone(.018, hh, x, .04 + hh / 2, z, mulC(rng() < .5 ? g1 : g2, rng.range(.6, 1)), { n: 3, sway: .5, jit: 0, r: [rng.range(-.3, .3), rng() * TAU, rng.range(-.3, .3)] }); } STAD.grass.push(cull(put(G0, false))); } }
+  // the crowd, baked: thirty-two people are painted once, sitting and with their arms up, onto one small picture; each seat is a card of two triangles that shows one of them, leaned back so it is seen from above as well. Eight sections jump one after another when the house cheers
+  { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d'), css = c => 'rgb(' + c.map(v => Math.round(clamp(Math.sqrt(v), 0, 1) * 255)).join(',') + ')', r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    for (let v = 0; v < 32; v++) { const f = rng(), cj = mulC(f < .36 ? TEAMS[0].jersey : f < .7 ? TEAMS[1].jersey : rng.pick([COL.clothT, COL.clothD, COL.leather, COL.bone, COL.slate]), rng.range(.8, 1.15)), sk = mulC(COL.skin, rng.range(.5, 1.1)), tr = mulC(rng.pick([COL.clothD, COL.slate, COL.leather]), rng.range(.5, .9)), hair = mulC(rng.pick([COL.black, COL.woodD, COL.bone, COL.leather]), rng.range(.6, 1.1)), hat = rng() < .25, scarf = !hat && rng() < .2, wd = 14 + Math.floor(rng() * 5), J = css(cj), JD = css(mulC(cj, .7)), K = css(sk), T = css(tr), TD = css(mulC(tr, .7));
+      for (const up of [0, 1]) { const ox = (v % 16) * 32, oy = (Math.floor(v / 16) + up * 2) * 64, x0 = ox + 16 - wd / 2;
+        r(T, x0 + 1, oy + 40, wd - 2, 7); for (const sd of [0, 1]) { const lx = sd ? ox + 17 : ox + 10; r(T, lx, oy + 46, 5, 14); r(TD, lx + 4, oy + 46, 1, 14); r('#0b0b0d', lx - 1, oy + 60, 6, 3); }
+        r(J, x0, oy + 18, wd, 23); r(JD, x0 + wd - 3, oy + 18, 3, 23); r(JD, x0, oy + 39, wd, 2); if (scarf) r(css(f < .5 ? TEAMS[0].helmet : TEAMS[1].helmet), x0 + 2, oy + 17, wd - 4, 3);
+        r(K, ox + 11, oy + 7, 10, 11); r(css(mulC(sk, .78)), ox + 19, oy + 7, 2, 11); r('#101012', ox + 13, oy + 11, 2, 2); r('#101012', ox + 17, oy + 11, 2, 2); r(css(mulC(sk, .6)), ox + 14, oy + 15, 4, 1);
+        r(css(hair), ox + 11, oy + 5, 10, 3); if (hat) { r(J, ox + 10, oy + 3, 12, 5); r(JD, ox + 10, oy + 7, 14, 1); }
+        for (const sd of [0, 1]) { const ax = sd ? x0 + wd : x0 - 3; if (up) { r(J, ax, oy + 6, 3, 14); r(K, ax, oy + 2, 3, 4); } else { r(J, ax, oy + 19, 3, 13); r(K, ax + (sd ? -2 : 2), oy + 32, 3, 4); } } } }
+    const tex = o => { const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.offset.y = o; return t; }, mat = o => new THREE.MeshBasicMaterial({ map: tex(o), alphaTest: .5, vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+    STAD.crowdMat = [mat(0), mat(-.5)]; const secs = []; for (let i = 0; i < 8; i++) secs.push({ p: [], u: [], c: [], i: [] });
+    for (const [x, y, z, sx, sz, sec] of people) { const C2 = secs[sec], v = Math.floor(rng() * 32), k = rng.range(.92, 1.12), w = .34 * k, h = 1.36 * k, b = rng.range(.62, 1), fx = -sx, fz = -sz, ax = sx ? 0 : 1, az = sx ? 1 : 0, n = C2.p.length / 3, yb = y - .46, u0 = (v % 16) / 16, v1 = 1 - Math.floor(v / 16) / 4;
+      for (const [a, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const d = t ? -.16 : .34; C2.p.push(x + ax * a * w + fx * d, yb + t * h, z + az * a * w + fz * d); C2.u.push(u0 + (a * (sx ? -sx : sz) > 0 ? 0 : 1) / 16, v1 - (1 - t) / 4); C2.c.push(b, b, b); }
+      C2.i.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    for (const C2 of secs) { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(C2.p, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(C2.u, 2)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C2.c, 3)); ge.setIndex(C2.i); ge.computeBoundingSphere(); const m = new THREE.Mesh(ge, STAD.crowdMat[0]); m.scale.setScalar(M); R.scene.add(m); STAD.crowd.push(m); }
+    STAD.people = people.length; }
   { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 104; const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(16.6, 6.74), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(.85, .85, .85), toneMapped: false })); m.position.set(BX * M, BY * M, (BZ + .02) * M); m.scale.setScalar(M); R.scene.add(m); STAD.board = { cv, t, g: cv.getContext('2d') }; }
   // the fires: great iron bowls on stone piers at the corners of the grass and along the far wall, and the cauldron on the far stand; with the masts they are the light
@@ -115,7 +122,7 @@ function buildStadium() {
 // the house: its sections hop in turn while it cheers; the scoreboard is repainted when the score or clock changes
 function updateStadium(dt) {
   STAD.cheer = Math.max(0, STAD.cheer - dt * .45); const k = Math.min(1, STAD.cheer);
-  STAD.crowd.forEach((m, i) => { m.position.y = k * .09 * Math.abs(Math.sin(G.t * 7 + i * 1.1)); });
+  STAD.crowd.forEach((m, i) => { const hop = k * Math.abs(Math.sin(G.t * 7 + i * 1.1)); m.position.y = hop * .09; m.material = STAD.crowdMat[k > .15 && Math.sin(G.t * 3.5 + i * 1.1) > 0 ? 1 : 0]; });
   const mm = Math.floor(sim.clock / 60), ss = String(Math.floor(sim.clock % 60)).padStart(2, '0'), key = [sim.score, sim.q, mm, ss, sim.phase === 'over', sim.down, sim.poss].join('|'); if (key === STAD.boardKey) return; STAD.boardKey = key;
   const g = STAD.board.g; g.fillStyle = '#0a0c12'; g.fillRect(0, 0, 256, 104); g.fillStyle = TEAMS[0].css; g.fillRect(4, 4, 122, 44); g.fillStyle = TEAMS[1].css; g.fillRect(130, 4, 122, 44);
   PX.text(g, TEAMS[0].name, 65, 8, 2, '#fff', { align: 'c' }); PX.text(g, TEAMS[1].name, 191, 8, 2, '#fff', { align: 'c' }); PX.text(g, String(sim.score[0]), 65, 27, 2, '#fff', { align: 'c' }); PX.text(g, String(sim.score[1]), 191, 27, 2, '#fff', { align: 'c' });

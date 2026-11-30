@@ -1,11 +1,11 @@
 // EMBER BOWL in a headset, as CINDERWATCH is: the field a table in the room (passthrough) or in the dark (VR), the words on a board behind it, a controller's ray for the mouse, the sticks and buttons for the play
 const XR = (() => {
-  const X = { on: false, ar: false, session: null, rig: null, cam: null, placed: false, scale: 1 / 92, yaw: 0, pos: new THREE.Vector3(0, .85, -.9), ctrl: [], active: 0, panel: null, tex: null, can: { vr: false, ar: false }, W: 1600, H: 900, PW: 1.2, PH: .675 };
+  const X = { on: false, ar: false, session: null, rig: null, cam: null, placed: false, scale: 1 / 64, yaw: 0, pos: new THREE.Vector3(0, .85, -.9), ctrl: [], active: 0, panel: null, tex: null, can: { vr: false, ar: false }, W: 1600, H: 900, PW: 1.2, PH: .675 };
   const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3(), _inv = new THREE.Matrix4(), _head = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   function placeRig() { const k = 1 / X.scale; _m.makeRotationY(X.yaw).scale(_v.set(k, k, k)).multiply(_t.makeTranslation(-X.pos.x, -X.pos.y, -X.pos.z)); X.rig.matrix.copy(_m); X.rig.updateMatrixWorld(true); }
   X.size = f => { X.scale = clamp(X.scale * f, 1 / 260, 1 / MU); if (X.scale < .98 / MU) X.view = 'table'; };
   // the three ways to look: a table in front of you, a giant standing over the field, or a man on the grass behind your side (life size)
-  X.setView = v => { X.view = v; if (v === 'field') { X.scale = 1 / MU; X.anchor = null; } else { X.scale = v === 'giant' ? 1 / 18 : 1 / 92; X.placed = false; X.tries = 0; X.panelAt = null; } };
+  X.setView = v => { X.view = v; if (v === 'field') { X.scale = 1 / MU; X.anchor = null; } else { X.scale = v === 'giant' ? 1 / 18 : 1 / 64; X.placed = false; X.tries = 0; X.panelAt = null; } };
   function stand(force) { const hc = R.renderer.xr.getCamera(), d = sim.dir(G.user), key = sim.phase === 'live' ? X.anchor : Math.round(sim.los) + ':' + sim.poss; if (key === X.anchor && !force) return; X.anchor = key;
     const off = sim.poss === G.user, wx = (sim.los - d * (off ? 9 : 12)) * YD, yaw = d > 0 ? -HPI : HPI; X.yaw = yaw; _v.set(wx, 0, 0).applyAxisAngle(UP, -yaw).multiplyScalar(X.scale); X.pos.set(hc.position.x - _v.x, 0, hc.position.z - _v.z); X.panelAt = null; R.fade = .2; }
   function init() {
@@ -25,7 +25,7 @@ const XR = (() => {
   }
   function enter(mode) {
     if (X.session) return; wake();
-    navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor'] }).then(s => { const r = R.renderer; X.session = s; X.ar = mode === 'immersive-ar'; X.view = 'table'; X.scale = 1 / 92; X.placed = false;
+    navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor'] }).then(s => { const r = R.renderer; X.session = s; X.ar = mode === 'immersive-ar'; X.view = 'table'; X.scale = 1 / 64; X.placed = false;
       r.xr.setReferenceSpaceType('local-floor'); r.xr.setFramebufferScaleFactor(+(HASH.xrs || 1)); r.xr.setFoveation(1); s.addEventListener('end', leave);
       return r.xr.setSession(s).then(() => { X.on = true; R.dw = X.W; R.dh = X.H; R.dpr = 2; const hud = document.getElementById('hud'); hud.width = X.W; hud.height = X.H; hud.style.visibility = 'hidden'; document.getElementById('xr').hidden = true; UI.key = '';
         r.toneMapping = THREE.CustomToneMapping; r.getClearColor(_c); r.setClearColor(_c, X.ar ? 0 : 1); SH.uXR.value.x = 1; X.panel.visible = true; G.pad.x = G.pad.z = 0;
@@ -62,7 +62,7 @@ const XR = (() => {
     const p = X.panel; if (!X.panelAt) { X.panelAt = _w.clone(); X.panelYaw = Math.atan2(-_v.x, -_v.z); } else { const k = 1 - Math.exp(-dt * 2.5); X.panelAt.lerp(_w, k); let d = Math.atan2(-_v.x, -_v.z) - X.panelYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); X.panelYaw += d * k; }
     p.position.copy(X.panelAt); p.rotation.set(0, X.panelYaw, 0); p.updateMatrixWorld(true); aim();
   }
-  function render() { const r = R.renderer; r.info.reset(); scheduleShadows(true); r.toneMappingExposure = R.exposure * R.fade; SH.uXR.value.y = R.exposure * R.fade; X.tex.needsUpdate = true; r.render(R.scene, X.cam); }
+  function render() { const r = R.renderer; r.info.reset(); scheduleShadows(true); r.toneMappingExposure = R.exposure * R.fade; SH.uXR.value.y = R.exposure * R.fade; if (UI.fresh) { X.tex.needsUpdate = true; UI.fresh = false; } r.render(R.scene, X.cam); }
   X.buzz = (f, ms) => { if (!X.on) return; for (const c of X.ctrl) { const h = c.src && c.src.gamepad && c.src.gamepad.hapticActuators; if (h && h[0] && h[0].pulse) { try { h[0].pulse(clamp(f, 0, 1), ms); } catch (_) {} } } };
   X.init = init; X.update = update; X.render = render; return X;
 })();

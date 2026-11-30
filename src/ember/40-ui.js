@@ -27,7 +27,7 @@ UI.draw = () => {
   const c = UI.ctx, W = R.dw, H = R.dh, s = Math.max(2, Math.round(H / 300)), off = sim.poss === G.user, ph = sim.phase, hot = UI.over(UI.mx, UI.my), bn = G.banner;
   const mm = Math.floor(sim.clock / 60), ss = String(Math.floor(sim.clock % 60)).padStart(2, '0');
   const key = [W, H, sim.score, sim.q, mm, ss, ph, sim.msg, sim.down, sim.los, sim.poss, G.tab, G.page, hot && hot.id, bn ? bn.text + Math.floor(bn.t * 20) : '', sim.call[G.user], Math.ceil(sim.pc || 0), sim.ctl === sim.qb, sim.carrier, G.paused, sim.play && ph === 'pre' ? sim.play.name : '', G.menu, G.night, G.opt.lvl, G.opt.mode, G.opt.qlen, G.quiet, sim.to, XR.on, XR.view, Math.round((G.zoom || 1) * 4)].join('|');
-  if (key === UI.key) return; UI.key = key; c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false; UI.btns.length = 0;
+  if (key === UI.key) return; UI.key = key; UI.fresh = true; c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false; UI.btns.length = 0;
   const T = (t, x, y, k, col, al) => PX.text(c, t, x, y, k, col, { align: al || 'l', shadow: '#05060a' }), box = (x, y, w, h, col, a = .82) => { c.globalAlpha = a; c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); c.globalAlpha = 1; };
   const btn = (id, label, x, y, w, h, on, k = s) => { const hv = hot && hot.id === id; box(x, y, w, h, on ? '#e8b04a' : hv ? '#3a4460' : '#141824', .9); if (hv) { c.strokeStyle = '#ffd98a'; c.lineWidth = s; c.strokeRect(x + s / 2, y + s / 2, w - s, h - s); } T(label, x + w / 2, y + (h - PX.CAP * k) / 2, k, on ? '#1a1206' : '#f0e6cc', 'c'); UI.btns.push({ id, x, y, w, h }); };
   // the score: each side in its colour, the quarter and clock between

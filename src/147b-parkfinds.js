@@ -42,7 +42,7 @@ const PQ={}; window.PQ=PQ;
 
   /* ---------- where: open lawn found once the park is built, never on a path's solids or in the lake ---------- */
   const taken=[], freeAt=(x,z,r)=>WEEDS.inPark&&WEEDS.inPark(x,z,4+r/T)&&!SOL.up.some(s=>s[0]<x+r&&s[2]>x-r&&s[1]<z+r&&s[3]>z-r)&&[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>FOUNT.bedAt(x+a,z+b)==null)&&taken.every(q=>Math.hypot(q[0]-x,q[1]-z)>q[2]+r);
-  const find=(ax,az,r)=>{ '@later'; for(let R=0;R<160;R+=3){ const n=Math.max(1,R*2); for(let i=0;i<n;i++){ const a=i/n*6.283, x=ax+Math.cos(a)*R*T, z=az+Math.sin(a)*R*T; if(freeAt(x,z,r)){ taken.push([x,z,r]); return [x,z]; } } } return null; };
+  const find=(ax,az,r)=>{ for(let R=0;R<160;R+=3){ const n=Math.max(1,R*2); for(let i=0;i<n;i++){ const a=i/n*6.283, x=ax+Math.cos(a)*R*T, z=az+Math.sin(a)*R*T; if(freeAt(x,z,r)){ taken.push([x,z,r]); return [x,z]; } } } return null; };
 
   /* ---------- 1. ICE FISHING: the big lake freezes in the cold; an auger cuts a hole to fish; out on the thin ice, stand still too long and it gives ---------- */
   const ICE={on:false,built:false,holes:[],cracks:[],still:0,sx:0,sz:0,warn:false}, THICK=12; PQ.ICE=ICE;
@@ -57,7 +57,7 @@ const PQ={}; window.PQ=PQ;
     const G=new THREE.Group(), y=iceY(), m=(sh,c)=>{ const g=new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c})); o.receiveShadow=true; o.position.y=y; G.add(o); return o; };
     m(outer,0xdfeaf2); m(new THREE.Shape(inner),0x9fb8c8); scene.add(G); ICE.G=G; ICE.built=true; };
   const holeG=new THREE.CircleGeometry(.36*T,14).rotateX(-Math.PI/2), crackG=new THREE.CircleGeometry(1.7*T,9).rotateX(-Math.PI/2), darkM=new THREE.MeshLambertMaterial({color:0x10202a});
-  const mkHole=(x,z)=>{ '@later'; const o=new THREE.Mesh(holeG,darkM); o.position.set(x,iceY()+.01*WU,z); ICE.G.add(o); const h={x,z,o,t:now()};
+  const mkHole=(x,z)=>{ const o=new THREE.Mesh(holeG,darkM); o.position.set(x,iceY()+.01*WU,z); ICE.G.add(o); const h={x,z,o,t:now()};
     h.th={name:'YOUR ICE HOLE',obj:o,reach:1.4*T,near:2.2*T,tall:.2*T,act:()=>FISHING.cast(h.x,h.z)}; UI.thing(h.th); ICE.holes.push(h); return h; };
   const unHole=h=>{ ICE.G.remove(h.o); const i=UI.things.indexOf(h.th); if(i>=0)UI.things.splice(i,1); ICE.holes.splice(ICE.holes.indexOf(h),1); };
   PQ.drill=()=>{ '@later'; if(!has('auger'))return say('YOU NEED AN ICE AUGER. THE FISHERMAN IN WADERS SELLS THEM.','#c8a090'); if(!ICE.on)return say(cold()?'GO OUT ON THE FROZEN LAKE FIRST.':'THE LAKE IS NOT FROZEN. COME BACK IN THE COLD.','#c8a090');
@@ -78,7 +78,7 @@ const PQ={}; window.PQ=PQ;
 
   /* ---------- 3. FORAGING: the Lost Orchard, an overgrown walled garden behind the castle: climb its wall or find its key; thorns scratch; heirloom fruit and seeds, once a day ---------- */
   const ORCH={W:12,D:9,trees:[]}; PQ.ORCH=ORCH;
-  const buildOrch=(cx,cz)=>{ '@later'; const G=new THREE.Group(), y=gy(cx,cz), w=ORCH.W*T/2, d=ORCH.D*T/2, th=.2*T, H=2.4*WU; G.position.set(cx,y,cz); scene.add(G); Object.assign(ORCH,{G,x:cx,z:cz,w,d});
+  const buildOrch=(cx,cz)=>{ const G=new THREE.Group(), y=gy(cx,cz), w=ORCH.W*T/2, d=ORCH.D*T/2, th=.2*T, H=2.4*WU; G.position.set(cx,y,cz); scene.add(G); Object.assign(ORCH,{G,x:cx,z:cz,w,d});
     const brick=L(0x8a5a44), cap=L(0x6a6a62), gap=.9*T;
     const wall=(x0,z0,x1,z1)=>{ const o=put(G,new THREE.BoxGeometry(Math.abs(x1-x0)||th*2,H,Math.abs(z1-z0)||th*2),brick,(x0+x1)/2,H/2,(z0+z1)/2); o.receiveShadow=true; put(G,new THREE.BoxGeometry((Math.abs(x1-x0)||th*2)+.04*T,.12*WU,(Math.abs(z1-z0)||th*2)+.04*T),cap,(x0+x1)/2,H+.06*WU,(z0+z1)/2);
       SOL.up.push([cx+Math.min(x0,x1)-th,cz+Math.min(z0,z1)-th,cx+Math.max(x0,x1)+th,cz+Math.max(z0,z1)+th]); };
@@ -114,14 +114,14 @@ const PQ={}; window.PQ=PQ;
     ORCH.gateOut.obj.visible=!inn; ORCH.gateIn.obj.visible=inn; ORCH.climb.obj.visible=!inn; for(const t of ORCH.trees)for(const f of t.fr)f.visible=ready(t.k);
     scr-=dt; if(inn&&scr<=0&&ORCH.thorns.some(([x,z])=>Math.hypot(pos.x-x,pos.z-z)<.9*T)){ scr=2; if(VIT.hurt)VIT.hurt(.02); say('THORNS SCRATCH YOU.','#e0a080'); } };
   // its key: down the castle's well, once
-  const WELL={}; const buildWell=()=>{ '@later'; const C=MODS.castle.BOUND, x=C.x1-4.4*T, z=C.z1-5.4*T, G=new THREE.Group(); G.position.set(x,gy(x,z),z); scene.add(G); WELL.G=G;
+  const WELL={}; const buildWell=()=>{ const C=MODS.castle.BOUND, x=C.x1-4.4*T, z=C.z1-5.4*T, G=new THREE.Group(); G.position.set(x,gy(x,z),z); scene.add(G); WELL.G=G;
     WELL.th={name:'THE OLD WELL',obj:hit(G,1.4*T,1.2*T),reach:2*T,near:2.8*T,tall:1*T,act:()=>{ if(SFX.play)SFX.play('creak',{vol:.5});
       if(INV.picked.orchkey==null||!has('orchard_key')&&!ready('orchkey',7)){ if(has('orchard_key'))return say('YOU HAUL UP THE BUCKET: COLD WATER, NOTHING ELSE.'); took('orchkey'); FORAGE.give('orchard_key',1); FORAGE.draw(); return say('YOU HAUL UP THE BUCKET. AN OLD IRON KEY LIES IN THE SILT, ITS TAG READS "ORCHARD".','#f2c14e'); }
       say('YOU HAUL UP THE BUCKET: COLD WATER, NOTHING ELSE.'); }}; UI.thing(WELL.th); };
 
   /* ---------- 4. BEEKEEPING: the wild hive in a hollow oak: smoke them (a veil keeps stings off) for wild honey once a day, and once a queen for a hive of your own ---------- */
   const HIVE={}; PQ.HIVE=HIVE;
-  const buildHive=(x,z)=>{ '@later'; const G=new THREE.Group(); G.position.set(x,gy(x,z),z); scene.add(G); Object.assign(HIVE,{G,x,z,swarm:0});
+  const buildHive=(x,z)=>{ const G=new THREE.Group(); G.position.set(x,gy(x,z),z); scene.add(G); Object.assign(HIVE,{G,x,z,swarm:0});
     const bark=L(0x4a3e30); put(G,new THREE.CylinderGeometry(.55*WU,.85*WU,5*WU,10),bark,0,2.5*WU,0); for(let i=0;i<5;i++){ const a=i*1.3, b=put(G,new THREE.CylinderGeometry(.08*WU,.18*WU,2.6*WU,6),bark,Math.cos(a)*.8*WU,(4.2+i*.3)*WU,Math.sin(a)*.8*WU); b.rotation.set(Math.sin(a)*.9,0,-Math.cos(a)*.9); }
     for(let i=0;i<4;i++)put(G,new THREE.SphereGeometry(1.4*WU,8,6),L(0x4a6a30),Math.cos(i*1.6)*1.2*WU,(5.6+.3*i)*WU,Math.sin(i*1.6)*1.2*WU).scale.set(1,.7,1);
     const holeM=put(G,new THREE.CircleGeometry(.28*WU,10),L(0x0e0a08),0,2.2*WU,.62*WU); holeM.scale.y=1.5; put(G,new THREE.BoxGeometry(.3*WU,.25*WU,.05*WU),L(0xd8a830),0,2.1*WU,.6*WU);
@@ -147,7 +147,7 @@ const PQ={}; window.PQ=PQ;
   const LOFT={up:false,mode:null}; PQ.LOFT=LOFT;
   LOFT.at=(x,z)=>{ if(!LOFT.G||!(LOFT.up||LOFT.mode))return null; if(LOFT.mode&&Math.hypot(x-pos.x,z-pos.z)<.6*T)return LOFT.h; return Math.abs(x-LOFT.x)<LOFT.hw&&Math.abs(z-LOFT.z)<LOFT.hd?LOFT.top:null; };
   const MOTHS=[['mo_miller',15,0x8a7a62],['mo_tiger',20,0xc88a3a],['mo_underwing',28,0x6a5a4a],['mo_clear',35,0xc8a070]], LUNA=['mo_luna',55,0xa8e8b0];
-  const buildLoft=()=>{ '@later'; const C=MODS.castle.BOUND, x=(C.x0+C.x1)/2, z0=C.z1-1.85*T, z1=z0-1.8*T, z=(z0+z1)/2, g=gy(x,z), top=g+SHARED.BOD.YS(100), hd=Math.abs(z0-z1)/2, hw=1.2*T;
+  const buildLoft=()=>{ const C=MODS.castle.BOUND, x=(C.x0+C.x1)/2, z0=C.z1-1.85*T, z1=z0-1.8*T, z=(z0+z1)/2, g=gy(x,z), top=g+SHARED.BOD.YS(100), hd=Math.abs(z0-z1)/2, hw=1.2*T;
     const G=new THREE.Group(); G.position.set(x,0,z); scene.add(G); Object.assign(LOFT,{G,x,z,g,top,hw,hd,h:g}); const wood=L(0x5a4430);
     put(G,new THREE.BoxGeometry(hw*2,.1*WU,hd*2),wood,0,top-.05*WU,0).receiveShadow=true; for(const [a,b] of [[-1,-1],[1,-1]])put(G,new THREE.BoxGeometry(.1*WU,top-g,.1*WU),wood,a*(hw-.1*T),g+(top-g)/2,b*(hd-.1*T));
     const sg=Math.sign(z1-z0)||1, foot=[x+.6*hw,z+sg*hd+sg*.4*T]; LOFT.foot=foot;   // the ladder stands against the loft's bailey side
@@ -163,7 +163,7 @@ const PQ={}; window.PQ=PQ;
     for(let i=0;i<2;i++){ const b=new THREE.Group(), bm=L(0x141418); put(b,new THREE.SphereGeometry(.07*WU,6,4),bm,0,0,0); for(const s of [-1,1]){ const w=put(b,new THREE.PlaneGeometry(.3*WU,.14*WU),new THREE.MeshLambertMaterial({color:0x1a1a20,side:THREE.DoubleSide}),s*.17*WU,0,0); w.rotation.x=-Math.PI/2; b.userData['w'+s]=w; } b.visible=false; lampG.add(b); LOFT.bats.push({g:b,a:i*3,prey:null,t:0}); }
     LOFT.MG=MG; };
   const midnight=()=>CLOCK.h>=23||CLOCK.h<1.5;
-  PQ.climbLoft=dir=>{ '@later'; if(LOFT.mode)return; if(dir>0){ go(LOFT.foot[0],LOFT.foot[1]); LOFT.mode='up'; LOFT.h=LOFT.g; LOFT.t=0; say('YOU CLIMB THE LADDER TO THE WALL-WALK.'); }
+  PQ.climbLoft=dir=>{ if(LOFT.mode)return; if(dir>0){ go(LOFT.foot[0],LOFT.foot[1]); LOFT.mode='up'; LOFT.h=LOFT.g; LOFT.t=0; say('YOU CLIMB THE LADDER TO THE WALL-WALK.'); }
     else { LOFT.mode='down'; LOFT.h=LOFT.top; LOFT.t=0; go(LOFT.foot[0],LOFT.foot[1]); SHARED.py=LOFT.top; LOFT.up=false; } };
   PQ.lamp=()=>{ '@later'; if(LOFT.lit)return say('THE LAMP IS LIT. THE MOTHS COME TO ITS SHEET; NET THEM BEFORE THE BATS DO.');
     if(!midnight())return say('THE MOTHS COME TO A LAMP ONLY AROUND MIDNIGHT. COME BACK THEN.','#c8a090');
@@ -192,7 +192,7 @@ const PQ={}; window.PQ=PQ;
 
   /* ---------- built once the park is, each piece only when you come near; hidden when far ---------- */
   let can=false, placed=false; SYS.onStart(()=>LOAD('later').then(()=>{ can=true; }),'147b-parkfinds');
-  const place=()=>{ '@later'; placed=true; const B=SHARED.BOD, C=MODS.castle.BOUND, cx=(C.x0+C.x1)/2, cz=(C.z0+C.z1)/2, back=1;   // the castle's gate faces -z, its back +z
+  const place=()=>{ placed=true; const B=SHARED.BOD, C=MODS.castle.BOUND, cx=(C.x0+C.x1)/2, cz=(C.z0+C.z1)/2, back=1;   // the castle's gate faces -z, its back +z
     taken.push([cx,cz,16*T]); const L0=FOUNT.S&&FOUNT.S.L, lx=L0?B.XS(L0.x+(PARK.ox||0)):cx, lz=L0?B.ZS(L0.y+(PARK.oy||0)):cz, lr=L0?Math.max(L0.rx,L0.ry)*T:0;
     const o=find(cx,C.z1+14*T,8*T); if(o){ buildOrch(o[0],o[1]); }
     const h=find(lx-(lr+16*T),lz,5*T); if(h)buildHive(h[0],h[1]);

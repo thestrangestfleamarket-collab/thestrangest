@@ -159,7 +159,7 @@ const LIB={data:null,max:5,inside:[]}; window.LIB=LIB;   // inside: what else fu
   // a shelf's books side by side, filling its width IN left to right: thick or thin by length
   LIB.layRow=(row,IN,real)=>{ const L=row.map(b=>{ const q=bookDims(b); if(real)q.th=Math.min(q.th,.065); return q; }), sum=L.reduce((a,q)=>a+q.th,0), k=real?Math.min(1,(IN-.012)/sum):(IN-.012)/sum; let x=-IN/2+.006;   // real: each book its own thickness, left to right, never stretched
     return row.map((b,i)=>{ const q=L[i], th=q.th*k, o={b,x:x+th/2,th,h:q.h,d:q.d}; x+=th; return o; }); };
-  LIB.shelfOf=C=>{ '@later'; return [0,1,2,3].map(r=>LIB.layRow(C.books.slice((3-r)*10,(3-r)*10+10),BC.IN)); };   // ten to a shelf
+  LIB.shelfOf=C=>{ return [0,1,2,3].map(r=>LIB.layRow(C.books.slice((3-r)*10,(3-r)*10+10),BC.IN)); };   // ten to a shelf
   // one spine on a canvas: w x h px, x/y its corner
   const paintSpine=(g,x,y,w,h,b,im)=>{ '@later'; g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip(); g.fillStyle=b.col||'#5a3a24'; g.fillRect(x,y,w,h);
     if(im){ g.drawImage(im,x,y,w,h); g.restore(); return; }

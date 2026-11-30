@@ -128,6 +128,7 @@ subprocess.run(['node', 'tools/duel.cjs'], check=True)   # AR DUEL (src/duel/): 
 subprocess.run(['node', 'tools/giant.cjs'], check=True)   # GIANT (src/giant/): its own page, dist/giant.html
 subprocess.run(['node', 'tools/cinder.cjs'], check=True)   # CINDERWATCH (src/cinder/): its own page, dist/cinder.html
 subprocess.run(['node', 'tools/ember.cjs'], check=True)   # EMBERFALL (src/ember/, on CINDERWATCH's files and SKIRMISH TABLE's rules): its own page, dist/ember.html
+subprocess.run(['node', 'tools/mech.cjs'], check=True)   # CINDERSTRIDE (src/mech/ on src/cinder/'s engine): its own page, dist/mech.html, and the baked models, dist/mech-assets/
 subprocess.run(['node', 'tools/sodium.cjs'], check=True)   # SODIUM LOOP (src/sodium/): its own page, dist/sodium.html
 subprocess.run(['node', 'tools/frontline.cjs'], check=True)   # TABLETOP FRONTLINE (src/frontline/): its own page, dist/frontline.html
 subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/
@@ -142,6 +143,7 @@ subprocess.run(['node', 'tools/plane.cjs'], check=True)   # HALCYON 747 (src/pla
 subprocess.run(['node', 'tools/tag.cjs'], check=True)   # SENSOR TAG (src/tag/): its own page, dist/tag.html
 subprocess.run(['node', 'tools/chess.cjs'], check=True)   # SKIRMISH TABLE (src/chess/): its own page, dist/chess.html, and its people, sprites and sounds, dist/chess-assets/
 subprocess.run(['node', 'tools/turret.cjs'], check=True)  # SWIVEL (src/turret/): its own page, dist/turret.html, and the models and sounds it uses of SPACE FLEET's, dist/turret-assets/
+subprocess.run(['node', 'tools/station.cjs'], check=True)  # STATION (src/station/): its own page, dist/station.html, and its star catalogue, dist/station-assets/
 subprocess.run(['node', 'tools/space.cjs'], check=True)   # SPACE FLEET (src/space/): its own page, dist/space.html, and its models, sky and sounds, dist/space-assets/
 subprocess.run(['node', 'tools/dogfight.cjs'], check=True)   # SPACE ACES (src/dogfight/): its own page, dist/dogfight.html, and the ships and sounds it uses of SPACE FLEET's, dist/dogfight-assets/
 for f in sorted(set(re.findall(r'__FILE__\("([^"]+)"\)', body))):

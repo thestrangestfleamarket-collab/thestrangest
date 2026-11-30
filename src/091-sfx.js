@@ -70,7 +70,7 @@ Object.assign(SFX,{on:true,vol:1,mix:{fx:{},loops:{},gap:1,blip:1}});   // snd: 
     for(const c of EARS){ if(c.state!=='running')continue; const L=c.listener; if(L.positionX){ L.positionX.value=EP.x; L.positionY.value=EP.y; L.positionZ.value=EP.z; L.forwardX.value=EF.x; L.forwardY.value=EF.y; L.forwardZ.value=EF.z; L.upX.value=EU.x; L.upY.value=EU.y; L.upZ.value=EU.z; } else { L.setPosition(EP.x,EP.y,EP.z); L.setOrientation(EF.x,EF.y,EF.z,EU.x,EU.y,EU.z); } }
     for(const P of HEAD)put(P,EP.x,EP.y,EP.z); };
   SYS.add('cam',SFX.ears,'091-sfx ears');
-  const place=(o,G,P)=>{ '@later'; if(!o.at)return 1; const x=o.at.x, z=o.at.z!=null?o.at.z:o.at.y, d=Math.hypot(x-pos.x,z-pos.z), far=o.far||9*TILE, k=Math.max(0,1-d/far); if(k<=0)return 0;
+  const place=(o,G,P)=>{ if(!o.at)return 1; const x=o.at.x, z=o.at.z!=null?o.at.z:o.at.y, d=Math.hypot(x-pos.x,z-pos.z), far=o.far||9*TILE, k=Math.max(0,1-d/far); if(k<=0)return 0;
     if(P)P.to(x,o.at.y!=null&&o.at.z!=null?o.at.y:SHARED.py+TILE,z); return k; };
   // the recorded takes (tools/sfx-bake.py): fetched and decoded once the sound is on; till they come, and for a name with no takes, the recipe plays
   // three files: the effects, the day and night around you (fetched when the ambience first plays), the fights (at the first fight sound)

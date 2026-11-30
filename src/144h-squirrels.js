@@ -7,7 +7,7 @@ import {WILD} from './144f-wild.js';
 { const T=TILE, WU=T/.84, say=(t,c)=>SAY(t,c||'#e8e2cc'), rnd=(a,b)=>a+Math.random()*(b-a), NS=6, MAXC=6;
   WILD.add('squirrel',['EASTERN GREY SQUIRREL','Sciurus carolinensis','forage',15,0]);
   FORAGE.add({names:{nut_acorn:'ACORNS (A HANDFUL)'},prices:{nut_acorn:2}}); FORAGE.sell('nut_acorn');
-  const geo=(()=>{ let G=null; return ()=>{ '@later'; if(G)return G; const P=[], C=[], put=(g,m,c)=>{ g=g.toNonIndexed(); g.applyMatrix4(m); const a=g.attributes.position.array; for(let i=0;i<a.length;i++)P.push(a[i]); for(let i=0;i<a.length/3;i++)C.push(...c); };
+  const geo=(()=>{ let G=null; return ()=>{ if(G)return G; const P=[], C=[], put=(g,m,c)=>{ g=g.toNonIndexed(); g.applyMatrix4(m); const a=g.attributes.position.array; for(let i=0;i<a.length;i++)P.push(a[i]); for(let i=0;i<a.length/3;i++)C.push(...c); };
     const M=(x,y,z,sx=1,sy=1,sz=1,rx=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,0,0)),new THREE.Vector3(sx,sy,sz)), g1=[.52,.5,.48], g2=[.66,.63,.6], b=[.86,.82,.76], e=[.08,.07,.07];
     put(new THREE.SphereGeometry(1,8,6),M(0,.06,0,.045,.05,.09),g1); put(new THREE.SphereGeometry(1,7,5),M(0,.05,.03,.035,.035,.05),b);
     put(new THREE.SphereGeometry(1,7,5),M(0,.1,.085,.032,.032,.038),g1); put(new THREE.ConeGeometry(.012,.03,4),M(.018,.135,.08),g2); put(new THREE.ConeGeometry(.012,.03,4),M(-.018,.135,.08),g2);

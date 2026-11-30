@@ -25,7 +25,7 @@ const MVAULT={}; window.MVAULT=MVAULT;
     va_globe:P=>[P('cyl',0x6a4a2a,0,.02,0,.06,.04,.06),P('ball',0x1a2a5a,0,.16,0,.11,.11,.11),P('tor',0xc8a040,0,.16,0,.12,.12,.012,0,.4,0,{metal:1})],
     va_chart:P=>[P('box',0xd8c8a0,0,.004,0,.26,.008,.18),P('cyl',0x8a6a44,-.13,.015,0,.015,.19,.015,Math.PI/2)],va_idol:P=>[P('box',0x7a766a,0,.08,0,.08,.16,.06),P('sph',0x7a766a,0,.2,0,.05,.05,.05),P('box',0x6a665a,0,.01,0,.12,.02,.09)]};
   const model=id=>{ const g=new THREE.Group(), f=LOOK[id]; if(f&&INSPECT.part)for(const m of f(INSPECT.part))g.add(m); return g; };
-  if(INSPECT.kinds)INSPECT.kinds.push({is:id=>!!LOOK[id],make:id=>{ '@later'; return model(id); }});
+  if(INSPECT.kinds)INSPECT.kinds.push({is:id=>!!LOOK[id],make:id=>{ return model(id); }});
   // the day's state: the dials as you left them, the star, opened today, the clues read today (the time lock clears it all at midnight)
   const S={v:1,d:-1,dials:[0,0,0],star:-1,open:-1,read:{}}; try{ const o=JSON.parse(OWNED.get(KEY)||'null'); if(o&&o.v===1)Object.assign(S,o); }catch(e){} const save=()=>OWNED.set(KEY,JSON.stringify(S));
   const lock=()=>{ const d=day(); if(S.d!==d){ S.d=d; S.dials=[0,0,0]; S.star=-1; S.read={}; save(); } return d; };
@@ -72,7 +72,7 @@ const MVAULT={}; window.MVAULT=MVAULT;
   // in the art museum: the hatch and its pedestal on the first floor, and the case of what has been given
   const DISP={g:null,n:-1}, gave=()=>ART.filter(a=>FORAGE.gave('art',a[0])).map(a=>a[0]);
   const fill=()=>{ const g=DISP.g; if(!g)return; for(const c of g.children.slice())g.remove(c); const L=gave(); DISP.n=L.length; L.forEach((id,i)=>{ const m=model(id); m.scale.setScalar(MW*1.6); m.position.set((i-(L.length-1)/2)*.32*MW,0,0); g.add(m); }); };
-  { const f0=STORE.furnish&&STORE.furnish.art; STORE.furnish=STORE.furnish||{}; STORE.furnish.art=Sx=>{ '@later'; if(f0)f0(Sx); const F=IKIT.frame({x0:Sx.B.x0,y0:Sx.B.y0,x1:Sx.B.x1,y1:Sx.B.y1}), K=IKIT.room(F,o=>scene.add(o)), {box,cyl,use,pic,words}=K, t=d=>d*TM;
+  { const f0=STORE.furnish&&STORE.furnish.art; STORE.furnish=STORE.furnish||{}; STORE.furnish.art=Sx=>{ if(f0)f0(Sx); const F=IKIT.frame({x0:Sx.B.x0,y0:Sx.B.y0,x1:Sx.B.x1,y1:Sx.B.y1}), K=IKIT.room(F,o=>scene.add(o)), {box,cyl,use,pic,words}=K, t=d=>d*TM;
       const u=t(8), v=t(8.5), steel=0x6a7078, brass=0xb8923a;
       cyl(u,v,.85,0,.04,0x4a5058); cyl(u,v,.7,.04,.06,steel); for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; cyl(u+Math.cos(a)*.78,v+Math.sin(a)*.78,.04,.04,.07,brass); }
       box(u-.05,v-.5,u+.05,v+.5,.06,.08,0x50565e); box(u-.5,v-.05,u+.5,v+.05,.06,.08,0x50565e);
@@ -86,7 +86,7 @@ const MVAULT={}; window.MVAULT=MVAULT;
       DISP.g=new THREE.Group(); DISP.g.position.set(p[0],.96*MW,p[1]); DISP.g.rotation.y=F.hd(0,1); scene.add(DISP.g); fill(); }; }
   { let t=0; SYS.add('life',dt=>{ if((t+=dt||0)<1)return; t=0; if(DISP.g&&DISP.g.parent&&gave().length!==DISP.n)fill(); if(DISP.g&&!DISP.g.parent)DISP.g=null; },'146zha-vault-case'); }
   // the clues round the city, made once you come near: the cornerstone and the founder by the art museum's door, the sky poster by the theatre's (by the art museum's while the theatre is away), the note on the bookstore's lectern
-  LIB.inside.push(({K,W})=>{ '@later'; const u=W-.9, v=6.2; K.box(u-.12,v-.08,u+.02,v+.08,1.12,1.13,0xe8dcb8); K.use('A FOLDED NOTE (ON THE LECTERN)',u,v,.6,1.3,()=>MVAULT.clues.note(),1.4); });
+  LIB.inside.push(({K,W})=>{ const u=W-.9, v=6.2; K.box(u-.12,v-.08,u+.02,v+.08,1.12,1.13,0xe8dcb8); K.use('A FOLDED NOTE (ON THE LECTERN)',u,v,.6,1.3,()=>MVAULT.clues.note(),1.4); });
   const ON=[]; let made=false, chk=0;
   const at=(SD,a,b)=>{ const X=SHARED.BOD.X, Z=SHARED.BOD.Z, d=[X(SD.door[0]),Z(SD.door[1])], o=[X(SD.out[0]),Z(SD.out[1])], n0=[o[0]-d[0],o[1]-d[1]], l=Math.hypot(n0[0],n0[1])||1, n=[n0[0]/l,n0[1]/l], tg=[n[1],-n[0]];
     const x=d[0]+n[0]*a*MW+tg[0]*b*MW, z=d[1]+n[1]*a*MW+tg[1]*b*MW; return {x,z,y:SHARED.groundY?SHARED.groundY(x,z):0,ry:Math.atan2(n[0],n[1]),n}; };

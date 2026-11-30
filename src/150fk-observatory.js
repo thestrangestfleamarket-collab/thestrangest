@@ -23,7 +23,7 @@ const OBSV={site:{ap:400,dark:1.2,max:400,name:'THE GREAT TELESCOPE (400 MM)',fi
     if(on){ const P=ASTRO.party(); if(P.on||P.watching||OBSV.op())idleT=0; else if(!idleT)idleT=performance.now(); else if(performance.now()-idleT>turn()){ idleT=0; ASTRO.share(true); say('THE TUBE IS YOURS NOW.'); SCOPE.view.panel(); } } else idleT=0;
     if(!tube)return;
     const  alt=on?Math.max(5,SCOPE.alt):62, az=on?SCOPE.az:180, k=.08; tube.rotation.y+=((((-az*Math.PI/180-tube.rotation.y)%6.2832)+9.4248)%6.2832-3.1416)*k; tube.rotation.x+=(-alt*Math.PI/180-tube.rotation.x)*k; },'150fk-observatory');
-  MSHOP.kit.observatory=A=>{ '@later'; const R=A.R, F=IKIT.frame(R), MW=IKIT.MW, K=IKIT.room(F,o=>A.add(o),()=>{}), {box,cyl,ball,glow,pic,words,use,seat,own}=K, W=F.W, D=F.D, tm=D/(R.y1-R.y0), HT=A.WH/24*tm, cu=W/2, cv=D/2;
+  MSHOP.kit.observatory=A=>{ const R=A.R, F=IKIT.frame(R), MW=IKIT.MW, K=IKIT.room(F,o=>A.add(o),()=>{}), {box,cyl,ball,glow,pic,words,use,seat,own}=K, W=F.W, D=F.D, tm=D/(R.y1-R.y0), HT=A.WH/24*tm, cu=W/2, cv=D/2;
     const sol=(u0,v0,u1,v1)=>A.sol(R.x0+Math.min(u0,u1)/tm,R.y0+Math.min(v0,v1)/tm,R.x0+Math.max(u0,u1)/tm,R.y0+Math.max(v0,v1)/tm);
     // the floor: stone flags, a brass ring round the pier; the walls: dark plaster over a panelled dado
     A.floor((x,y)=>{ const u=(x-R.x0)*tm-cu, v=(y-R.y0)*tm-cv, r=Math.hypot(u,v), i=Math.floor((u+40)*1.25), j=Math.floor((v+40)*1.25), s=.86+.14*A.hs(i,j,5), seam=((u+40)*1.25%1<.05||(v+40)*1.25%1<.05)?.72:1;

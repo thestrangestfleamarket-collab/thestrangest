@@ -67,7 +67,7 @@ void main(){ vec3 c=(vW-uO)/uH; if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,
 
   /* ---------- a step: the box follows the fire (moved whole cells, the field carried with it), the fire's jets are laid in, the fluid steps ---------- */
   // focus {x,y,z,dx,dz}: where the fire is and which way it runs; jets [{x,y,z,vx,vy,vz,r,f}] in world units (r the jet's radius, f fuel a second)
-  FS.step=(dt,focus,jets)=>{ '@later'; if(focus){ FS.idle=0; } else FS.idle+=dt; FS.on=FS.idle<4; vol.visible=FS.on; if(!FS.on)return; if(!RT)make();
+  FS.step=(dt,focus,jets)=>{ if(focus){ FS.idle=0; } else FS.idle+=dt; FS.on=FS.idle<4; vol.visible=FS.on; if(!FS.on)return; if(!RT)make();
     if(focus){ const gx=focus.x+focus.dx*3.3*M-NX*H/2, gz=focus.z+focus.dz*3.3*M-NZ*H/2, gy=focus.y-.3*M, ci=[Math.round(gx/H),Math.round(gy/H),Math.round(gz/H)];
       if(!FS.set){ FS.set=1; FS.ci=ci; } const s=[ci[0]-FS.ci[0],ci[1]-FS.ci[1],ci[2]-FS.ci[2]]; U.uShift.value.set(s[0],s[1],s[2]); FS.ci=ci; } else U.uShift.value.set(0,0,0);
     FS.O.set(FS.ci[0]*H,FS.ci[1]*H,FS.ci[2]*H);

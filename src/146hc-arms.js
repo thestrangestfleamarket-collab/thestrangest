@@ -51,7 +51,7 @@ import {RIVER} from './066-river.js';
     w_mine:()=>{ const g=new THREE.Group(), gr=lam(0x48503a), dk=lam(0x2a2c28), rd=glow(0xff2a1a); g.add(cyl(.09,.1,.04,gr,.05),cyl(.03,.03,.02,dk,.08),ball(.01,rd,.095)); g.children.forEach(c=>c.rotation.x=0); return held(g,'w_mine',.1); },
     w_blower:()=>{ const g=new THREE.Group(), or=lam(0xe0702a), dk=lam(0x2a2c30), gy=lam(0x8a8e94); g.add(box(.1,.14,.12,or,-.02,-.04),box(.03,.08,.04,dk,.04,.04),cyl(.035,.035,.55,gy,.3),cyl(.04,.035,.04,dk,.58)); return held(g,'w_blower',.6); },
     w_portal:()=>{ const g=new THREE.Group(), wh=lam(0xeef0f2), dk=lam(0x303238), core=new THREE.MeshBasicMaterial({color:0x3aa8ff}); g.add(box(.04,.1,.05,dk,-.03,.02),box(.06,.2,.08,wh,.12),cyl(.016,.03,.1,dk,.26),ball(.03,core,.33),box(.004,.12,.03,dk,.12,0,.032)); g.core=core; return held(g,'w_portal',.34); }};
-  for(const id of IDS){ const w=W[id], k={name:w.n,hint:w.hint,make:()=>{ '@later'; return MAKE[id](); },aim:(dt,a)=>{ if(A.aim)a.copy(A.aim); return false; },use:()=>{ A.hold=true; fire(id); }};
+  for(const id of IDS){ const w=W[id], k={name:w.n,hint:w.hint,make:()=>{ return MAKE[id](); },aim:(dt,a)=>{ if(A.aim)a.copy(A.aim); return false; },use:()=>{ A.hold=true; fire(id); }};
     (WIELD.pend=WIELD.pend||[]).push([id,k]); if(WIELD.kind)WIELD.kind(id,k); }
 
   /* ---------- the bits that fly: sparks that glow, and solid bits (leaves, snow, glass, dirt) ---------- */
@@ -103,7 +103,7 @@ import {RIVER} from './066-river.js';
     if(h.fire&&MODS.alight)MODS.alight(b.id,4);
     if(b.o){ ONLINE.send({t:'shot',to:b.id,w,d:+h.d.toFixed(3),kb:+(h.kb||0).toFixed(2),dn:h.dn?1:0,tr:h.tr||'',tt:h.tt||0,fire:h.fire?1:0,f:[+f.x.toFixed(2),+f.z.toFixed(2)]}); return; }
     if(b.N&&!h.tr&&(h.dn||h.kb>.6)&&up()&&PHYS.knock)PHYS.knock(b.N,{x:dx/l,z:dz/l},Math.min(3,.6+h.kb*.8)); };
-  ONLINE.hear.shot=m=>{ '@later'; const f=Array.isArray(m.from)?{x:+m.from[0],z:+m.from[1]}:null; if(!f||!W[m.w])return; takeHit({d:Math.max(0,Math.min(.6,+m.d||0)),kb:Math.max(0,Math.min(3,+m.kb||0)),dn:!!m.dn,tr:m.tr==='net'||m.tr==='bubble'?m.tr:'',tt:Math.max(0,Math.min(6,+m.tt||0)),fire:!!m.fire},f); };
+  ONLINE.hear.shot=m=>{ const f=Array.isArray(m.from)?{x:+m.from[0],z:+m.from[1]}:null; if(!f||!W[m.w])return; takeHit({d:Math.max(0,Math.min(.6,+m.d||0)),kb:Math.max(0,Math.min(3,+m.kb||0)),dn:!!m.dn,tr:m.tr==='net'||m.tr==='bubble'?m.tr:'',tt:Math.max(0,Math.min(6,+m.tt||0)),fire:!!m.fire},f); };
 
   /* ---------- the guns: each pellet traced from the muzzle; the nearest body on its line takes it, else the world does ---------- */
   const tipOf=(g,S)=>{ if(!g||!g.visible||!g.parent)return false; S.tip.copy(g.tipL).applyMatrix4(g.matrix); const e=g.matrix.elements; S.dir.set(e[4],e[5],e[6]).normalize(); return true; };
@@ -187,7 +187,7 @@ import {RIVER} from './066-river.js';
   SHARED.stuck=0;
   const trap=(id,kind,t)=>{ let X=A.traps.get(id); if(X&&X.kind!==kind){ X.m.removeFromParent(); X=null; } if(!X){ const m=new THREE.Mesh(kind==='net'?netG:bubG,kind==='net'?netMat:bubMat); m.raycast=()=>{}; m.userData.arms=1; m.userData.anyRoom=1; m.renderOrder=4; scene.add(LEVELS.own(m,'*')); X={kind,m,t:0}; A.traps.set(id,X); }
     X.t=Math.max(X.t,t); if(id==='me')say(kind==='net'?'YOU ARE CAUGHT IN A NET!':'YOU ARE HELD IN A BUBBLE!','#e8e2cc'); };
-  ONLINE.hear.arm=m=>{ '@later'; armHeard(m); };
+  ONLINE.hear.arm=m=>{ armHeard(m); };
   const trapTick=(dt,by)=>{ if(!A.traps.size){ SHARED.stuck=0; return; } let me=0;
     for(const [id,X] of A.traps){ X.t-=dt; const b=id==='me'?{x:pos.x,y:SHARED.py,z:pos.z}:by&&by.get(id), x=b&&(b.N||b.o);
       if(X.t<=0||!b){ X.m.removeFromParent(); if(x)x.frozen=0; if(b&&X.kind==='bubble'){ bits(b.x,b.y+M,b.z,16,[0xd8f4ff,0xf0d8ff],2.4,.5,{g:.2,bo:0}); hear('click',2.4,.4,b.x,b.z); } if(id==='me')say('YOU ARE FREE.','#e8e2cc'); A.traps.delete(id); continue; }

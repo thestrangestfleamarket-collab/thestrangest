@@ -30,7 +30,7 @@ const run=async()=>{
   ok(ks.length===200&&!ks.includes('drop:cap0000')&&!ks.includes('drop:cap0004')&&ks.includes('drop:cap0204'),'205 dropped: 200 are kept, the five oldest went ('+ks.length+')');
   ok(W(a,'drop:cap0000').some(m=>m.v===''),'and everyone is told the oldest went');
   for(const w of [...ws,f])w.close(); };
-(async()=>{ const w=spawn('npx',['wrangler','dev','--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+(async()=>{ const w=spawn('npx',['wrangler','dev','-c',(()=>{ const fs=require('fs'), path=require('path'), c=path.join(__dirname,'..','.drops-server-wrangler.jsonc'); fs.writeFileSync(c,fs.readFileSync(path.join(__dirname,'..','wrangler.jsonc'),'utf8').replace(/^\s*"ai"\s*:\s*\{[^}]*\},?\s*$/m,'')); process.on('exit',()=>{ try{ fs.unlinkSync(c); }catch(e){} }); return c; })(),'--port',String(PORT),'--ip','127.0.0.1','--var','DEV_AUTH:1','--show-interactive-dev-session=false'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
   let log=''; w.stdout.on('data',d=>log+=d); w.stderr.on('data',d=>log+=d);
   let up=false; for(let i=0;i<120&&!up;i++){ await wait(1000); up=await fetch(BASE+'/').then(r=>r.ok).catch(()=>false); }
   if(!up){ console.log('FAIL: the worker never started\n'+log); w.kill(); process.exit(1); }

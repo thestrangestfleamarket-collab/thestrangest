@@ -2,6 +2,7 @@
 import { TRACKS } from './tracks.js';
 import { CARS, CLASSES, UPGRADES, upCost, driveOf, gmaxOf } from './cars.js';
 import { EVENTS, TIERS, NEED, Career } from './career.js';
+import { windows } from './windows.js';
 
 const $ = id => document.getElementById(id), R = window.RUSH, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = d => ((d + 0.5) % 1 + 1) % 1 - 0.5, mod1 = u => (u % 1 + 1) % 1;
 const cash = n => '§' + Math.round(n).toLocaleString('en-US'), ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'], MEDAL = ['', 'Bronze', 'Silver', 'Gold'];
@@ -10,6 +11,7 @@ const MODES = { circuit: 'Circuit', time: 'Time trial', knockout: 'Knockout', dr
 const wait = setInterval(() => { if (window.__loop && window.__loop.X) { clearInterval(wait); boot(window.__loop, window.__loop.X); } }, 30);
 
 function boot(G, X) {
+  windows(G.scene, G.world.mats, G.hero.terminal.texture, G.renderer);
   const { Ji, A, B, v, st, Ae } = X, car = new Career(), q = new URLSearchParams(location.search), N = 480, o = {};
   const carOf = i => CARS.find(c => c.id === Ji[i].id), idx = id => Ji.findIndex(d => d.id === id), lapsOf = e => e.mode === 'knockout' ? e.field : e.laps || 1;
   let ev = EVENTS.find(e => e.id === q.get('e')) || EVENTS.find(e => e.track === R.track.id && car.open(e.cls) && !car.s.medals[e.id]) || EVENTS.find(e => e.track === R.track.id) || EVENTS[0], tier = ev.cls, race = null;

@@ -209,6 +209,9 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // EMBERFALL (src/ember/): its own page at /ember, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
+    if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
     // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
     if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);

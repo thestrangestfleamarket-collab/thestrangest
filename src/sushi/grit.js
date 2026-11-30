@@ -4,7 +4,7 @@ import { G, mat, box, cyl, mesh, mergeStatic } from './ctx.js';
 import * as T from './tex.js';
 import { glb, strew } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NZ, KERB } from './plan.js';
+import { NZ, KERB, FKERB, ROAD } from './plan.js';
 
 export function buildGrit(scene, city, cart) {
   const root = new THREE.Group(); scene.add(root);
@@ -26,6 +26,11 @@ export function buildGrit(scene, city, cart) {
   const card = mat({ map: T.dirty(T.canvasTex(256, 256, (g) => { g.fillStyle = '#8a6a44'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#5a4020'; g.font = 'bold 40px sans-serif'; g.fillText('中華麺', 60, 140); g.fillRect(0, 122, 256, 6); }), 6, { stains: 20, drips: 8, scratches: 20 }), roughness: 0.95 });
   for (const [x, y, z, w, h, d, ry] of [[-2.9, 0.2, NZ - 0.32, 0.55, 0.4, 0.4, 0.2], [-2.85, 0.56, NZ - 0.3, 0.45, 0.32, 0.36, -0.3], [-3.5, 0.15, NZ - 0.42, 0.5, 0.3, 0.45, 0.6], [1.75, 0.16, 1.5, 0.42, 0.32, 0.36, 0.4]]) box(w, h, d, card, x, y, z, root).rotation.y = ry;
   strew(root, 'trashbag', [[3.9, 0, NZ - 0.4, 0.4, 1], [4.4, 0, NZ - 0.45, 2.1, 0.85], [4.1, 0, NZ - 0.85, 4, 0.75], [-6.3, 0, NZ - 0.4, 1, 0.9]], 0x8a8a8a);   // the night's bin bags against the wall (the street's own model)
+  // the street's own furniture (owner, 30 Nov 2026), Poly Haven's: a hydrant and a litter bin at the kerb, a payphone, a bin, a utility box and cartons by the wall, a manhole in the road
+  strew(root, 'fire_hydrant', [[8.6, 0, KERB + 0.28, 0.6, 1]], 0xb0a8a0); strew(root, 'metal_trash_can', [[-7.6, 0.07, KERB + 0.4, 0.3, 1], [5.4, 0.07, NZ - 0.42, 2.2, 1]], 0xa8a8a8);
+  strew(root, 'payphone', [[9.4, 0, NZ - 0.34, Math.PI, 1]], 0xa8a8a8); strew(root, 'utility_box_01', [[11.2, 0, NZ - 0.26, Math.PI, 1]], 0x9a9a98);
+  strew(root, 'cardboard_box_01', [[5.05, 0.18, NZ - 1.0, 0.5, 1], [4.75, 0.18, NZ - 1.5, 2.3, 0.9], [-3.6, 0.6, NZ - 0.44, 1.1, 0.8]], 0xb0a090);
+  strew(root, 'manhole', [[3.2, ROAD - 0.07, (KERB + (KERB + FKERB) / 2) / 2, 0.4, 1]], 0x8a8a8a);
   const br = new THREE.Group(); br.position.set(2.15, 0, NZ - 0.28); br.rotation.x = 0.16; root.add(br); cyl(0.013, 0.013, 1.3, mat({ color: 0x8a6a3a, roughness: 0.8 }), 0, 0.75, 0, br, 6); box(0.28, 0.2, 0.05, mat({ color: 0x9a8040, roughness: 1 }), 0, 0.1, 0, br);
   // soda crates with their empties by the prep wing's outer side: Poly Haven's plastic crate, twice, a wooden one under them; bottles of brown and green glass standing in the top one
   { const cx = 1.56, cz = 0.32, slat = T.surface(mat({ map: T.photo('wood', () => T.woodTex('#6a4a2a', '#2a180c')), color: 0xb09a80 }), { grime: 0.35 }), W = 0.44, D = 0.34, H = 0.26;

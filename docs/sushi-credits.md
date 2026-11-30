@@ -1,7 +1,7 @@
 # RAMEN credits
 
 - People and their motion (`data/sushi/cast.json`, from `node tools/sushi-cast.cjs`): Polyfork, https://polyfork.dev, its licence (use in games, no reselling the files): each person's own model (the id in `data/characters.json`) and Polyfork's recorded clips. Who is who is in `src/sushi/cast.js`; the nurse is its diner waitress with her dress dyed white in the page.
-- The cars: THE MARKET's own, picked by `tools/sushi.cjs` out of `data/traffic.json` (Polyfork's, the same licence: pickup, hatchback, town car, kei van) and `data/cars.json` (the racing-cars kit, CC0: muscle car, station wagon, wedge coupe).
+- The cars: THE MARKET's own, picked by `tools/sushi.cjs` out of `data/traffic.json` (Polyfork's, the same licence: pickup, hatchback, town car, kei van) and `data/cars.json` (the racing-cars kit, CC0: muscle car, station wagon, wedge coupe, camper van, convertible); the yellow cab (`yellow-cab-8df4a0`) and police cruiser (`police-cruiser-a2d25e`) are Polyfork's (`tools/ramen-cars.py`).
 - The goldfish is Polyfork's koi (`data/sushi/koi.json`), gilded in the page.
 - The street's trees and pay phone (`data/sushi/m/`, from `node tools/sushi-models.cjs`: sized, thinned; the originals kept in `data/full/sushi/src/`, not in git): Sketchfab, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), taken from Objaverse's copy; each is at `https://sketchfab.com/3d-models/<id>`.
 

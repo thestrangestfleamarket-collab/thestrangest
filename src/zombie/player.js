@@ -13,7 +13,7 @@ function init() {
   ctl = P.world.createCharacterController(.02); ctl.enableAutostep(.2, .1, true); ctl.enableSnapToGround(.3); ctl.setApplyImpulsesToDynamicBodies(true); ctl.setCharacterMass(70);
   const hm = new THREE.MeshStandardMaterial({ color: 0xc9a58a, roughness: .6 });
   for (let i = 0; i < 2; i++) {
-    const grip = renderer.xr.getControllerGrip(i), hand = new THREE.Group(), part = (w, h, d, x, y, z, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hm); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; hand.add(m); };
+    const grip = renderer.xr.getControllerGrip(i), hand = new THREE.Group(), part = (w, h, d, x, y, z, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hm); m.position.set(x, y, z); m.rotation.x = rx; hand.add(m); };
     part(.08, .026, .09, 0, 0, .01); for (let f = 0; f < 4; f++) { part(.016, .017, .05, -.03 + f * .02, -.004, -.058, -.25); part(.015, .015, .033, -.03 + f * .02, -.018, -.093, -.7); } part(.02, .02, .05, (i ? -1 : 1) * .05, -.004, -.02); part(.07, .05, .08, 0, .002, .09);
     const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .14, 10), new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: .9 })); sleeve.rotation.x = Math.PI / 2; sleeve.position.z = .18; hand.add(sleeve);
     hand.rotation.x = -.5; grip.add(hand); rig.add(grip);

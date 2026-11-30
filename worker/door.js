@@ -234,6 +234,9 @@ export default {
     // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
     if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
+    // SODIUM RUSH (src/rush/): street racing on SODIUM LOOP's street, its own page at /rush, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/rush") return page(env, url, "/rush", request, "no-cache");
+    if (p === "/rush/") return Response.redirect(url.origin + "/rush" + url.search, 301);
     // LIVING ROOM GRAND PRIX (src/race/): its own page at /race, to anyone with the link; its cars and sounds under /race-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/race") return page(env, url, "/race", request, "no-cache");
     if (p === "/race/") return Response.redirect(url.origin + "/race" + url.search, 301);

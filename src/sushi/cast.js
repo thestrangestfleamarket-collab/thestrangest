@@ -43,5 +43,5 @@ export const BODIES = {
   vert_skater: ['m', 'orion', 1.02, 18, 26, 'a skater from the skate shop\'s crowd'],
 };
 // the regulars' own bodies are theirs alone: whoever else sits down or passes is one of the others
-const CASTED = ['police_officer', 'trucker', 'street_skater', 'diner_waitress', 'grandmother_in_a_rebozo', 'teen_player', 'hotdogman', 'neighborhood_child', 'game_master', 'room_attendant'];
+const CASTED = ['police_officer', 'trucker', 'street_skater', 'diner_waitress', 'grandmother_in_a_rebozo', 'teen_player', 'hotdogman', 'neighborhood_child', 'game_master', 'room_attendant', 'passenger', 'park_ranger', 'village_gardener', 'longboarder', 'vert_skater', 'doctor', 'hanga_roa_fisherman', 'professor'];
 export const CUSTOMERS = Object.keys(BODIES).filter((k) => k !== 'carving_chef' && !CASTED.includes(k));

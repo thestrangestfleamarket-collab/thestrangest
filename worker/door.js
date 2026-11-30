@@ -225,9 +225,8 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && p === "/mech-assets/models.bin") {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
-    // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
-    if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
-    if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);
+    // SODIUM LOOP is gone (30 Nov 2026): its old links go to SODIUM RUSH
+    if (p === "/sodium" || p === "/sodium/") return Response.redirect(url.origin + "/rush" + url.search, 301);
     // TABLETOP FRONTLINE (src/frontline/): its own page at /frontline, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/frontline") return page(env, url, "/frontline", request, "no-cache");
     if (p === "/frontline/") return Response.redirect(url.origin + "/frontline" + url.search, 301);
@@ -237,7 +236,7 @@ export default {
     // IONFALL ARENA (src/ionfall/): its own page at /ionfall, to anyone with the link; its maps, models, pictures and sounds under /ionfall-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ionfall") return page(env, url, "/ionfall", request, "no-cache");
     if (p === "/ionfall/") return Response.redirect(url.origin + "/ionfall" + url.search, 301);
-    // SODIUM RUSH (src/rush/): street racing on SODIUM LOOP's street, its own page at /rush, to anyone with the link
+    // SODIUM RUSH (src/rush/): street racing, its own page at /rush, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/rush") return page(env, url, "/rush", request, "no-cache");
     if (p === "/rush/") return Response.redirect(url.origin + "/rush" + url.search, 301);
     // LIVING ROOM GRAND PRIX (src/race/): its own page at /race, to anyone with the link; its cars and sounds under /race-assets/

@@ -445,7 +445,7 @@ function mwStream(fx, fz, rad, budget) {
   }
   want.sort((a, b) => a[0] - b[0]); let left = want.length;
   const t0 = performance.now();
-  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 9 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
+  for (const q of want) { if (budget <= 0 || performance.now() - t0 > (XR.on ? 3 : 9) && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }   // in a headset at most 3 ms of building a frame, so walking never costs a missed frame (what is not built yet stays the coarse land)
   w.builtR = left > 0 ? Math.max(6, want[want.length - left][0] - CH * .8) : rad;   // how far out from the eye every chunk is built
   if (w.tick % 20 === 0) {
     w.shown.length = 0;

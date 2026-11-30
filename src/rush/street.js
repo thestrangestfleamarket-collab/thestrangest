@@ -1,6 +1,6 @@
-// SODIUM RUSH's street: what SODIUM LOOP's world builder is given to make a downtown of its street (through the hooks in tools/rush.cjs): side streets cut through its blocks, with crossings, signals and closed-road barriers; shops hollowed out and fronted in a dozen ways; fire escapes; power poles and their wires; street signs, hydrants, trees, meters, a bus stop, drains and manholes; and the posts a car can hit
+// SODIUM RUSH's street: what its engine's world builder (src/rush/engine.js, through the hooks in tools/rush.cjs) is given to make a downtown of its street: side streets cut through its blocks, with crossings, signals and closed-road barriers; shops hollowed out and fronted in a dozen ways; fire escapes; power poles and their wires; street signs, hydrants, trees, meters, a bus stop, drains and manholes, all on the kerb line (RUSH.lanes: the kerb at K.ue) or the building line (K.Oe), never in the road; cars parked in the parking lane; and the posts a car can hit
 let K = null, n = 0, J = null, A1 = null, G1 = null;
-const lots = [], posts = [], held = { 1: [], '-1': [] };
+const lots = [], posts = [], held = { 1: [], '-1': [] }, noPark = { 1: [], '-1': [] }, parked = [];
 const rng = s => { let t = (s * 2654435761) >>> 0 || 1; return () => (t = t * 1664525 + 1013904223 >>> 0) / 4294967296; };
 const wrapd = d => ((d + 0.5) % 1 + 1) % 1 - 0.5, pickOf = (r, a) => a[Math.floor(r() * a.length)];
 const SIDE = ['KILN ST', 'TALLOW AVE', '3RD ST', 'HERON ST', 'SALT LN', 'DOCK ST', 'WIRE AVE', 'LANTERN ST', '4TH ST', 'BRINE ST', 'MILL ST', '5TH AVE'];
@@ -148,31 +148,34 @@ function door($, C, ward, O) { try { init(); const r = rng(++n * 13 + 5);
 // ---- the street itself, once the buildings stand
 function street(u, d, e) { try { init(); mats(d); const L = Lm(), r = rng(4242 + Math.round(L)), add = (k, g, m) => u.add(k, g, m), y = Math.round(L / 27);
     const free = (s, dd, h) => !held[s].some(([a, b]) => dd + h > a && dd - h < b), take = (s, dd, h) => held[s].push([dd - h, dd + h]), uOf = dd => ((dd / L) % 1 + 1) % 1;
-    for (let i = 0; i < y; i++) { const uu = (i + 0.5) / y, s = i % 2 ? 1 : -1, p = K.kn(uu, s * (K.Oe - 0.3)); posts.push({ x: p.x, z: p.z, r: 0.16 }); }
+    for (let i = 0; i < y; i++) { const uu = (i + 0.5) / y, s = i % 2 ? 1 : -1, p = K.kn(uu, s * (K.ue + 0.55)); posts.push({ x: p.x, z: p.z, r: 0.16 }); take(s, uu * L, 1.2); }
+    const park = (s, dd, h) => noPark[s].push([dd - h, dd + h]);
     for (const c of K.Dn) { const p = K.kn(c.u, K.ue + 1); posts.push({ x: p.x, z: p.z, r: 0.5 }); take(1, c.u * L, 3); }
-    for (const [c, m] of [[0.6, 9], [0.955, 10]]) for (const s of [1, -1]) take(s, c * L, m);
-    for (const j of plan()) { for (const s of [1, -1]) take(s, j.d, j.sides.includes(s) ? 10 : j.sig ? 9 : 2); junction(add, j); }
+    for (const [c, m] of [[0.6, 9], [0.955, 10]]) for (const s of [1, -1]) { take(s, c * L, m); park(s, c * L, m + 3); }
+    for (const j of plan()) { for (const s of [1, -1]) { take(s, j.d, j.sides.includes(s) ? 10 : j.sig ? 9 : 2); park(s, j.d, j.sides.includes(s) || j.sig ? 12.5 : 3); } junction(add, j); }
     // power: poles on the right of the loop every forty metres or so, three wires on the crossarm and a telephone cable below, drops to the houses
-    const poles = []; for (let dd = 6; dd < L - 6; dd += 38 + r() * 6) { if (!free(1, dd, 1.2)) { dd -= 30; continue; } take(1, dd, 1.2); const uu = uOf(dd), m = at(uu, 5.95, 'in'); pole(add, m, poles.length % 3 === 1); post(m, 0.22); poles.push({ dd, m, uu }); }
+    const poles = []; for (let dd = 6; dd < L - 6; dd += 38 + r() * 6) { if (!free(1, dd, 1.2)) { dd -= 30; continue; } take(1, dd, 1.2); const uu = uOf(dd), m = at(uu, K.ue + 0.75, 'in'); pole(add, m, poles.length % 3 === 1); post(m, 0.22); poles.push({ dd, m, uu }); }
     const WZ = [-0.85, 0.35, 1.45];
     for (let i = 0; i < poles.length; i++) { const a = poles[i], b = poles[(i + 1) % poles.length], span = ((b.dd - a.dd) % L + L) % L; if (span > 75 || span < 5) continue;
       for (const z of WZ) wire(add, v3(0, 9.86, z).applyMatrix4(a.m), v3(0, 9.86, z).applyMatrix4(b.m), 0.011 * span, 0.018); wire(add, v3(0, 7.45, 0.45).applyMatrix4(a.m), v3(0, 7.45, 0.45).applyMatrix4(b.m), 0.02 * span, 0.045); }
-    for (const p of poles) { const near = s => lots.some(l => l.side === s && Math.abs(wrapd(l.u - p.uu)) * L < l.half - 1); if (near(1) && r() < 0.55) wire(add, v3(0, 9.0, -0.2).applyMatrix4(p.m), K.kn(uOf(p.dd + 2), 8.62, 6.3), 0.25, 0.015); if (near(-1) && r() < 0.35) wire(add, v3(0, 9.45, 1.45).applyMatrix4(p.m), K.kn(p.uu, -8.62, 6.9), 0.55, 0.015); }
+    for (const p of poles) { const near = s => lots.some(l => l.side === s && Math.abs(wrapd(l.u - p.uu)) * L < l.half - 1); if (near(1) && r() < 0.55) wire(add, v3(0, 9.0, -0.2).applyMatrix4(p.m), K.kn(uOf(p.dd + 2), K.Oe + 0.12, 6.3), 0.25, 0.015); if (near(-1) && r() < 0.35) wire(add, v3(0, 9.45, 1.45).applyMatrix4(p.m), K.kn(p.uu, -K.Oe - 0.12, 6.9), 0.55, 0.015); }
     // hydrants, with the curb painted red either side of them
-    for (let dd = 20; dd < L - 10; dd += 70 + r() * 30) { const s = Math.round(dd / 80) % 2 ? 1 : -1; if (!free(s, dd, 5)) continue; take(s, dd, 1); const m = at(uOf(dd), s * 5.85, 'in'); hydrant(add, m); post(m, 0.25); curb(add, uOf(dd), s, 4.5, 'rushCurbRed'); }
+    for (let dd = 20; dd < L - 10; dd += 70 + r() * 30) { const s = Math.round(dd / 80) % 2 ? 1 : -1; if (!free(s, dd, 5)) continue; take(s, dd, 1); park(s, dd, 5); const m = at(uOf(dd), s * (K.ue + 0.55), 'in'); hydrant(add, m); post(m, 0.25); curb(add, uOf(dd), s, 4.5, 'rushCurbRed'); }
     // a bus stop: shelter, sign, red curb, BUS on the road
     for (let dd = 60; dd < L - 60; dd += 7) { const uu = uOf(dd), w = K.Xs(uu).name, s = 1; if (!(w === 'Market Row' || w === 'Weir Quay') || !free(s, dd, 12) || plan().some(j => Math.abs(j.d - dd) < 30)) continue; let lamp = false; for (let i = 0; i < y; i++) if ((i % 2 ? 1 : -1) === s && Math.abs(wrapd((i + 0.5) / y - uu)) * L < 3.5) lamp = true; if (lamp) continue;
-      take(s, dd, 12); shelter(add, at(uu, s * 7.05, 'in'), r); const m = at(uOf(dd + 5), s * 5.9, -s); signpost(add, m, 'bus', 0.5, 0.75, 2.45); post(m, 0.12); curb(add, uOf(dd - 2), s, 9, 'rushCurbRed'); roadText(add, uOf(dd - 14), s, 3.9, 'bustxt', 2.6, 1.0); break; }
+      take(s, dd, 12); park(s, dd - 4, 16); shelter(add, at(uu, s * (K.ue + 2.3), 'in'), r); const m = at(uOf(dd + 5), s * (K.ue + 0.6), -s); signpost(add, m, 'bus', 0.5, 0.75, 2.45); post(m, 0.12); curb(add, uOf(dd - 2), s, 9, 'rushCurbRed'); roadText(add, uOf(dd - 14), s, K.ue - 1.2, 'bustxt', 2.0, 0.8); roadText(add, uOf(dd - 11), s, K.ue - 1.2, 'stoptxt', 2.0, 0.8); bay(add, uOf(dd - 2), s, 26); break; }
     // trees in their pits, along the shopping and terrace streets
-    for (const s of [1, -1]) for (let dd = s > 0 ? 9 : 15; dd < L - 6; dd += 12 + r() * 4) { const uu = uOf(dd), w = K.Xs(uu).name; if (!(w === 'Market Row' || w === 'Stair Terraces') || r() < 0.3 || !free(s, dd, 2)) continue; if (s < 0 && uu > K.Vn[0] && uu < K.Vn[1]) continue; take(s, dd, 1.5); const m = at(uu, s * 6.15, 'in'); tree(add, m, r); post(m, 0.24); }
+    for (const s of [1, -1]) for (let dd = s > 0 ? 9 : 15; dd < L - 6; dd += 12 + r() * 4) { const uu = uOf(dd), w = K.Xs(uu).name; if (!(w === 'Market Row' || w === 'Stair Terraces') || r() < 0.3 || !free(s, dd, 2)) continue; if (s < 0 && uu > K.Vn[0] && uu < K.Vn[1]) continue; take(s, dd, 1.5); const m = at(uu, s * (K.ue + 1.0), 'in'); tree(add, m, r); post(m, 0.24); }
     // signs on posts: speed limit, parking rules
-    for (const s of [1, -1]) { let k = 0; for (let dd = 30 + (s > 0 ? 0 : 20); dd < L - 10; dd += 40 + r() * 25) { if (!free(s, dd, 0.8)) continue; take(s, dd, 0.6); const key = k++ % 5 === 0 ? 'speed' : pickOf(r, ['nopark', 'tow', 'loading', 'clean', 'nopark']), m = at(uOf(dd), s * 5.95, -s); signpost(add, m, key, 0.48, key === 'speed' ? 0.6 : 0.6, 2.35); post(m, 0.1); } }
+    for (const s of [1, -1]) { let k = 0; for (let dd = 30 + (s > 0 ? 0 : 20); dd < L - 10; dd += 40 + r() * 25) { if (!free(s, dd, 0.8)) continue; take(s, dd, 0.6); const key = k++ % 5 === 0 ? 'speed' : pickOf(r, ['nopark', 'tow', 'loading', 'clean', 'nopark']), m = at(uOf(dd), s * (K.ue + 0.75), -s); signpost(add, m, key, 0.48, key === 'speed' ? 0.6 : 0.6, 2.35); post(m, 0.1); } }
     // meters along the Row; boxes, bins and mail at the corners
-    for (const s of [1, -1]) for (let dd = 12; dd < L - 6; dd += 6.5) { const uu = uOf(dd); if (K.Xs(uu).name !== 'Market Row' || r() < 0.55 || !free(s, dd, 0.5)) continue; if (s < 0 && uu > K.Vn[0] && uu < K.Vn[1]) continue; take(s, dd, 0.4); const m = at(uu, s * 5.8, 'in'); meter(add, m); post(m, 0.12); }
-    for (const j of plan()) for (const s of [1, -1]) for (const g of [-1, 1]) { const dd = j.d + g * (j.sides.includes(s) ? 11.5 : 9.5); if (!free(s, dd, 1) || (s < 0 && uOf(dd) > K.Vn[0] && uOf(dd) < K.Vn[1])) continue; take(s, dd, 1); const m = at(uOf(dd), s * 6.0, 'in'), k = r(); if (k < 0.35) news(add, m, r); else if (k < 0.6) bin(add, m); else if (k < 0.8) mailbox(add, m); else rack(add, m); post(m, 0.55); }
+    for (const s of [1, -1]) for (let dd = 12; dd < L - 6; dd += 6.5) { const uu = uOf(dd); if (K.Xs(uu).name !== 'Market Row' || r() < 0.55 || !free(s, dd, 0.5)) continue; if (s < 0 && uu > K.Vn[0] && uu < K.Vn[1]) continue; take(s, dd, 0.4); const m = at(uu, s * (K.ue + 0.6), 'in'); meter(add, m); post(m, 0.12); }
+    for (const j of plan()) for (const s of [1, -1]) for (const g of [-1, 1]) { const dd = j.d + g * (j.sides.includes(s) ? 11.5 : 9.5); if (!free(s, dd, 1) || (s < 0 && uOf(dd) > K.Vn[0] && uOf(dd) < K.Vn[1])) continue; take(s, dd, 1); const m = at(uOf(dd), s * (K.ue + 0.85), 'in'), k = r(); if (k < 0.35) news(add, m, r); else if (k < 0.6) bin(add, m); else if (k < 0.8) mailbox(add, m); else rack(add, m); post(m, 0.55); }
+    // cars parked along the kerb, in the parking lane, where the kerb is free: the engine's own cars (src/rush/engine.js), merged into the street
+    parkCars(e, d, r, (s, dd, h) => !noPark[s].some(([a, b]) => dd + h > a && dd - h < b), uOf);
     // drains at the gutter and manholes in the lanes
-    for (const s of [1, -1]) for (let dd = 10 + (s > 0 ? 0 : 22); dd < L - 5; dd += 44) { const m = at(uOf(dd), s * 4.95, 1, 0.006); add('rushBlack', box(0.95, 0.02, 0.42), m); for (let k = -3; k <= 3; k++) add('prop', box(0.05, 0.022, 0.36, k * 0.12), m); add('prop', box(0.95, 0.07, 0.03, 0, 0.04, s > 0 ? 0 : 0), at(uOf(dd), s * 5.19, 1, 0.04)); }
-    for (let dd = 17; dd < L - 5; dd += 31 + r() * 12) { if (plan().some(j => Math.abs(j.d - dd) < 14)) continue; const m = at(uOf(dd), (r() < 0.5 ? -1 : 1) * (0.9 + r() * 2.6), 1, 0.003); add('rushBlack', cyl(0.38, 0.38, 0.018, 0, 0, 0, 18), m); add('steel', cyl(0.4, 0.4, 0.008, 0, -0.004, 0, 18), m); }
+    for (const s of [1, -1]) for (let dd = 10 + (s > 0 ? 0 : 22); dd < L - 5; dd += 44) { const m = at(uOf(dd), s * (K.ue - 0.25), 1, 0.006); add('rushBlack', box(0.95, 0.02, 0.42), m); for (let k = -3; k <= 3; k++) add('prop', box(0.05, 0.022, 0.36, k * 0.12), m); add('prop', box(0.95, 0.07, 0.03, 0, 0.04, s > 0 ? 0 : 0), at(uOf(dd), s * (K.ue - 0.01), 1, 0.04)); }
+    for (let dd = 17; dd < L - 5; dd += 31 + r() * 12) { if (plan().some(j => Math.abs(j.d - dd) < 14)) continue; const m = at(uOf(dd), (r() < 0.5 ? -1 : 1) * (0.9 + r() * 5.2), 1, 0.003); add('rushBlack', cyl(0.38, 0.38, 0.018, 0, 0, 0, 18), m); add('steel', cyl(0.4, 0.4, 0.008, 0, -0.004, 0, 18), m); }
   } catch (e) { console.warn(e); } }
 function pole(add, m, xfm) { add('rushWood', cyl(0.12, 0.17, 10.6, 0, 5.2, 0, 8), m); add('rushWood', box(0.11, 0.12, 2.7, 0, 9.7, 0.3), m); for (const z of [-0.85, 0.35, 1.45]) { add('rushPaint', cyl(0.045, 0.065, 0.2, 0, 9.86, z, 8), m); } for (const z of [-0.5, 1.1]) add('rushWood', beam(v3(0, 9.0, 0), v3(0, 9.64, z), 0.05), m);
   add('rushWood', box(0.08, 0.1, 1.1, 0, 7.6, 0.25), m); add('rushBlack', box(0.12, 0.12, 0.3, 0, 7.48, 0.45), m); add('steel', box(0.12, 0.2, 0.05, 0, 1.9, 0.17), m);
@@ -200,14 +203,46 @@ function shelter(add, m, r) { for (const [x, z] of [[-2, -0.65], [2, -0.65], [-2
   add('rushBlack', box(0.16, 1.9, 1.3, 2.12, 1.15, -0.05), m); const k = 'ad' + Math.floor(r() * 3); add('rushLit', cardX(k, 1.15, 1.7, 2.205, 1.15, -0.05, 1), m); add('rushLit', cardX(k, 1.15, 1.7, 2.035, 1.15, -0.05, -1), m);
   add('steel', box(2.6, 0.05, 0.42, -0.4, 0.46, -0.42), m); for (const x of [-1.5, 0.7]) add('steel', box(0.05, 0.45, 0.35, x, 0.23, -0.42), m); add('bulb', box(3.6, 0.02, 0.08, 0, 2.32, -0.05), m); post(m, 0.5, -1.4, 0); post(m, 0.5, 0, 0); post(m, 0.5, 1.4, 0); post(m, 0.5, 2.1, 0); }
 
+// a bus bay: the parking lane boxed in yellow, len m long, centred at u
+function bay(add, u, s, len) { const o0 = s * (K.ue - 2.25), o1 = s * (K.ue - 0.15); bar(add, 'rushYellowLine', u, -len / 2, len / 2, o0, o0 + s * 0.15); for (const a of [-len / 2, len / 2 - 0.15]) bar(add, 'rushYellowLine', u, a, a + 0.15, o0, o1); }
+// ---- parked cars: the engine's own car builder (src/rush/engine.js: its three bodies), each car's parts coloured from one strip of colours, so a stretch of them is one draw; tyres made plain, rims left off; a stretch is drawn only near the camera (frame)
+const PARK_PAINT = ['#6f2a26', '#2f4a57', '#b9b2a0', '#3f5546', '#1c1e20', '#8c6a3a', '#5d6266', '#d8d2c2'], PARK_PART = { trim: '#17191a', dark: '#060707', tire: '#0d0e0d', glassUse: '#0b1114', tail: '#5a1a12', head: '#b8b4a8' }, PARK_CELLS = [...PARK_PAINT, ...Object.values(PARK_PART)];
+const cell = c => [(PARK_CELLS.indexOf(c) + 0.5) / PARK_CELLS.length, 0.5], chunks = [];
+let PROTO = null;
+function protos() { if (PROTO) return PROTO; PROTO = []; for (let k = 0; k < 3; k++) { const c = K.kc(K.Ji[k], {}), parts = []; c.group.updateMatrixWorld(true);
+    c.group.traverse(o => { if (!o.isMesh || !o.visible || Array.isArray(o.material) || o.material.transparent || !(o.name === 'paint' || PARK_PART[o.name])) return; let q;
+      if (o.name === 'tire') { const b = o.geometry.clone().applyMatrix4(o.matrixWorld); b.computeBoundingBox(); const B = b.boundingBox, rr_ = (B.max.y - B.min.y) / 2; q = cyl(rr_, rr_, B.max.x - B.min.x, (B.max.x + B.min.x) / 2, (B.max.y + B.min.y) / 2, (B.max.z + B.min.z) / 2, 10, 'x'); b.dispose(); }
+      else { q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) flip(q); }
+      if (q.index) q = q.toNonIndexed(); for (const a of Object.keys(q.attributes)) if (!['position', 'normal'].includes(a)) q.deleteAttribute(a); if (!q.attributes.normal) q.computeVertexNormals(); parts.push([o.name, q]); });
+    c.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); PROTO.push({ ds: K.Ji[k], parts }); }
+  return PROTO; }
+function flip(g) { for (const a of Object.values(g.attributes)) { const n = a.itemSize, A = a.array; for (let i = 0; i < a.count; i += 3) for (let k = 0; k < n; k++) { const t = A[(i + 1) * n + k]; A[(i + 1) * n + k] = A[(i + 2) * n + k]; A[(i + 2) * n + k] = t; } } }
+function parkCars(e, d, r, ok, uOf) { const L = Lm(), P = protos(), off = K.ue - 1.15, wards = ['Market Row', 'Stair Terraces', 'Weir Quay'], CH = 60, bins = new Map();
+  for (const s of [1, -1]) { let dd = 14 + r() * 8, run = 0;
+    while (dd < L - 8) { const ds = P[Math.floor(r() * 3)], len = ds.ds.length, uu = uOf(dd), w = K.Xs(uu).name, quay = s < 0 && uu > K.Vn[0] - 0.01 && uu < K.Vn[1] + 0.01;
+      let bend = 0; for (const e_ of [-len, 0, len]) bend = Math.max(bend, Math.abs(K.Ku(uOf(dd + e_))));
+      if (!wards.includes(w) || quay || bend > 0.012 || !ok(s, dd, len / 2 + 0.6) || (run > 4 && r() < 0.5)) { dd += 6 + r() * 10; run = 0; continue; }
+      if (r() < 0.3) { dd += len + 2 + r() * 6; run = 0; continue; }   // a space
+      const m = at(uu, s * off, s), paint = cell(PARK_PAINT[Math.floor(r() * PARK_PAINT.length)]), list = bins.get(Math.floor(dd / CH)) || bins.set(Math.floor(dd / CH), []).get(Math.floor(dd / CH));
+      for (const [nm, g] of ds.parts) { const q = g.clone().applyMatrix4(m), uv = nm === 'paint' ? paint : cell(PARK_PART[nm]), U = new Float32Array(q.attributes.position.count * 2); for (let i = 0; i < U.length; i += 2) { U[i] = uv[0]; U[i + 1] = uv[1]; } q.setAttribute('uv', new g.attributes.position.constructor(U, 2)); list.push(q); }
+      for (const z of [-len * 0.3, 0, len * 0.3]) post(m, ds.ds.beam * 0.5, 0, z);
+      const p = K.kn(uu, s * off); parked.push({ x: p.x, z: p.z, u: uu, off: s * off, len, beam: ds.ds.beam });
+      dd += len + 0.9 + r() * 1.6; run++; } }
+  const t = K.Di(PARK_CELLS.length * 4, 4, c => PARK_CELLS.forEach((p, i) => { c.fillStyle = p; c.fillRect(i * 4, 0, 4, 4); })); t.generateMipmaps = false; t.minFilter = t.magFilter = 1003;
+  const mat = new K.Se({ map: t, roughness: 0.38, metalness: 0.45, envMapIntensity: 1.3 });
+  for (const list of bins.values()) { const g = K.so(list, false); list.forEach(q => q.dispose()); g.computeBoundingSphere(); const mesh = new K.Wt(g, mat); mesh.name = 'rushParked'; e.add(mesh); chunks.push(mesh); } }
+// each frame: a stretch of parked cars is drawn only within reach of the camera
+const NEAR = 100;
+function frame(p) { for (const m of chunks) { const b = m.geometry.boundingSphere; m.visible = b.center.distanceTo(p) < NEAR + b.radius; } }
+
 // ---- a side street: raised crossing over the mouth, the street itself running off between buildings to a facade, its signs and signals and the barriers that close it
 function junction(add, j) { const L = Lm(), r = rng(j.d * 7 + 1);
-  for (const s of j.sides) { const M0 = K.Ys(j.u, s, 0), M = M0.clone().multiply(new K.Kt().makeRotationZ(Math.atan(-s * K.je(j.u).grade))), A = (k, g) => add(k, g, M), A0 = (k, g) => add(k, g, M0), Z = 36;
-    A('road', top(8, Z + 2.4, 0.008, 2.4)); A('wallDark', box(8, 1.2, Z + 2.4, 0, -0.6, (2.4 - Z) / 2));
-    A('road', uvQ(quad(v3(-4, -0.17, 4.15), v3(4, -0.17, 4.15), v3(4, -0.028, 3.2), v3(-4, -0.028, 3.2)), 8, 1)); A('road', uvQ(quad(v3(-4, -0.028, 3.2), v3(4, -0.028, 3.2), v3(4, 0.008, 2.4), v3(-4, 0.008, 2.4)), 8, 1));
+  for (const s of j.sides) { const P = K.Oe - K.ue, M0 = K.Ys(j.u, s, 0), M = M0.clone().multiply(new K.Kt().makeRotationZ(Math.atan(-s * K.je(j.u).grade))), A = (k, g) => add(k, g, M), A0 = (k, g) => add(k, g, M0), Z = 36;
+    A('road', top(8, Z + P - 0.9, 0.008, P - 0.9)); A('wallDark', box(8, 1.2, Z + P - 0.9, 0, -0.6, (P - 0.9 - Z) / 2));
+    A('road', uvQ(quad(v3(-4, -0.175, P + 0.85), v3(4, -0.175, P + 0.85), v3(4, -0.028, P - 0.1), v3(-4, -0.028, P - 0.1)), 8, 1)); A('road', uvQ(quad(v3(-4, -0.028, P - 0.1), v3(4, -0.028, P - 0.1), v3(4, 0.008, P - 0.9), v3(-4, 0.008, P - 0.9)), 8, 1));
     for (const g of [-1, 1]) { A('walk', top(2.9, Z, 0.165, 0, g * 5.45)); A('kerb', box(0.25, 1.2, Z, g * 4.12, -0.43, -Z / 2)); A('walk', box(2.9, 1.2, Z, g * 5.45, -0.44, -Z / 2)); A('walk', quad(v3(g > 0 ? 4 : -6.9, -0.01, 0.9), v3(g > 0 ? 6.9 : -4, -0.01, 0.9), v3(g > 0 ? 6.9 : -4, 0.165, 0), v3(g > 0 ? 4 : -6.9, 0.165, 0)));
       A('rushSign', flat('tactile', 1.2, 0.6, g * 5.4, 0.012, 0.6)); }
-    for (let x = -3.5; x <= 3.5; x += 1) A('rushPaint', flat(null, 0.5, 2.0, x, 0.012, 1.3)); A('rushPaint', flat(null, 4, 0.4, -2, 0.012, -2.4)); A('rushPaintTex', flatR('stoptxt', 2.6, 1.0, -2, 0.012, -4.2));
+    for (let x = -3.5; x <= 3.5; x += 1) A('rushPaint', flat(null, 0.5, 2.0, x, 0.012, P * 0.4)); A('rushPaint', flat(null, 4, 0.4, -2, 0.012, -2.4)); A('rushPaintTex', flatR('stoptxt', 2.6, 1.0, -2, 0.012, -4.2));
     for (const x of [-0.1, 0.1]) A('rushYellowLine', flat(null, 0.1, Z - 4, x, 0.011, -2.6 - (Z - 4) / 2));
     // barriers closing it
     for (const x of [-2.4, 0, 2.4]) { for (const g of [-1, 1]) for (const z of [-1.55, -1.25]) A('rushPaint', beam(v3(x + g * 0.95, 0, z), v3(x + g * 0.95, 1.05, -1.4), 0.05)); A('rushSign', card('stripes', 2.2, 0.25, x, 0.95, -1.36)); A('rushSign', cardB('stripes', 2.2, 0.25, x, 0.95, -1.44)); A('rushSign', card('stripes', 2.2, 0.25, x, 0.55, -1.36)); A('rushLensA', cyl(0.07, 0.07, 0.12, x + 0.8, 1.17, -1.4, 10)); }
@@ -224,16 +259,16 @@ function junction(add, j) { const L = Lm(), r = rng(j.d * 7 + 1);
     if (!j.sig) { const Ms = spin(M, Math.PI); add('steel', box(0.05, 2.2, 0.05, 4.7, 1.1, -0.6), Ms); add('steel', cyl(0.38, 0.38, 0.012, 4.7, 2.2, -0.62, 8, 'z'), Ms); add('rushSign', card('stop', 0.75, 0.75, 4.7, 2.2, -0.608), Ms); post(M, 0.1, -4.7, 0.6); }
   }
   // the crossing over the road, and the signals
-  if (j.sig) { for (const x of [-5.3, 5.3]) for (let o = -4.6; o <= 4.61; o += 1.15) bar(add, 'rushPaint', j.u, x - 1.2, x + 1.2, o - 0.28, o + 0.28);
-    for (const dir of [1, -1]) { bar(add, 'rushPaint', j.u, -dir * 7.4, -dir * 7.85, dir * 0.15, dir * 5.0); const up_ = j.u + dir * 7.7 / L, Mp = at(up_, dir * 6.0, 'in'), Mh = at(up_, dir * 2.6, -dir, 5.0), Mq = at(up_, dir * 6.0, -dir, 3.0);
-      add('rushBlack', cyl(0.12, 0.16, 6.3, 0, 3.15, 0, 10), Mp); add('rushBlack', box(0.13, 0.13, 5.6, 0, 6.0, 2.75), Mp); add('rushBlack', beam(v3(0, 4.9, 0), v3(0, 5.95, 2.2), 0.07), Mp); add('rushBlack', cyl(0.3, 0.3, 0.3, 0, 0.15, 0, 10), Mp); post(Mp, 0.22);
-      head(add, Mh, 'rushLensG', 2, 0); head(add, Mq, 'rushLensG', 2, 0.24); add('rushBlack', box(0.04, 0.5, 0.04, 0, 0.95, 0), Mh);
-      plate(add, at(up_, dir * 4.3, -dir, 5.65), 'blade:' + j.name, 2.0, 0.38, 0, 0, 0);
-      const Mw = at(up_, dir * 6.0, 'in', 2.7); add('rushBlack', box(0.34, 0.34, 0.22, 0, 0, 0.26), Mw); add('rushLensA', box(0.2, 0.2, 0.02, 0, 0, 0.38), Mw);
-      if (j.sides.includes(dir)) head(add, at(up_, dir * 6.0, 'out', 3.0), 'rushLensR', 0, 0.24);
-      const ua = j.u - dir * 58 / L, Ma = at(ua, dir * 5.95, -dir); signpost(add, Ma, 'sigahead', 0.7, 0.7, 2.3); post(Ma, 0.1);
-      const Mn = at(j.u - dir * 8.6 / L, dir * 5.95, -dir); signpost(add, Mn, 'noturn', 0.4, 0.5, 2.3); post(Mn, 0.1); } }
-  else for (const dir of [1, -1]) { const ua = j.u - dir * 45 / L, Ma = at(ua, dir * 5.95, -dir); signpost(add, Ma, 'ped', 0.7, 0.7, 2.3); post(Ma, 0.1); } }
+  if (j.sig) { const W = K.ue, arm = W + 0.8 - 1.2; for (const x of [-5.3, 5.3]) for (let o = -(W - 0.7); o <= W - 0.69; o += (2 * W - 1.4) / Math.round((2 * W - 1.4) / 1.15)) bar(add, 'rushPaint', j.u, x - 1.2, x + 1.2, o - 0.28, o + 0.28);
+    for (const dir of [1, -1]) { bar(add, 'rushPaint', j.u, -dir * 7.4, -dir * 7.85, dir * 0.3, dir * (W - 0.2)); const up_ = j.u + dir * 7.7 / L, Mp = at(up_, dir * (W + 0.8), 'in'), Mq = at(up_, dir * (W + 0.8), -dir, 3.0);
+      add('rushBlack', cyl(0.12, 0.16, 6.3, 0, 3.15, 0, 10), Mp); add('rushBlack', box(0.13, 0.13, arm + 0.3, 0, 6.0, (arm + 0.3) / 2), Mp); add('rushBlack', beam(v3(0, 4.7, 0), v3(0, 5.95, 3.2), 0.07), Mp); add('rushBlack', cyl(0.3, 0.3, 0.3, 0, 0.15, 0, 10), Mp); post(Mp, 0.22);
+      for (const o of [5.25, 1.75]) { const Mh = at(up_, dir * o, -dir, 5.0); head(add, Mh, 'rushLensG', 2, 0); add('rushBlack', box(0.04, 0.5, 0.04, 0, 0.95, 0), Mh); } head(add, Mq, 'rushLensG', 2, 0.24);
+      plate(add, at(up_, dir * 3.5, -dir, 5.65), 'blade:' + j.name, 2.0, 0.38, 0, 0, 0);
+      const Mw = at(up_, dir * (W + 0.8), 'in', 2.7); add('rushBlack', box(0.34, 0.34, 0.22, 0, 0, 0.26), Mw); add('rushLensA', box(0.2, 0.2, 0.02, 0, 0, 0.38), Mw);
+      if (j.sides.includes(dir)) head(add, at(up_, dir * (W + 0.8), 'out', 3.0), 'rushLensR', 0, 0.24);
+      const ua = j.u - dir * 58 / L, Ma = at(ua, dir * (W + 0.75), -dir); signpost(add, Ma, 'sigahead', 0.7, 0.7, 2.3); post(Ma, 0.1);
+      const Mn = at(j.u - dir * 8.6 / L, dir * (W + 0.75), -dir); signpost(add, Mn, 'noturn', 0.4, 0.5, 2.3); post(Mn, 0.1); } }
+  else for (const dir of [1, -1]) { const ua = j.u - dir * 45 / L, Ma = at(ua, dir * (K.ue + 0.75), -dir); signpost(add, Ma, 'ped', 0.7, 0.7, 2.3); post(Ma, 0.1); } }
 // a signal head facing +z, pushed out by dz; lens which (0 red, 1 amber, 2 green) lit
 function head(add, m, lit, which, dz) { add('rushYellow', box(0.36, 1.02, 0.26, 0, 0.2, dz), m); add('rushBlack', box(0.62, 1.28, 0.02, 0, 0.2, dz - 0.14), m); [0.53, 0.2, -0.13].forEach((y, i) => { add(i === which ? lit : 'rushLensOff', cyl(0.11, 0.11, 0.03, 0, y, dz + 0.14, 14, 'z'), m); add('rushBlack', box(0.28, 0.02, 0.2, 0, y + 0.13, dz + 0.23), m); }); }
 // a level top face, w across and len long, from z0 back (toward -z), at height h, centred at x; its texture in metres
@@ -250,4 +285,4 @@ function mats(d) { if (d.rushSign) return; const [a, g] = SHEETS; A1 = paint(a, 
     rushLensG: B(0.35, 2.6, 1.25), rushLensR: B(2.8, 0.25, 0.12), rushLensA: B(2.6, 1.15, 0.12), rushLensOff: S('#161616', 0.3, 0.3) }); }
 let SHEETS = null;
 function init() { if (!K) { K = window.RUSH.kit(); SHEETS = layout(); } }
-export function install(R) { Object.assign(R, { gap, body, shop, door, street, posts, lots, junctions: () => J || [] }); }
+export function install(R) { Object.assign(R, { gap, body, shop, door, street, frame, posts, lots, parked, parkedChunks: chunks, junctions: () => J || [] }); }

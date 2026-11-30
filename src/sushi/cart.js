@@ -189,22 +189,26 @@ export function buildCart(scene, city) {
     new Prop(ng, { name: 'maneki-neko', col: { t: 'box', hx: 0.045, hy: 0.07, hz: 0.04 }, mass: 0.4, radius: 0.06, fragile: 0xf2eee6, mat: 'ceramic' }).pick = true;
   }
 
+  // a bonsai at the ledge's end (owner, 30 Nov 2026: "add bonsai tree too"): THE MARKET's own (src/146v-plants.js PLANTS.bonsai, full grown): a twisted trunk in a red-brown glazed pot, pads of leaves
+  { const g = new THREE.Group(), bark = mat({ color: 0x5a4030, roughness: 0.95 }), leaf = mat({ color: 0x5a8a3a, roughness: 0.85 }), pot = mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.1, 28), mat({ color: 0x8a3a2a, roughness: 0.25, metalness: 0.1 }), 0, 0.05, 0, g); pot.scale.z = 0.7;
+    const soil = mesh(new THREE.CircleGeometry(0.19, 24), mat({ color: 0x3a2a20, roughness: 1 }), 0, 0.101, 0, g); soil.rotation.x = -Math.PI / 2; soil.scale.y = 0.7;
+    const pts = [[0, 0.1, 0], [0.03, 0.18, 0], [-0.02, 0.26, 0.01], [0.04, 0.34, 0]].map((q) => new THREE.Vector3(q[0], 0.1 + (q[1] - 0.1) * 1.6, q[2])), top = pts[3]; mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.03, 8), bark, 0, 0, 0, g);
+    for (let i = 0; i < 6; i++) { const a = i * 2.3, d = 0.06 + 0.05 * (i % 2), q = mesh(new THREE.SphereGeometry(0.1, 16, 10), leaf, top.x + Math.cos(a) * d, top.y - 0.02 + (i % 3) * 0.03, top.z + Math.sin(a) * d * 0.7, g); q.scale.set(1.3, 0.55, 1); }
+    g.scale.setScalar(0.78); g.position.set(-1.06, 1.0, -0.73); g.rotation.y = 0.5; g.traverse((o) => { o.userData.nopick = true; }); cart.add(g); }
   { const bk = new THREE.Group(); cart.add(bk);
-    box(1.36, 0.86, 0.34, wood, 0, 0.43, 1.62, bk); rbox(1.4, 0.03, 0.38, woodTop, 0, 0.885, 1.62, bk); surf(-0.7, 0.7, 1.43, 1.81, 0.9);
-    for (const dx of [-0.34, 0.34]) { box(0.6, 0.7, 0.02, woodDark, dx, 0.44, 1.445, bk); cyl(0.012, 0.012, 0.03, steel, dx + (dx < 0 ? 0.22 : -0.22), 0.5, 1.43, bk, 8).rotation.x = Math.PI / 2; }
-    for (let i = 0; i < 5; i++) { const b = new Bowl(); const o = b.obj; b.remove(); o.userData.item = null; o.position.set(-0.2, 0.9 + i * 0.022, 1.64); o.rotation.y = i * 1.3; bk.add(o); }
-    rbox(1.4, 0.03, 0.22, woodTop, 0, 1.62, 1.72, bk); for (const sx of [-0.66, 0.66]) box(0.03, 0.74, 0.2, woodDark, sx, 1.26, 1.72, bk);
+    box(2.2, 0.86, 0.44, wood, 0, 0.43, 1.6, bk); rbox(2.24, 0.03, 0.48, woodTop, 0, 0.885, 1.6, bk); surf(-1.1, 1.1, 1.37, 1.83, 0.9);   // the back counter, the cart's whole width (owner, 30 Nov 2026: "make food cart bigger so you can fit register"); the koi tank stands behind it (tank.js)
+    for (const dx of [-0.81, -0.27, 0.27, 0.81]) { box(0.5, 0.7, 0.02, woodDark, dx, 0.44, 1.375, bk); cyl(0.012, 0.012, 0.03, steel, dx + (dx < 0 ? 0.19 : -0.19), 0.5, 1.36, bk, 8).rotation.x = Math.PI / 2; }
+    for (let i = 0; i < 5; i++) { const b = new Bowl(); const o = b.obj; b.remove(); o.userData.item = null; o.position.set(-0.42, 0.9 + i * 0.022, 1.55); o.rotation.y = i * 1.3; bk.add(o); }
     bk.traverse((o) => { o.userData.nopick = true; }); }
-  surf(-0.7, 0.7, 1.61, 1.83, 1.635);
-  { // what stands on the back counter and its shelf: a rice tub, the stock kettle that tops the pots up, jars of tare for the crocks, a rag
-    const tg = new THREE.Group(); tg.position.set(-0.45, 0.9, 1.64); cyl(0.13, 0.12, 0.2, mat({ color: 0xe8e4d8, roughness: 0.35 }), 0, 0.1, 0, tg, 20); cyl(0.125, 0.13, 0.05, mat({ color: 0x8a1c1c, roughness: 0.4 }), 0, 0.225, 0, tg, 20); cyl(0.02, 0.02, 0.03, black, 0, 0.26, 0, tg, 8);
+  { // what stands on the back counter: a rice tub, the stock kettle that tops the pots up, jars of tare for the crocks, a rag
+    const tg = new THREE.Group(); tg.position.set(-0.76, 0.9, 1.55); cyl(0.13, 0.12, 0.2, mat({ color: 0xe8e4d8, roughness: 0.35 }), 0, 0.1, 0, tg, 20); cyl(0.125, 0.13, 0.05, mat({ color: 0x8a1c1c, roughness: 0.4 }), 0, 0.225, 0, tg, 20); cyl(0.02, 0.02, 0.03, black, 0, 0.26, 0, tg, 8);
     new Prop(tg, { name: 'rice tub', col: { t: 'cyl', hh: 0.125, r: 0.13 }, mass: 3, radius: 0.13 });
-    const kg = new THREE.Group(); kg.position.set(0.5, 0.9, 1.66); cyl(0.09, 0.11, 0.17, steel, 0, 0.085, 0, kg, 16); const sp = cyl(0.012, 0.02, 0.12, steel, 0.1, 0.12, 0, kg, 8); sp.rotation.z = -0.9; mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 14, Math.PI), black, 0, 0.18, 0, kg);
+    const kg = new THREE.Group(); kg.position.set(0.66, 0.9, 1.52); cyl(0.09, 0.11, 0.17, steel, 0, 0.085, 0, kg, 16); const sp = cyl(0.012, 0.02, 0.12, steel, 0.1, 0.12, 0, kg, 8); sp.rotation.z = -0.9; mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 14, Math.PI), black, 0, 0.18, 0, kg);
     C.kettle = new Prop(kg, { name: 'stock kettle', col: { t: 'cyl', hh: 0.09, r: 0.11 }, mass: 2.5, radius: 0.11, top: 0.15, pour: { color: 0xc9a868, pay: { kind: 'stock', type: 'stock', heat: 0.6 }, r: 0.007, rate: 2.2, lip: 0.14, can: (q) => C.stock.kettle > 0 && ((C.stock.kettle -= q * 0.03), true) } });
-    Object.keys(TARE).forEach((k, i) => { const g = new THREE.Group(); g.position.set(-0.56 + i * 0.16, 1.635, 1.72); mesh(jarGeo(0.04, 0.15), mat({ color: TARE[k].color, transparent: true, opacity: 0.92 }), 0, 0, 0, g); cyl(0.03, 0.03, 0.02, black, 0, 0.16, 0, g, 10);
+    Object.keys(TARE).forEach((k, i) => { const g = new THREE.Group(); g.position.set(-1.02 + i * 0.13, 0.9, 1.77); mesh(jarGeo(0.04, 0.15), mat({ color: TARE[k].color, transparent: true, opacity: 0.92 }), 0, 0, 0, g); cyl(0.03, 0.03, 0.02, black, 0, 0.16, 0, g, 10);
       const lb = mesh(new THREE.PlaneGeometry(0.06, 0.04), new THREE.MeshBasicMaterial({ map: T.labelTex([TARE[k].label], { w: 256, h: 120, fs: 56 }), color: 0xbbbbbb }), 0, 0.08, 0.041, g); lb.castShadow = false; g.rotation.y = Math.PI;
       new Prop(g, { name: `${TARE[k].label.toLowerCase()} tare jar`, col: { t: 'cyl', hh: 0.085, r: 0.041 }, mass: 0.9, radius: 0.05, top: 0.17, fragile: TARE[k].color, pour: { color: TARE[k].color, pay: { kind: 'tare', type: k, heat: 1 }, r: 0.004, rate: 1.1, can: (q) => C.stock.jar[k] > 0 && ((C.stock.jar[k] -= q * 0.25), true) } }); });
-    for (let i = 3; i < 9; i++) { const hh = 0.07 + (i % 3) * 0.02, col = [0x5a2a0c, 0xb8c8c0, 0x8a5a14, 0x2a3a24][i % 4], g = new THREE.Group(); g.position.set(-0.56 + i * 0.14, 1.635, 1.72); mesh(jarGeo(0.045, hh * 2), mat({ color: col }), 0, 0, 0, g); cyl(0.034, 0.034, 0.016, i % 2 ? black : mat({ color: 0xb8b0a0 }), 0, hh * 2 + 0.008, 0, g, 12); new Prop(g, { name: 'jar', col: { t: 'cyl', hh, r: 0.046 }, mass: 0.7, radius: 0.05, fragile: col }); }
+    for (let i = 3; i < 9; i++) { const hh = 0.07 + (i % 3) * 0.02, col = [0x5a2a0c, 0xb8c8c0, 0x8a5a14, 0x2a3a24][i % 4], g = new THREE.Group(); g.position.set(-0.98 + i * 0.1, 0.9, 1.77); mesh(jarGeo(0.045, hh * 2), mat({ color: col }), 0, 0, 0, g); cyl(0.034, 0.034, 0.016, i % 2 ? black : mat({ color: 0xb8b0a0 }), 0, hh * 2 + 0.008, 0, g, 12); new Prop(g, { name: 'jar', col: { t: 'cyl', hh, r: 0.046 }, mass: 0.7, radius: 0.05, fragile: col }); }
     C.rag = new Rag(0.72, 0.935, -0.42);
   }
 

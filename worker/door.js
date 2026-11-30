@@ -146,6 +146,7 @@ export default {
     // STATION (src/station/): the space station simulator, its own page at /station, to anyone with the link; its star catalogue under /station-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/station") return page(env, url, "/station", request, "no-cache");
     if (p === "/station/") return Response.redirect(url.origin + "/station" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/station/manual") return page(env, url, "/station-manual", request, "no-cache");
     // SWIVEL (src/turret/): a gunship's ball turret for a headset or a screen, its own page at /turret (also /swivel), to anyone with the link; its models and sounds under /turret-assets/
     if ((request.method === "GET" || request.method === "HEAD") && (p === "/turret" || p === "/swivel")) return page(env, url, "/turret", request, "no-cache");
     if (p === "/turret/" || p === "/swivel/") return Response.redirect(url.origin + "/turret" + url.search, 301);

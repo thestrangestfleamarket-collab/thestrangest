@@ -35,9 +35,9 @@ const settings = Object.assign({
 if (params.get('name')) settings.name = params.get('name').slice(0, 20);
 const save = () => store.set(KEY, JSON.stringify(settings));
 const QUALITY = {
-  low: { pr: 0.75, shadows: false, shadowSize: 1024, terrainSeg: 140, propScale: 0.5, fb: 0.8, fov: 1, grass: 16000, trees: 5, treeKinds: 2, farTrees: 200, mist: 8, fireflies: 60, bloom: false, lamps: 0 },
-  medium: { pr: 1, shadows: true, shadowSize: 1024, terrainSeg: 200, propScale: 0.8, fb: 1.0, fov: 0.8, grass: 50000, trees: 9, treeKinds: 3, farTrees: 500, mist: 18, fireflies: 120, bloom: false, lamps: 1 },
-  high: { pr: 1.5, shadows: true, shadowSize: 2048, terrainSeg: 300, propScale: 1, fb: 1.2, fov: 0.4, grass: 140000, trees: 14, treeKinds: 5, farTrees: 1100, mist: 34, fireflies: 220, bloom: true, lamps: 3 },
+  low: { pr: 0.75, shadows: false, shadowSize: 1024, terrainSeg: 140, propScale: 0.5, fb: 0.8, fov: 1, scan: 0.1, grass: 9000, trees: 5, treeKinds: 2, farTrees: 200, mist: 8, fireflies: 60, bloom: false, lamps: 0, treeLOD: 0.3, koi: 8 },
+  medium: { pr: 1, shadows: true, shadowSize: 1024, terrainSeg: 200, propScale: 0.8, fb: 1.0, fov: 0.8, scan: 0.25, grass: 36000, trees: 9, treeKinds: 3, farTrees: 500, mist: 18, fireflies: 120, bloom: false, lamps: 1, treeLOD: 0.55, koi: 12 },
+  high: { pr: 1.5, shadows: true, shadowSize: 2048, terrainSeg: 300, propScale: 1, fb: 1.2, fov: 0.4, scan: 0.6, grass: 110000, trees: 14, treeKinds: 5, farTrees: 1100, mist: 34, fireflies: 220, bloom: true, lamps: 3, treeLOD: 1, koi: 16 },
 };
 const Q = () => QUALITY[settings.quality] || QUALITY.high;
 
@@ -46,7 +46,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, power
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q().pr));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;   // the shadows are redrawn only when something that casts one moves (the loop)
 renderer.xr.enabled = true;
 renderer.xr.setFramebufferScaleFactor(Q().fb);
 try { renderer.xr.setFoveation(Q().fov); } catch { }
@@ -154,7 +154,7 @@ function updateHud() {
   if (h && game.phase !== 'menu') {
     const c = COURSES[game.course];
     const tot = total('me');
-    html = `<span class="dim">${c.name}</span><br><b>Hole ${h.index + 1}</b> · ${h.name}<br>Par ${h.par} · Strokes <b>${game.strokes}</b>${game.holes.length > 1 ? `<br><span class="dim">Total ${tot.s} (${tot.d >= 0 ? '+' : ''}${tot.d})</span>` : ''}<span class="dim">${net.connected ? ' · Room ' + net.room + ' · ' + (net.peers.size + 1) + ' players' : ''}</span>`;
+    html = `<span class="dim">${c.name}</span><br><b>Hole ${h.index + 1} of ${game.holes.length}</b> · ${h.name}<br>Par ${h.par} · Strokes <b>${game.strokes}</b>${game.holes.length > 1 ? `<br><span class="dim">Total ${tot.s} (${tot.d >= 0 ? '+' : ''}${tot.d})</span>` : ''}<span class="dim">${net.connected ? ' · Room ' + net.room + ' · ' + (net.peers.size + 1) + ' players' : ''}</span>`;
     wrist = `${h.index + 1}|${h.par}|${game.strokes}|${tot.d}`;
   }
   const key = html + game.phase + ball.atRest + charging + tried;
@@ -181,7 +181,7 @@ function loadCourse(i, holeIdx = 0, keepScores = false) {
   game.course = i;
   game.courseGroup = new THREE.Group(); scene.add(game.courseGroup);
   game.holes = def.holes.map((h, k) => { const b = buildHole(h, k, mats); game.courseGroup.add(b.group); return b; });
-  game.env = buildEnvironment(def.env, renderer, scene, game.holes, mats, Q(), assets);
+  game.env = buildEnvironment(def.env, renderer, scene, game.holes, mats, Q(), assets.at(Q().scan ?? 1));
   panel.accent = '#' + new THREE.Color(def.env.lanterns || def.env.flag).getHexString();
   audio.setAmbience(def.env.kind); audio.water(game.env.sounds);
   if (game.env.deer) game.env.deer.onKnock = (p) => audio.clack(p);
@@ -201,7 +201,8 @@ function gotoHole(i) {
   orbit.yaw = Math.atan2(-h.teeDir.x, -h.teeDir.z); orbit.pitch = 0.42; orbit.dist = 3.4;
   camTarget.set(ball.x, ball.y, ball.z);
   if (renderer.xr.isPresenting) teleportToBall();
-  if (game.phase === 'play' && renderer.xr.isPresenting) toast(`${h.name} · Par ${h.par}`);
+  if (game.phase === 'play' && (renderer.xr.isPresenting || i > 0)) toast(`Hole ${i + 1} · ${h.name} · Par ${h.par}`);
+  shadowT = 9;
   sendScore();
 }
 function startCourse(i, fromNet = false) {
@@ -224,9 +225,9 @@ function finishCourse() {
   const k = 'halcyon-best-' + game.course, best = +store.get(k) || 0;
   if (!best || t.s < best) store.set(k, t.s);
   sendScore(); audio.result(-1, true);
-  const h = game.holes[game.holes.length - 1], n = game.scores.get('me').s[game.holes.length - 1], nb = +store.get(k);
-  $('rTitle').textContent = scoreName(n - h.par, n);
-  $('rLine').textContent = `${n} stroke${n === 1 ? '' : 's'} on ${h.name}, par ${h.par}.` + (nb ? ` Your best: ${nb}.` : '');
+  const nb = +store.get(k), sc = game.scores.get('me').s;
+  $('rTitle').textContent = t.d < 0 ? `${-t.d} under par` : t.d === 0 ? 'Level par' : `${t.d} over par`;
+  $('rLine').textContent = game.holes.map((h, i) => `${h.name} ${sc[i]}`).join(' · ') + ` — ${t.s} strokes, par ${t.s - t.d}.` + (nb ? ` Your best: ${nb}.` : '');
   openMenu('score');
 }
 
@@ -275,7 +276,7 @@ function syncUi() {
   for (const b of document.querySelectorAll('.seg[data-v]')) b.setAttribute('aria-pressed', String(+b.dataset.v === settings.master));
   hudKey = '';
 }
-let placePanel = true, tried = false;
+let placePanel = true, tried = false, shadowT = 9;
 const cyc = (key, list) => { settings[key] = list[(list.indexOf(settings[key]) + 1) % list.length]; save(); applySettings(key); };
 function applySettings(key) {
   Object.assign(audio.vol, { master: settings.master, ambience: settings.ambience, music: settings.music }); audio.applyVolumes();
@@ -770,7 +771,7 @@ function physics(dt) {
   ballMesh.position.set(ball.x, ball.y, ball.z);
 
   if (ball.holed && game.phase === 'play') { audio.cupDrop(); finishHole(Math.max(1, game.strokes)); return; }
-  if (game.phase === 'holed' && (game.holedT += dt) > 2.4 && game.holeIdx === game.holes.length - 1) { nextHole(); return; }   // the last hole's card follows on its own
+  if (game.phase === 'holed' && (game.holedT += dt) > 2.4) { nextHole(); return; }   // the next hole, or the card after the last, follows on its own
   if (game.phase !== 'play') return;
   // out of bounds
   const wet = game.env.waterAt(ball.x, ball.z), floor = Math.max(game.env.terrainH(ball.x, ball.z), wet);
@@ -837,6 +838,7 @@ const startLoop = () => renderer.setAnimationLoop(() => {
   updateHud();
   if (game.menu && xr && panel.dirty) drawMenu();
   govern(nowMs / 1000, xr);
+  if ((shadowT += dt) > (game.moving || xr ? 0.03 : 0.6)) { shadowT = 0; renderer.shadowMap.needsUpdate = true; }
   if (xr || !Q().bloom) renderer.render(scene, camera); else post.render(dt);
 });
 
@@ -860,4 +862,4 @@ game.phase = 'menu'; syncUi();
 startLoop();
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 700);
 if (MP && params.get('room')) { settings.room = clamp(parseInt(params.get('room')) || 1, 1, 99); net.join(String(settings.room), settings.name, '#' + new THREE.Color(BALLS[settings.ball][1]).getHexString()); }
-window.__game = { game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };
+window.__game = { scene, game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };

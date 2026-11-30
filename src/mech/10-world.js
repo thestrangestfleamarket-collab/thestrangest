@@ -383,17 +383,17 @@ function mwStream(fx, fz, rad, budget) {
   for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
     if (i < -1 || j < -1 || i > MW.NC || j > MW.NC) continue;
     const d = Math.hypot(-w.W + (i + .5) * CH - fx, -w.W + (j + .5) * CH - fz); if (d > rad + CH * .75) continue;
-    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (!c.shown) { c.shown = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
+    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (c.mesh.frustumCulled === XR.on) c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); if (!c.shown) { c.shown = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
   }
   want.sort((a, b) => a[0] - b[0]); let left = want.length;
   const t0 = performance.now();
-  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 14 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
+  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 9 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
   if (w.tick % 20 === 0) {
     w.shown.length = 0;
     for (const c of w.chunks.values()) {
       if (c.used === w.tick) { w.shown.push(c); continue; }
       if (c.shown) { c.shown = false; w.group.remove(c.mesh); for (const f of c.flames) removeFlame(f); c.flames.length = 0; }
-      if (w.chunks.size > 420 && w.tick - c.used > 600) { c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.delete(c.key); }
+      if (w.chunks.size > 900 && w.tick - c.used > 600) { c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.delete(c.key); }
     }
     const src = []; for (const c of w.shown) for (const e of c.pl.env) src.push(e); src.sort((a, b) => dist2(a.x, a.z, fx, fz) - dist2(b.x, b.z, fx, fz)); LT.envSrc = src.slice(0, 3); LT.envK = 1;
   }

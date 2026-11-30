@@ -126,9 +126,10 @@ function step(dt) {
   if (me && me.alive && UIN.ax !== undefined && !G.over) { const y = mwGround(UIN.ax, UIN.az) + .12, ok = me.shut <= 0, r = 2.2 + .25 * Math.sin(G.t * 6); FX.add.push(UIN.ax, y, UIN.az, r, r, G.t, 0, ok ? 2.4 : 2.6, ok ? 1.5 : .3, ok ? .5 : .2, .9, 4, 0, .62, 1); FX.add.push(UIN.ax, y + .1, UIN.az, .5, .5, 0, 0, 2.6, 1.8, .8, .9, 0, 0, 0, 0); }
   updateDebris(dt, mwGround, () => {}); mwFalls(dt);
   const F = G.focus;
-  if (XR.on) { MW.uClip.value.set(F.x, F.z, XR.clipR); G.viewR = XR.clipR; G.far = XR.clipR + 6; MW.uWx.value.set(F.x, F.z, XR.clipR); }
+  if (XR.on) { MW.uClip.value.set(F.x, F.z, XR.clipR); G.viewR = XR.clipR; G.far = XR.clipR + 6; MW.uWx.value.set(F.x, F.z, Math.min(XR.clipR, 40)); }
   else { MW.uClip.value.z = 0; MW.uWx.value.set(F.x, F.z, 36); }
-  G.left = mwStream(F.x, F.z, G.viewR + 4, G.left > 30 ? 6 : 2);
+  if (me && Math.hypot(me.x - F.x, me.z - F.z) > 30) { F.x = me.x; F.z = me.z; F.y = me.y; CAM.x = F.x; CAM.z = F.z; }
+  mwStream(F.x, F.z, 14, 999); G.left = mwStream(F.x, F.z, G.viewR + 4, 40);
   CAM.yaw = damp(CAM.yaw, CAM.yawT, 7, dt); CAM.zoom = damp(CAM.zoom, CAM.zoomT, 6, dt);
   const la = me && me.alive && UIN.ax !== undefined && !UIN.touch ? .16 : 0; CAM.x = damp(CAM.x, F.x + (la ? (UIN.ax - F.x) * la : 0), 5, dt); CAM.z = damp(CAM.z, F.z + (la ? (UIN.az - F.z) * la : 0), 5, dt); CAM.y = F.y;
   updateLand(dt); updateLights(dt, G.t, F.x, F.z);

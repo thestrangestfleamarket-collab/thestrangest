@@ -88,6 +88,7 @@ jobs:
           k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
+          k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
           k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
@@ -396,6 +397,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' ionfall')
         run: node tests/ionfall.cjs dist/ionfall.html
+      - name: Ember Bowl (football on Cinderwatch's engine at /bowl; a play called, snapped and played out on a screen, then in an emulated Quest 3, in VR and in passthrough, a table and then life size on the grass)
+        timeout-minutes: 12
+        if: contains(steps.f.outputs.run, ' bowl')
+        run: node tests/bowl.cjs dist/bowl.html
       - name: Living Room Grand Prix (the toy-car race at /race; a whole race on a screen, then an emulated Quest 3 in passthrough)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' race')

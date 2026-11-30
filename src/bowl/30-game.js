@@ -46,7 +46,7 @@ function tabFix() { const ok = sim.poss === G.user ? ['RUN', 'SHORT', 'DEEP', 'K
 function playList() { return (sim.poss === G.user ? FB.OFFENSE : FB.DEFENSE).map((p, i) => [p, i]).filter(([p]) => p.cat === G.tab); }
 // what the buttons do at each moment of a play: a snaps, jukes, dives; b the other play, a spin, the next defender; x dives or hits; y jumps
 function gameInput() {
-  const b = G.btn, P = {}; for (const n in b) if (b[n] && !G.was[n]) P[n] = true; G.was = Object.assign({}, b);
+  const b = G.btn, P = {}; for (const n in b) if (b[n] && !G.was[n]) P[n] = true; for (const n in G.tapped || {}) P[n] = true; G.tapped = {}; G.was = Object.assign({}, b);   // a key tapped between two frames still counts
   if (P.menu) G.menu = !G.menu; if (G.menu) return;
   const off = sim.poss === G.user, ph = sim.phase, me = sim.ctl >= 0 ? sim.P[sim.ctl] : null, car = me && me.id === sim.carrier, canPass = off && sim.canThrow() && sim.ctl === sim.qb;
   sim.in.x = G.pad.x; sim.in.z = G.pad.z; sim.in.sprint = !!G.pad.sprint;

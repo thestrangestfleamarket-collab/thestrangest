@@ -4,7 +4,7 @@ const KEYMAP = { Space: 'a', KeyE: 'b', KeyQ: 'x', KeyR: 'y', KeyF: 's', Tab: 't
 UI.init = () => {
   const hud = document.getElementById('hud'); UI.ctx = hud.getContext('2d');
   const xy = (e) => [e.clientX * (R.dpr || 1), e.clientY * (R.dpr || 1)];
-  addEventListener('keydown', (e) => { if (KEYMAP[e.code] || /^Arrow/.test(e.code)) e.preventDefault(); KEYS.add(e.code); if (KEYMAP[e.code]) G.btn[KEYMAP[e.code]] = true; if (e.code === 'KeyP') G.paused = !G.paused; if (e.code === 'KeyN' && sim.phase === 'over') newGame(); wake(); UI.pad(); });
+  addEventListener('keydown', (e) => { if (KEYMAP[e.code] || /^Arrow/.test(e.code)) e.preventDefault(); KEYS.add(e.code); if (KEYMAP[e.code]) { G.btn[KEYMAP[e.code]] = true; if (!e.repeat) (G.tapped ||= {})[KEYMAP[e.code]] = true; } if (e.code === 'KeyP') G.paused = !G.paused; if (e.code === 'KeyN' && sim.phase === 'over') newGame(); wake(); UI.pad(); });
   addEventListener('keyup', (e) => { KEYS.delete(e.code); if (KEYMAP[e.code]) G.btn[KEYMAP[e.code]] = false; UI.pad(); });
   addEventListener('blur', () => { KEYS.clear(); G.btn = {}; UI.pad(); });
   addEventListener('pointermove', (e) => { if (XR.on) return; [UI.mx, UI.my] = xy(e); });

@@ -14,14 +14,8 @@ function lay(geo) { const P = geo.attributes.position, U = geo.attributes.uv, I 
     let h0 = 1e9, h1 = -1e9; for (const i of ids) { const h = (P.getX(i) - x0) * ax + (P.getZ(i) - z0) * az; h0 = Math.min(h0, h); h1 = Math.max(h1, h); }
     for (const i of ids) U.setXY(i, h1 - h0 > 0.05 ? ((P.getX(i) - x0) * ax + (P.getZ(i) - z0) * az - h0) / (h1 - h0) : 0.5, y1 - y0 > 0.05 ? (P.getY(i) - y0) / (y1 - y0) : 0.45); }
   U.needsUpdate = true; }
-// SODIUM LOOP builds a shop's lit display 2.6 m inside the building, behind its own front wall, so a shopfront shows bare wall: each display pane is brought out to just behind its glazing bars. off(x, z): how far a place is from the road's middle
-function front(geo, off) { const P = geo.attributes.position, I = geo.index, at = i => I ? I.getX(i) : i, n = (I ? I.count : P.count) / 3;
-  for (let t = 0; t + 1 < n; t += 2) { const ids = [...new Set([0, 1, 2, 3, 4, 5].map(k => at(t * 3 + k)))], a = ids[0]; let far = 0, ax = 0, az = 0, cx = 0, cz = 0;
-    for (const i of ids) { cx += P.getX(i) / ids.length; cz += P.getZ(i) / ids.length; const dx = P.getX(i) - P.getX(a), dz = P.getZ(i) - P.getZ(a), d = Math.hypot(dx, dz); if (d > far) { far = d; ax = dx / d; az = dz / d; } }
-    if (!far) continue; let nx = -az, nz = ax; if (off(cx + nx, cz + nz) > off(cx - nx, cz - nz)) { nx = -nx; nz = -nz; } for (const i of ids) { P.setX(i, P.getX(i) + nx * 2.36); P.setZ(i, P.getZ(i) + nz * 2.36); } }
-  P.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox(); }
 // scene, mats: SODIUM LOOP's own; like: one of its canvas textures, for its class
-function windows(scene, mats, like, renderer, off) { const set = [['winWarm', 'warm'], ['winCool', 'cool'], ['winDim', 'dim'], ['shop', 'shop'], ['shopCool', 'shop']].filter(([m]) => mats[m]);
-  scene.traverse(o => { if (!o.isMesh) return; if (o.material === mats.shop || o.material === mats.shopCool) front(o.geometry, off); if (set.some(([m]) => o.material === mats[m])) lay(o.geometry); });
+function windows(scene, mats, like, renderer) { const set = [['winWarm', 'warm'], ['winCool', 'cool'], ['winDim', 'dim'], ['shop', 'shop'], ['shopCool', 'shop']].filter(([m]) => mats[m]);
+  scene.traverse(o => { if (o.isMesh && set.some(([m]) => o.material === mats[m])) lay(o.geometry); });
   for (const [m, kind] of set) { const t = new like.constructor(pane(kind)); t.colorSpace = like.colorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; mats[m].map = t; mats[m].color.multiplyScalar(kind === 'shop' ? 0.72 : 1.25); mats[m].needsUpdate = true; } }
 export { windows };

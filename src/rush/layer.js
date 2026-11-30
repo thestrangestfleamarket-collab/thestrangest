@@ -11,7 +11,10 @@ const MODES = { circuit: 'Circuit', time: 'Time trial', knockout: 'Knockout', dr
 const wait = setInterval(() => { if (window.__loop && window.__loop.X) { clearInterval(wait); boot(window.__loop, window.__loop.X); } }, 30);
 
 function boot(G, X) {
-  windows(G.scene, G.world.mats, G.hero.terminal.texture, G.renderer, (x, z) => Math.abs(X.Pi(x, z).off));
+  windows(G.scene, G.world.mats, G.hero.terminal.texture, G.renderer);
+  // parked cars down the side streets (closed to the race)
+  { const r = (k => () => (k = k * 16807 % 2147483647) / 2147483647)(91), Ys = window.RUSH.kit().Ys; for (const j of R.junctions()) for (const s of j.sides) if (r() < 0.8) { const ds = X.Ji[Math.floor(r() * 3)], c = X.kc(ds, { paint: ds.paints[Math.floor(r() * 3)] }), m = Ys(j.u, s, 0), z = -12 - r() * 14, fw = r() < 0.5 ? 1 : -1;
+      c.group.position.set(-2.9 * fw, 0.01, z).applyMatrix4(m); c.group.quaternion.setFromRotationMatrix(m); c.group.rotateY(fw > 0 ? 0 : Math.PI); c.setLamps(false); G.scene.add(c.group); } }
   const { Ji, A, B, v, st, Ae } = X, car = new Career(), q = new URLSearchParams(location.search), N = 480, o = {};
   const carOf = i => CARS.find(c => c.id === Ji[i].id), idx = id => Ji.findIndex(d => d.id === id), lapsOf = e => e.mode === 'knockout' ? e.field : e.laps || 1;
   let ev = EVENTS.find(e => e.id === q.get('e')) || EVENTS.find(e => e.track === R.track.id && car.open(e.cls) && !car.s.medals[e.id]) || EVENTS.find(e => e.track === R.track.id) || EVENTS[0], tier = ev.cls, race = null;
@@ -92,6 +95,10 @@ function boot(G, X) {
     // nitrous: a bottle that burns while held and fills again slowly, faster while sliding
     const want = (nitroKey || padNitro()) && B.gas > 0 && r.nitro > 0.02 && A.v > 3; r.burn = want ? 1 : 0; r.nitro = clamp(r.nitro + dt * (want ? -1 / r.d.bottle : 0.035 + (A.slip > 0.15 && A.v > 10 ? 0.09 : 0)), 0, 1);
     r.d.accel = r.base.accel * (want ? 1.8 : 1); r.d.vmax = r.base.vmax * (want ? 1.22 : 1); r.d.drag = r.base.drag * (want ? 0.7 : 1); if (want) v.shake = Math.max(v.shake, 0.1);
+    if (R.posts && R.posts.length) { if (!R.grid) { R.grid = new Map(); for (const p of R.posts) { const key = Math.floor(p.x / 6) + ',' + Math.floor(p.z / 6); (R.grid.get(key) || R.grid.set(key, []).get(key)).push(p); } }
+      const hd = G.hero.design, rad = hd.beam * 0.47, sx = Math.sin(A.h), sz = Math.cos(A.h), gx = Math.floor(A.x / 6), gz = Math.floor(A.z / 6); r.knock = Math.max(0, (r.knock || 0) - dt);
+      for (let ix = gx - 1; ix <= gx + 1; ix++) for (let iz = gz - 1; iz <= gz + 1; iz++) for (const p of R.grid.get(ix + ',' + iz) || []) for (const k of [-1, 0, 1]) { const cx = A.x + sx * hd.length * 0.3 * k, cz = A.z + sz * hd.length * 0.3 * k, dx = cx - p.x, dz = cz - p.z, dd = Math.hypot(dx, dz), lim = rad + p.r;
+        if (dd < lim && dd > 1e-4) { A.x += dx / dd * (lim - dd); A.z += dz / dd * (lim - dd); const hit = Math.abs(A.v) * Math.abs((sx * -dx + sz * -dz) / dd); if (hit > 2 && r.knock <= 0) { r.knock = 0.6; A.v *= hit > 9 ? 0.35 : 0.65; v.shake = Math.min(1, hit / 14); X.h.thud(); r.combo = 0; } } } }
     const f = X.Pi(A.x, A.z, A.u), away = Math.cos(A.h - Math.atan2(f.fx, f.fz)) < -0.4 && A.v > 4; r.wrong = away ? r.wrong + dt : 0; if (r.wrong > 1.2) { r.wrong = -1.5; X.Zt('Wrong way', 1.2); }
     // the cars against you: each to its own best speed for the place, held a little to you, and round whatever is in its way
     for (const z of r.cars) { if (z.gone) continue; const p = wrap(z.u - z.pu); z.pu = z.u; z.prog += p; const i = Math.floor(mod1(z.u) * N) % N, gap = (r.prog - z.prog) * Ae;

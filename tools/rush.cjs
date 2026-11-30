@@ -26,6 +26,13 @@ const HOOKS = [
   [/Bt\("ward"\)\.textContent = `\$\{Et\} [^`]*`/, m => 'Bt("ward").textContent = RUSH.on ? RUSH.ward(Et) : ' + m.slice(m.indexOf('`'))],
   ['at("Radio silence", "Paused", ', 'at("Radio silence", "Paused", RUSH.on ? RUSH.paused() : '],
   ['P.driver = Ue(P.driver | 0, 0, Qi.length - 1)', 'RUSH.cars(Ji), P.driver = Ue(P.driver | 0, 0, Qi.length - 1)'],   // more cars in the motor pool
+  ['function ju(i, t) {', 'RUSH.kit = () => ({ It, Ve, Ne, Ln, ln, Kt, gt, Ft, Se, pe, Di, Ys, Xs, je, kn, Ku, Cr, Pi, ue, Oe, hn, Ae, Dn, Vn, Pr, Qu, pn, Ke });\n  function ju(i, t) {'],   // the street (src/rush/street.js): SODIUM LOOP's own shapes, materials and road to build with
+  [/\$ = st \/ B;(\s+)if \(C \+ \$ > Ae - 4\) break;/, m => '$ = st / B; { const _g = RUSH.gap(C, $, O); if (_g) { if (_g.skip !== void 0) { C = _g.skip; continue; } $ = _g.len; st = $ * B; } }' + m.slice(m.indexOf(';') + 1)],   // the side streets left open
+  ['N = et + xt * tt + 0.5, $(st, It(C, N + Ot, V - mt, 0, (N - Ot) / 2, -(V + mt) / 2));', 'N = et + xt * tt + 0.5, RUSH.body($, st, C, N, Ot, V, mt, et, xt, tt, v, O, A, B) || $(st, It(C, N + Ot, V - mt, 0, (N - Ot) / 2, -(V + mt) / 2));'],   // shops hollowed, fire escapes, corner flanks
+  ['for (let wt = 1; wt < at; wt++) $("frame", It(0.07, et - 0.6, 0.07, -C / 2 + wt * Ct, et / 2 - 0.1, -0.05));', 'const _k = $; RUSH.shop($, C, et, at, Ct, St, vt, qt, v, O) && ($ = () => {});\n for (let wt = 1; wt < at; wt++) $("frame", It(0.07, et - 0.6, 0.07, -C / 2 + wt * Ct, et / 2 - 0.1, -0.05));'],   // its own shopfronts in place of the one kind (the old one still drawn, unseen, so the town is laid out the same)
+  ['for (let wt of [-1, 1]) $("frame", Ne(gt(wt * (C / 2 - 0.5), et - 1.5, 0), gt(wt * (C / 2 - 0.5), et - 0.62, 1.7), 0.04));', 'for (let wt of [-1, 1]) $("frame", Ne(gt(wt * (C / 2 - 0.5), et - 1.5, 0), gt(wt * (C / 2 - 0.5), et - 0.62, 1.7), 0.04));\n $ = _k;'],
+  ['} else v !== "Stair Terraces" ? (', '} else RUSH.door($, C, v, O), v !== "Stair Terraces" ? ('],
+  ['u.build(d, e);', 'RUSH.street(u, d, e), u.build(d, e);'],
   ['window.__loop = { readPads: H,', 'window.__loop = { X: { je, kn, $i, Ws, Pi, Ji, kc, Ae, zu, Xs, Dn, Qi, ue, Oe, Yn, mt, Ot, Zt, at, qt, et, xt, D, M, z, rt, T, A, B, v, st, E, nt, h, I, f, m, x, vt, Lt, dt, Ct, St, U, Cr, In, He, Ue, sn }, readPads: H,'],
 ];
 for (const [from, to] of HOOKS) { const n = typeof from === 'string' ? eng.split(from).length - 1 : (eng.match(new RegExp(from.source, 'g')) || []).length; if (n !== 1) throw new Error('SODIUM LOOP\'s script has changed: a hook was found ' + n + ' times, not once: ' + String(from).slice(0, 70)); eng = eng.replace(from, to); }

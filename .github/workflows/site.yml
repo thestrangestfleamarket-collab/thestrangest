@@ -83,6 +83,7 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
           k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
@@ -369,6 +370,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Emberfall (the stand against the horde at /ember; the land, the grid and the units on it, a unit picked, moved and striking by the pointer, the horde's turn, a whole stand between two computers)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' ember')
+        run: node tests/ember.cjs dist/ember.html
       - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' sodium')

@@ -13,5 +13,7 @@ for (const n of ['street_lamp_01', 'fire_hydrant']) fs.copyFileSync('data/sniper
 // the trees are HULL DOWN's (six scanned species, each seen from two sides, with their sizes)
 for (const f of fs.readdirSync('data/tank/tex')) if (/_d\.webp$/.test(f)) fs.copyFileSync('data/tank/tex/' + f, 'dist/drums-assets/tex/' + f);
 fs.copyFileSync('data/tank/trees.json', 'dist/drums-assets/trees.json');
+// the pavement is COLD BORE's concrete, the lawns HULL DOWN's grass, the houses' boards and render THE LAST CHANCE's
+for (const [from, to] of [['sniper/tex/concrete_floor_02_d', 'walk_c'], ['sniper/tex/concrete_floor_02_n', 'walk_n'], ['tank/tex/leafy_grass_d', 'lawn_c'], ['tank/tex/leafy_grass_n', 'lawn_n'], ...['c', 'n', 'r'].flatMap((k) => [['saloon/tex/siding_' + k, 'siding_' + k], ['saloon/tex/plaster_' + k, 'plaster_' + k]])]) fs.copyFileSync('data/' + from + '.jpg', 'dist/drums-assets/tex/' + to + '.jpg');
 fs.copyFileSync('data/sniper/tex/asphalt_02_d.jpg', 'dist/drums-assets/tex/road_c.jpg'); fs.copyFileSync('data/sniper/tex/asphalt_02_n.jpg', 'dist/drums-assets/tex/road_n.jpg');
 console.log('dist/drums.html', html.length, 'bytes, dist/drums-assets/ copied');

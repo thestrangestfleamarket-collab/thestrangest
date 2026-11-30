@@ -5,7 +5,7 @@ import { pbr as drawn, fbm } from '../jam/textures.js';
 
 export const BASE = '/drums-assets/';
 const TL = new THREE.TextureLoader(), GL = new GLTFLoader(), sets = {}, models = {}, made = new Map();
-export const TEX = ['floor', 'block', 'ply', 'carpet', 'door', 'drive', 'paint', 'fence', 'brick', 'fabric', 'grass', 'road'];
+export const TEX = ['floor', 'block', 'ply', 'carpet', 'door', 'drive', 'paint', 'fence', 'brick', 'fabric', 'grass', 'road', 'walk', 'lawn', 'siding', 'plaster'];
 export const MODELS = ['steel_frame_shelves_01', 'steel_frame_shelves_02', 'metal_tool_chest', 'metal_toolbox', 'bench_vice_01', 'drill_01', 'adjustable_wrench', 'combination_wrench', 'cross_pein_hammer', 'handsaw_wood', 'pipe_wrench',
   'ratchet_wrench', 'boombox', 'cardboard_box_01', 'plastic_crate_01', 'plastic_crate_02', 'metal_jerrycan', 'plastic_jerrycan', 'propane_tank', 'spray_paint_bottles', 'lubricant_spray', 'small_oil_can_01', 'tire_pump',
   'garden_hose_wall_mounted_01', 'korean_fire_extinguisher_01', 'ladder_sectioned_01', 'metal_trash_can', 'trashbag', 'plastic_broom', 'mounted_fluorescent_lights', 'hanging_industrial_lamp', 'power_box_01', 'utility_box_01',
@@ -18,7 +18,7 @@ const one = (url, srgb, aniso) => TL.loadAsync(url).then((t) => { t.wrapS = t.wr
 export async function loadAssets(onProgress = () => { }, aniso = 4) {
   let n = 0; const all = TEX.length + MODELS.length + 2, tick = (v) => { onProgress(++n / all); return v; };
   await Promise.all([
-    ...TEX.map((k) => Promise.all([one(`${BASE}tex/${k}_c.jpg`, true, aniso), one(`${BASE}tex/${k}_n.jpg`, false, aniso), k === 'road' ? null : one(`${BASE}tex/${k}_r.jpg`, false, aniso)]).then((t) => { sets[k] = t; }).then(tick)),
+    ...TEX.map((k) => Promise.all([one(`${BASE}tex/${k}_c.jpg`, true, aniso), one(`${BASE}tex/${k}_n.jpg`, false, aniso), k === 'road' || k === 'walk' || k === 'lawn' ? null : one(`${BASE}tex/${k}_r.jpg`, false, aniso)]).then((t) => { sets[k] = t; }).then(tick)),
     ...MODELS.map((k) => GL.loadAsync(`${BASE}m/${k}.glb`).then((d) => {
       d.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = 0.6; if (o.material.emissiveIntensity > 0.1) o.material.emissiveIntensity = 0.1; if (o.material.transmission > 0) { o.material.transmission = 0; o.material.transparent = true; o.material.opacity = 0.35; } } });
       models[k] = d.scene;

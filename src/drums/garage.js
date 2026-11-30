@@ -311,14 +311,16 @@ export function buildGarage(scene, low) {
   // THE MARKET's sky (RAMEN's copy): the real sun and moon, the stars turning, cloud at the weather's cover
   const SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), sky = buildSky(scene);
   scene.fog = new THREE.FogExp2(0xb7c6d2, 0.011);
-  // far off, two ridges of mountains, the farther paler: the air between is in their colour, not drawn over them
-  const ridge = (R, hgt, seed, haze) => {
-    const N = 96, pos = [], idx = [], n1 = (a) => { let v = 0, f = 1, k = 0.5; for (let o = 0; o < 5; o++) { v += k * Math.sin(a * f * 3 + seed * (o + 1) * 1.7) * Math.cos(a * f * 1.3 + seed * o); f *= 2.1; k *= 0.5; } return v; };
-    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, h = hgt * (0.55 + 0.45 * Math.abs(n1(a)) + 0.25 * n1(a * 2.7)); pos.push(Math.cos(a) * R, -6, Math.sin(a) * R, Math.cos(a) * R, Math.max(4, h), Math.sin(a) * R); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x556070, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -8; m.userData.haze = haze; group.add(m); return m;
+  // far off, three ridges of mountains, the farther paler and snow on the high ones: the air between is in their colour, not drawn over them
+  const ridge = (R, hgt, seed, haze, snow) => {
+    const N = 192, pos = [], col = [], idx = [], n1 = (a) => { let v = 0, f = 1, k = 0.5; for (let o = 0; o < 6; o++) { v += k * Math.sin(a * f * 3 + seed * (o + 1) * 1.7) * Math.cos(a * f * 1.3 + seed * o); f *= 2.1; k *= 0.52; } return v; }, hOf = (a) => Math.max(4, hgt * (0.5 + 0.5 * Math.abs(n1(a)) + 0.28 * n1(a * 2.7) + 0.06 * n1(a * 9)));
+    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, h = hOf(a), lit = hOf(a + 0.012) > h ? 1.16 : 0.84, cx = Math.cos(a) * R, cz = Math.sin(a) * R, white = snow && h > hgt * 0.78;
+      pos.push(cx, -6, cz, cx, h * 0.62, cz, cx, h, cz); col.push(0.62, 0.74, 0.66, lit, lit, lit, ...(white ? [2.3, 2.35, 2.45] : [lit * 1.1, lit * 1.08, lit * 1.05]));
+      if (i < N) for (const r of [0, 1]) { const k = i * 3 + r; idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x556070, vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -8; m.userData.haze = haze; group.add(m); return m;
   };
-  const ridges = [ridge(360, 70, 3.1, 0.78), ridge(250, 38, 7.7, 0.55)], rockC = new THREE.Color(0x3d4a44), tC = new THREE.Color();
+  const ridges = [ridge(620, 235, 5.3, 0.66, true), ridge(430, 120, 3.1, 0.56, true), ridge(260, 46, 7.7, 0.45)], rockC = new THREE.Color(0x3d4a44), tC = new THREE.Color();
   const sun = new THREE.DirectionalLight(0xfff0d8, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048);

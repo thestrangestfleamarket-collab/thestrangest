@@ -54,7 +54,7 @@ export function dressLand(scene, street, garage, low) {
     const gr = new THREE.CylinderGeometry(0.02, 1, 1.5, 4, 1).rotateY(Math.PI / 4); gr.scale(4.5, 1, 5.6); gr.translate(0, ROOM.h + 1.02, (ROOM.z0 + ROOM.z1) / 2); raw(SM.roof[1], gr);
     box(SM.trim, 1.1, 2.15, 0.1, hx - 1.5, 1.07, f - 0.02); box(SM.door[1], 0.92, 2.0, 0.12, hx - 1.5, 1.0, f - 0.03); box(SM.pave, 2.4, 0.18, 1.3, hx - 1.5, 0.07, f - 0.65); box(SM.pave, 1.1, 0.06, f - PAVE - 1.4, hx - 1.5, -0.01, (f + PAVE) / 2 - 0.3);
     box(SM.trim, 2.6, 0.1, 1.5, hx - 1.5, 2.45, f - 0.7); for (const px of [-1.15, 1.15]) box(SM.trim, 0.1, 2.4, 0.1, hx - 1.5 + px, 1.2, f - 1.35);
-    for (const wx of [-3.4, 1.0, 3.0]) { box(SM.trim, 1.25, 1.3, 0.08, hx + wx, 1.75, f - 0.02); box(SM.win, 1.1, 1.15, 0.1, hx + wx, 1.75, f - 0.03); }
+    for (const wx of [-3.4, 1.0, 3.0]) { box(SM.trim, 1.25, 1.3, 0.08, hx + wx, 1.75, f - 0.02); raw(SM.win, new THREE.PlaneGeometry(1.1, 1.15).rotateY(Math.PI).translate(hx + wx, 1.75, f - 0.065)); }
     box(M.chim, 0.7, 1.9, 0.7, hx + 2.4, h + 1.3, hz); box(M.bed, 5, 0.12, 0.7, hx + 1.6, 0.02, f - 0.45); }
   // the poles and their wires along the far pavement
   const wire = [];

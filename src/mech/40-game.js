@@ -6,7 +6,7 @@ const G = {
   limit: 15, clock: 600, time: 600, over: 0, winner: '', banner: '', bannerT: 0, bots: 5, started: false, focus: { x: 0, y: 0, z: 0 }, viewR: 50, far: 60,
   mode: 'ffa', skill: 1, wave: 1, waveK: 0, lives: 5, warn: 0,
 };
-const MODES = { ffa: 'FREE FOR ALL', team: 'TEAM BATTLE', hold: 'HOLDOUT' }, SKILLS = ['ROOKIE', 'REGULAR', 'VETERAN', 'ELITE'], SKILL_ERR = [2.3, 1.3, .8, .45];
+const MODES = { ffa: 'FREE FOR ALL', team: 'TEAM BATTLE', hold: 'HOLDOUT', duel: 'DUEL' }, SKILLS = ['ROOKIE', 'REGULAR', 'VETERAN', 'ELITE'], SKILL_ERR = [2.3, 1.3, .8, .45];
 const SEC_NAME = ['CORE', 'LEFT ARM', 'RIGHT ARM', 'LEGS'], SEC_W = [.4, .15, .15, .3];
 const BOT_NAMES = ['VASK', 'ORRIN', 'MAELA', 'DRUUN', 'KETT', 'SOLENNE', 'BRAKK', 'IVO', 'THANE', 'NYX', 'HALDIR', 'QUILL'];
 function mwSfx(name, x, z, gain = 1, p = 0) {
@@ -41,6 +41,7 @@ function addEnt(o) {
 function removeEnt(e) { const i = G.ents.indexOf(e); if (i >= 0) G.ents.splice(i, 1); G.byId.delete(e.id); }
 function maxHp(e) { return e.kind === 'mech' ? e.secM[0] + e.secM[1] + e.secM[2] + e.secM[3] : e.C.hp; }
 function spawnPoint(e) {
+  if (G.mode === 'duel') { const s = WLD.pois[e.bot || !NET.host ? 1 : 0].spawns; return s[Math.floor(rnd() * s.length)]; }
   const pts = []; for (const p of WLD.pois) for (const s of p.spawns) pts.push(s);
   let best = pts[0], bs = -1e9;
   for (let k = 0; k < 14; k++) {
@@ -103,7 +104,7 @@ function simMech(e, dt) {
     else if (Math.abs(dz) > 1e-5 && mechFree(e, e.x, e.z + dz, Math.abs(dz))) { e.z += dz; e.vx *= .5; }
     else { e.vx *= .3; e.vz *= .3; e.blocked = (e.blocked || 0) + dt; }
   }
-  for (const c of mwNear(e.x, e.z, C.r)) { if (e.y > c.y + c.h - .3) continue; const ox = e.x - c.x, oz = e.z - c.z, d = Math.hypot(ox, oz), m = c.r + C.r * .72; if (d < m && c.tree && Math.hypot(e.vx, e.vz) > 1.6) { fellTree(c, Math.atan2(-ox, -oz)); e.vx *= .82; e.vz *= .82; continue; } if (d < m && d > 1e-4) { e.x += ox / d * (m - d); e.z += oz / d * (m - d); e.blocked = (e.blocked || 0) + dt * .5; } }
+  for (const c of mwNear(e.x, e.z, C.r)) { if (e.y > c.y + c.h - .3) continue; const ox = e.x - c.x, oz = e.z - c.z, d = Math.hypot(ox, oz), m = c.r + C.r * .72; if (d < m && (c.tree || c.soft) && e.kind === 'mech' && Math.hypot(e.vx, e.vz) > 1.6) { fellTree(c, Math.atan2(-ox, -oz)); e.vx *= .82; e.vz *= .82; continue; } if (d < m && d > 1e-4) { e.x += ox / d * (m - d); e.z += oz / d * (m - d); e.blocked = (e.blocked || 0) + dt * .5; } }
   for (const o of G.ents) { if (o === e || !o.alive) continue; const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz), m = (C.r + o.C.r) * .8; if (d < m && d > 1e-4 && Math.abs(e.y - o.y) < o.C.h) { const p = (m - d) * (o.kind === 'mech' ? .5 : 1); e.x += ox / d * p; e.z += oz / d * p; } }
   const lim = WLD.W - 7; e.x = clamp(e.x, -lim, lim); e.z = clamp(e.z, -lim, lim);
   const g = mwGround(e.x, e.z);
@@ -165,13 +166,13 @@ function spawnFire(ev, real) {
     const hit = traceRay(ox, oy, oz, dx, dy, dz, W.range, ev.id);
     G.beams.push({ a: [ox, oy, oz], b: [hit.x, hit.y, hit.z], life: W.big ? .16 : .09, max: W.big ? .16 : .09, col: W.col, w: W.big ? 2 : 1 });
     if (near) { fxTimed(5, ox, oy, oz, 1.2, 1.2, W.col[0], W.col[1], W.col[2], .8, .07); if (hit.hit) { fxSparks(hit.x, hit.y, hit.z, 4, 5, W.col[0] * 2, W.col[1] * 2, W.col[2] * 2, { size: .06 }); fxTimed(0, hit.x, hit.y, hit.z, 1.4, 1.4, W.col[0], W.col[1], W.col[2], .9, .1); } mwSfx('zap', ox, oz, W.big ? .6 : .34, W.big ? .8 : 1.5); }
-    if (real && hit.ent) hurt(hit.ent, W.dmg * k, ev.id, hitLoc(hit.ent, hit.x, hit.y, hit.z));
+    if (real && hit.ent) hurt(hit.ent, W.dmg * k, ev.id, hitLoc(hit.ent, hit.x, hit.y, hit.z)); else if (real && hit.hit) mwDamage(hit.x, hit.y, hit.z, 0, W.dmg * k, ev.id);
     return;
   }
   if (W.kind === 'flame') {
     const hit = traceRay(ox, oy, oz, dx, dy, dz, W.range, ev.id);
     if (near) { for (let q = 0; q < 3; q++) { const sp = rr(14, 22); fxPart(ox, oy, oz, dx * sp + rr(-2, 2), dy * sp + rr(-1, 2), dz * sp + rr(-2, 2), rr(.3, .55), rr(.3, .5), 3, 1.3, .25, { drag: 1.6, rise: 3 }); } if (rng() < .3) mwSfx('ignite', ox, oz, .35, 1); if (hit.hit && rng() < .5) fxSmoke(hit.x, hit.y, hit.z, 0, 1, 0, .8, .5, 1, .2, .2, .2, .4, {}); }
-    if (real && hit.ent) hurt(hit.ent, W.dmg * k, ev.id, hitLoc(hit.ent, hit.x, hit.y, hit.z), W.burn);
+    if (real && hit.ent) hurt(hit.ent, W.dmg * k, ev.id, hitLoc(hit.ent, hit.x, hit.y, hit.z), W.burn); else if (real && hit.hit) mwDamage(hit.x, hit.y, hit.z, 0, W.dmg * k * 2, ev.id);
     return;
   }
   if (W.kind === 'shell') {
@@ -217,6 +218,7 @@ function blast(s, x, y, z, direct) {
   }
   if (!s.real) return;
   if (sp >= 2) for (const c of mwNear(x, z, sp * .8).slice()) if (c.tree && y < c.y + c.h + 1) fellTree(c, Math.atan2(c.x - x, c.z - z));
+  mwDamage(x, y, z, sp, s.dmg, s.own);
   if (direct) hurt(direct, s.dmg, s.own, hitLoc(direct, x, y, z));
   if (sp > 0) for (const e of G.ents) { if (!e.alive || e === direct) continue; const d = Math.hypot(e.x - x, e.z - z) - e.C.r * .6; if (d < sp && Math.abs(e.y + e.C.h * .5 - y) < sp + e.C.h * .5) hurt(e, s.dmg * (e.id === s.own ? .35 : .7) * (1 - sat(d / sp) * .7), s.own, 4); }
 }
@@ -304,7 +306,21 @@ function teamKills(t) { let n = 0; for (const e of G.ents) if (e.kind === 'mech'
 function syncState() { NET.send({ t: 'gs', wave: G.wave, lives: G.lives, clock: Math.round(G.clock), up: 0 }); }
 function onState(m) { if (typeof m.wave === 'number' && m.wave > G.wave || m.up) { G.wave = m.wave | 0; if (G.mode === 'hold') { setBanner('WAVE ' + G.wave, 2.5); mwSfx('horn', G.focus.x, G.focus.z, .9); } } if (typeof m.lives === 'number') G.lives = m.lives | 0; if (typeof m.clock === 'number' && !NET.host) G.clock = m.clock; }
 function setBanner(s, t) { G.banner = s; G.bannerT = t; }
-function fellTree(c, ang) { const it = c.tree, key = Math.floor((it.z + WLD.W) / MW.CH) * MW.NC + Math.floor((it.x + WLD.W) / MW.CH), pl = mwPlan(key % MW.NC, Math.floor(key / MW.NC)), i = pl.items.indexOf(it); if (i < 0) return; ang = +ang.toFixed(2); if (mwFell(key, i, ang)) NET.send({ t: 'tree', k: key, i, a: ang }); }
+// the land takes the hit too: whatever solid thing a shot or blast reaches loses armour, and at nothing comes down (fuel and stores go up and take what is near with them)
+const MW_WORN = new WeakMap();
+function mwDamage(x, y, z, r, dmg, own, deep) {
+  const R = Math.max(r, .45), seen = [];
+  for (const c of mwNear(x, z, R).slice()) { const it = c.it; if (!it || seen.includes(it) || y > c.y + c.h + R) continue; const d = Math.hypot(c.x - x, c.z - z) - c.r; if (d > R) continue; seen.push(it); wearItem(it, dmg * (r > 0 ? 1 - sat(d / r) * .6 : 1), Math.atan2(c.x - x, c.z - z), own, deep); }
+  if (r >= 1.2) { const CH = MW.CH, W = WLD.W; for (let j = Math.floor((z - r + W) / CH); j <= Math.floor((z + r + W) / CH); j++) for (let i = Math.floor((x - r + W) / CH); i <= Math.floor((x + r + W) / CH); i++) for (const it of mwPlan(i, j).items.slice()) if (!it.gone && MW_NOCOLL[it.t] && mwHp(it) !== undefined && dist2(it.x, it.z, x, z) < r * r * .7) wearItem(it, dmg, 0, own, deep); }
+}
+function wearItem(it, dmg, ang, own, deep) {
+  const hp = mwHp(it); if (hp === undefined) return; const w = (MW_WORN.get(it) || 0) + dmg; MW_WORN.set(it, w); if (w < hp) return;
+  if (!fellTree({ it }, ang)) return; const B = MW_BOOM[it.t]; if (!B || (deep | 0) > 3) return;
+  const y = mwGround(it.x, it.z) + 1;
+  for (const e of G.ents) { if (!e.alive) continue; const d = Math.hypot(e.x - it.x, e.z - it.z) - e.C.r * .6; if (d < B) hurt(e, 20 * B * (1 - sat(d / B) * .7), own, 4); }
+  mwDamage(it.x, y, it.z, B, 30 * B, own, (deep | 0) + 1);
+}
+function fellTree(c, ang) { const it = c.it || c.tree, key = Math.floor((it.z + WLD.W) / MW.CH) * MW.NC + Math.floor((it.x + WLD.W) / MW.CH), pl = mwPlan(key % MW.NC, Math.floor(key / MW.NC)), i = pl.items.indexOf(it); if (i < 0) return false; ang = +ang.toFixed(2); if (!mwFell(key, i, ang)) return false; NET.send({ t: 'tree', k: key, i, a: ang }); return true; }
 function endMatch(o) { const ev = Object.assign({ t: 'end' }, o); onEnd(ev); NET.send(ev); }
 function onEnd(ev) {
   const w = ev.w && G.byId.get(ev.w), me = G.me; G.over = 9;
@@ -313,7 +329,7 @@ function onEnd(ev) {
   else { G.winner = w ? w.name : 'NOBODY'; setBanner(w === me ? 'VICTORY' : G.winner + ' WINS', 9); }
   mwSfx('hornBoss', G.focus.x, G.focus.z, 1);
 }
-function newMatch() { for (const e of G.ents) { e.kills = e.deaths = 0; if (e.local) spawnEnt(e); } G.clock = G.time; G.over = 0; G.feed.length = 0; G.wave = 1; G.waveK = 0; G.lives = 5; for (const c of G.crates) c.on = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : 'FIRST TO ' + G.limit, 3); }
+function newMatch() { for (const e of G.ents) { e.kills = e.deaths = 0; if (e.local) spawnEnt(e); } G.clock = G.time; G.over = 0; G.feed.length = 0; G.wave = 1; G.waveK = 0; G.lives = 5; for (const c of G.crates) c.on = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : G.mode === 'duel' ? 'DUEL: FIRST TO ' + G.limit : 'FIRST TO ' + G.limit, 3); }
 
 // ---- supply crates: the host says who took which
 function initCrates() {

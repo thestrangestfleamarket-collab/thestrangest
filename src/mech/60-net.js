@@ -35,7 +35,8 @@ function netRx(m) {
   if (!NET.on || !m || typeof m !== 'object' || typeof m.f !== 'string' || m.f === NET.id) return;
   const from = m.f.slice(0, 8);
   switch (m.t) {
-    case 'hi': if (NET.host && G.started && G.mode === 'hold' && !(NET.teams && NET.teams[from])) { (NET.teams || (NET.teams = {}))[from] = 1; const nb = G.ents.filter(e => e.bot).length; if (nb < 9) addBot(nb + 10); }
+    case 'hi': if (NET.host && G.started && G.mode === 'duel') { if (G.ents.some(e => e.id[0] === 'p' && e.id !== from)) { NET.send({ t: 'full' }); break; } for (const e of G.ents) if (e.bot && e.dead < 1e8) { e.alive = false; e.hp = 0; e.dead = 1e9; e.diedAt = G.t; } }
+      if (NET.host && G.started && G.mode === 'hold' && !(NET.teams && NET.teams[from])) { (NET.teams || (NET.teams = {}))[from] = 1; const nb = G.ents.filter(e => e.bot).length; if (nb < 9) addBot(nb + 10); }
       if (NET.host && G.started) NET.send({ t: 'wel', to: from, seed: WLD.seed, limit: G.limit, clock: G.clock, mode: G.mode, time: G.time, skill: G.skill, team: netTeam(from), wave: G.wave, lives: G.lives, off: G.crates.filter(c => !c.on).map(c => c.id), fell: [...WLD.fell].slice(0, 300) }); break;
     case 'wel': if (!NET.host && !NET.joined && m.to === NET.id && fin(m.seed)) { NET.joined = true; NET.status = 'CODE ' + NET.code; if (NET.onWelcome) NET.onWelcome(m); } break;
     case 'full': if (!NET.joined) { NET.status = 'THAT GAME IS FULL'; if (NET.fail) NET.fail(NET.status); } break;
@@ -66,7 +67,7 @@ function netRx(m) {
     case 'pk': if (from === 'h' && G.started) onCrate(m); break;
     case 'end': if (from === 'h' && G.started && !G.over) onEnd(m); break;
     case 'new': if (from === 'h' && G.started) newMatch(); break;
-    case 'bye': if (NET.teams) delete NET.teams[from]; for (const e of G.ents.slice()) if (e.own === from && !e.local) { if (e.kind === 'mech' && e.id[0] === 'p') G.feed.push({ a: e.name, b: 'LEFT', t: G.t, plain: 1 }); removeEnt(e); } if (from === 'h') { NET.status = 'THE HOST LEFT'; setBanner('THE HOST LEFT', 5); } break;
+    case 'bye': if (NET.teams) delete NET.teams[from]; for (const e of G.ents.slice()) if (e.own === from && !e.local) { if (e.kind === 'mech' && e.id[0] === 'p') G.feed.push({ a: e.name, b: 'LEFT', t: G.t, plain: 1 }); removeEnt(e); } if (NET.host && G.mode === 'duel') for (const e of G.ents) if (e.bot && e.dead > 1e8) e.dead = 2; if (from === 'h') { NET.status = 'THE HOST LEFT'; setBanner('THE HOST LEFT', 5); } break;
   }
 }
 function netTick(dt) {

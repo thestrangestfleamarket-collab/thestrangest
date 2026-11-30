@@ -82,8 +82,8 @@ const HUD = (() => {
     if (me && !me.alive && !G.over && !XR.on && !UIN.touch) PX.text(g, 'L · CHANGE MECH OR WEAPONS', W / 2, Hh * .58 + 20 * u, s, '#c8c0b0', { align: 'c', shadow: '#05070c' });
     // the map
     if (WLD) {
-      const ms = (XR.on ? 150 : 84) * u, mx = W - pad - sa[2] - ms, my = Hh - pad - sa[3] - ms, k = ms / (2 * WLD.W), to = (x, z) => [mx + (x + WLD.W) * k, my + (z + WLD.W) * k];
-      g.fillStyle = '#05070c'; g.fillRect(mx - 2, my - 2, ms + 4, ms + 4); g.imageSmoothingEnabled = false; g.globalAlpha = .92; g.drawImage(WLD.map, mx, my, ms, ms); g.globalAlpha = 1;
+      const ms = (XR.on ? 150 : 84) * u, mx = W - pad - sa[2] - ms, my = Hh - pad - sa[3] - ms, V = WLD.isle ? 216 : WLD.W, k = ms / (2 * V), to = (x, z) => [mx + (x + V) * k, my + (z + V) * k];
+      g.fillStyle = '#05070c'; g.fillRect(mx - 2, my - 2, ms + 4, ms + 4); g.imageSmoothingEnabled = false; g.globalAlpha = .92; g.drawImage(WLD.map, (WLD.W - V) / 4, (WLD.W - V) / 4, V / 2, V / 2, mx, my, ms, ms); g.globalAlpha = 1;
       for (const p of WLD.pois) { const q = to(p.x, p.z); g.fillStyle = p.pads.length ? '#60ffb0' : '#e8dcc0'; g.fillRect(q[0] - u, q[1] - u, 2 * u, 2 * u); }
       for (const c of G.crates) if (c.on && me && dist2(c.x, c.z, me.x, me.z) < 150 * 150) { const q = to(c.x, c.z); g.fillStyle = c.kind ? '#ffb040' : '#60ffb0'; g.fillRect(q[0], q[1] - u, u, 3 * u); g.fillRect(q[0] - u, q[1], 3 * u, u); }
       for (const e of G.ents) { if (!e.alive || e === me) continue; const mate = me && e.team && e.team === me.team, d2 = me ? dist2(e.x, e.z, me.x, me.z) : 0; if (!mate && d2 > (e.eqp === 'ecm' ? 45 * 45 : 120 * 120)) continue; const q = to(e.x, e.z); g.fillStyle = e.kind === 'mech' ? hex(e.tint) : '#ff5040'; const r = e.kind === 'mech' ? 2 * u : u; g.fillRect(q[0] - r, q[1] - r, r * 2, r * 2); }

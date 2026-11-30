@@ -341,8 +341,10 @@ function simRemote(e, dt) {
   e.x += (n.x - e.x) * k; e.z += (n.z - e.z) * k; e.y += (n.y - e.y) * k; e.yaw = angDamp(e.yaw, n.yaw, 12, dt); e.tw = angDamp(e.tw, n.tw, 14, dt); e.pitch = damp(e.pitch, n.pitch, 12, dt);
   e.vx = n.vx; e.vz = n.vz; e.air = n.air; e.jetOn = damp(e.jetOn, n.jet ? 1 : 0, 12, dt); e.spHit = Math.max(0, e.spHit - dt * 3); stepWalk(e, dt);
 }
+// fog of war: a machine that is not on your side is seen only within sensor reach of you or one of your side (an ECM suite halves it)
+function sensed(e) { const me = G.me; if (!me || e === me || (e.team && e.team === me.team)) return true; const r = e.eqp === 'ecm' ? 45 : 85, r2 = r * r; for (const o of G.ents) if ((o === me || (o.team && o.team === me.team && o.kind === 'mech')) && (o.alive || o === me) && dist2(o.x, o.z, e.x, e.z) < r2) return true; return false; }
 function drawEnt(e) {
-  const d2 = dist2(e.x, e.z, G.focus.x, G.focus.z); e.seen = d2 < G.viewR * G.viewR ? 1 : 0; if (!e.seen || !e.alive) return;
+  const d2 = dist2(e.x, e.z, G.focus.x, G.focus.z); e.seen = d2 < G.viewR * G.viewR && sensed(e) ? 1 : 0; if (!e.seen || !e.alive) return;
   rigEnt(e); const mh = maxHp(e);
   if (e.shield > 0) FX.add.push(e.x, e.y + e.C.h * .5, e.z, e.C.h * 1.7, e.C.h * 1.7, 0, 0, .3, 1.2, 2, .25 + .15 * Math.sin(G.t * 20), 2, 0, 0, 0);
   if (e.spM && e.sp > 0) FX.add.push(e.x, e.y + e.C.h * .5, e.z, e.C.h * 1.6, e.C.h * 1.6, 0, 0, .25, .9, 1.9, .07 + .4 * e.spHit, 2, 0, 0, 0);

@@ -56,6 +56,7 @@ let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c)bad++; };
   { const r=await fetch(BASE+'/giant'), a=await fetch(BASE+'/giant-assets/chopper.glb'), o=await fetch(BASE+'/giant-assets/crash_light.ogg'); ok(r.status===200&&/<title>Giant/.test(await r.text())&&a.status===200&&o.status===200,'/giant (GIANT, a test), its helicopter and its sounds are handed to anyone, no login'); }
   { const r=await fetch(BASE+'/cinder'); ok(r.status===200&&/<title>Cinderwatch/.test(await r.text()),'/cinder (CINDERWATCH) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/cinderwar'); ok(r.status===200&&/<title>Cinderwar/.test(await r.text()),'/cinderwar (CINDERWAR) is handed to anyone, no login'); }
+  { const r=await fetch(BASE+'/rush'); ok(r.status===200&&/<title>Sodium Rush/.test(await r.text()),'/rush (SODIUM RUSH) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/mech'), a=await fetch(BASE+'/mech-assets/models.bin'); ok(r.status===200&&/<title>Cinderstride/.test(await r.text())&&a.status===200,'/mech (CINDERSTRIDE) and its models are handed to anyone, no login'); }
   { const r=await fetch(BASE+'/sodium'); ok(r.status===200&&/<title>Sodium Loop/.test(await r.text()),'/sodium (SODIUM LOOP) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/frontline'); ok(r.status===200&&/<title>Tabletop Frontline/.test(await r.text()),'/frontline (TABLETOP FRONTLINE) is handed to anyone, no login'); }

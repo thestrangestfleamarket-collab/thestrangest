@@ -83,6 +83,8 @@ jobs:
           k duel    'src/duel/|data/duel/|tools/duel\.cjs|tests/duel\.cjs'
           k qzar    'src/qzar/|tools/qzar\.cjs|tests/qzar\.cjs'
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
+          k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
+          k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
@@ -99,6 +101,7 @@ jobs:
           k fleet   'src/space/|data/space/|worker/space|tools/space|tests/fleet\.cjs'
           k dogfight 'src/dogfight/|worker/dogfight\.js|src/space/(cosmos|net)|data/space/|tools/dogfight\.cjs|tests/dogfight\.cjs'
           k turret  'src/turret/|src/space/(cosmos|post)|data/space/|data/tank/|tools/turret\.cjs|tests/turret\.cjs'
+          k station 'src/station/|src/space/cosmos|tools/station\.cjs|tests/station\.cjs'
           k vrbody  'src/162c|src/111b|vrbody\.cjs'
           k riders  'src/117a|src/009c|riders\.cjs'
           k loopmap 'src/159c|src/009b|loopmap\.cjs'
@@ -370,6 +373,14 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
+      - name: Emberfall (the stand against the horde at /ember; the land, the grid and the units on it, a unit picked, moved and striking by the pointer, the horde's turn, a whole stand between two computers)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' ember')
+        run: node tests/ember.cjs dist/ember.html
+      - name: Cinderstride (the mechs at /mech; the land from its seed, walking and guns, bots fighting, two pages by a code, then the table in an emulated Quest 3, in VR and in passthrough)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' mech')
+        run: node tests/mech.cjs dist/mech.html
       - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' sodium')
@@ -426,6 +437,10 @@ jobs:
         timeout-minutes: 20
         if: contains(steps.f.outputs.run, ' dogfight')
         run: node tests/dogfight.cjs dist/dogfight.html
+      - name: Station (the space station simulator at /station; the simulation, the page on a screen, an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' station')
+        run: node tests/station.cjs dist/station.html
       - name: Swivel (the gunship's turret at /turret; the fight's rules, the page on a screen, an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' turret')

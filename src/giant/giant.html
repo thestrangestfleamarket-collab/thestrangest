@@ -12,13 +12,22 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #tip{position:fixed;left:14px;bottom:12px;background:rgba(255,255,255,.75);padding:6px 10px;max-width:70ch;font-weight:400}
 #vr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font:700 16px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#ffe2a0;background:#10131a;border:2px solid #e8b04a;padding:14px 18px;cursor:pointer}
 #vr[hidden]{display:none}
-body.in #hud,body.in #tip,body.in #vr{display:none}
+#hp{position:fixed;right:14px;top:12px;width:min(34vw,360px);height:14px;background:rgba(16,19,26,.75);border:2px solid #10131a}
+#hp i{display:block;height:100%;width:100%;background:#3fbf5a;transition:width .15s}
+#war{position:fixed;right:14px;top:36px;background:rgba(16,19,26,.75);color:#ffd27a;padding:3px 10px;letter-spacing:.08em;white-space:nowrap}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(200,20,10,.15) 30%,rgba(190,10,5,.95) 100%)}
+#dead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(40,4,2,.55);color:#f2ead8;text-align:center;letter-spacing:.08em;pointer-events:none}
+#dead b{font-size:54px;color:#ff5a48}#dead em{font-style:normal;color:#ffd27a}
+#hp[hidden],#war[hidden],#dead[hidden]{display:none}
+body.in #hud,body.in #tip,body.in #vr,body.in #hp,body.in #war,body.in #hurt,body.in #dead{display:none}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="hud"></div>
-<div id="tip">Headset: swing a fist through a building, walk through one, hold a grip to pick a block up and throw it. Left stick walks, right stick turns, hold the left trigger to stride fast. A moves the clock on, X changes the weather, B or Y builds the city again.<br>Screen: click to punch, drag to look, W A S D to walk (Shift fast), T the clock, V the weather, 1 to 8 places, R builds the city again.</div>
+<div id="tip">Headset: swing a fist through a building, walk through one, hold a grip to pick a block up and throw it. Left stick walks, right stick turns, hold the left trigger to stride fast. A moves the clock on, X changes the weather, B or Y builds the city again.<br>Screen: click to punch, drag to look, W A S D to walk (Shift fast), T the clock, V the weather, 1 to 8 places, R builds the city again.<br>Break things and they come for you: police, gunships, tanks, jets. Strike them, kick them, throw a block at them, or fall. <code>?peace</code> leaves the army at home.</div>
+<div id="hurt"></div><div id="hp" hidden><i></i></div><div id="war" hidden></div>
+<div id="dead" hidden><b>YOU FELL</b><span></span><em>press a key or click to rise again</em></div>
 <button id="vr" hidden>PLAY IN VR</button>
 <script>window.GIANT_TREES=__TREES__</script>
 <script type="module">__GIANT__</script>

@@ -73,11 +73,10 @@ G.peopleRoot = new THREE.Group(); scene.add(G.peopleRoot);
 G.audio = new GameAudio();
 
 const $ = (id) => document.getElementById(id), menu = $('menu'), hud = $('hud'), vrBtn = $('vr'), deskBtn = $('desk');
-const photos = T.loadPhotos();
 { const l = vrBtn.textContent; await loadAvatars((f) => { vrBtn.textContent = `Loading… ${Math.round(f * 100)}%`; }); vrBtn.textContent = l; }
 try { await PH.init(); } catch (e) { console.warn('physics engine unavailable, simple falling instead', e); }
 
-await photos; await Promise.all([loadCorner(), loadFolk()]);   // the corner's points and pictures (corner.js), the market's own people (folk.js)
+await Promise.all([loadCorner(), loadFolk()]);   // the corner's points and pictures (corner.js), the market's own people (folk.js)
 buildFx(scene);
 const city = buildAlley(scene, { rich: G.rich });
 const weather = buildWeather(scene, { lean });
@@ -100,6 +99,7 @@ if (G.guest) G.buttons.length = 0;   // (the cart's knobs, switch and boards are
 const share = buildShare(live), guest = G.guest ? buildGuest(live) : null;
 const busk = buildBusk(scene);   // the octopus's piece and tin, THE BIG CAT
 const dawn = buildDawn(scene);   // the run's end at dawn: its card
+await T.photosReady();   // the photographs the cart and street asked for
 
 function render() { renderer.render(scene, camera); }   // straight to the screen at its own resolution (THE MARKET's look: no PlayStation 2 pass, owner 17 Nov 2026)
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight); });

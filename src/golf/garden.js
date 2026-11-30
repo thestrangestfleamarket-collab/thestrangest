@@ -109,7 +109,7 @@ export function buildGarden(ctx) {
   const mesh = (geo, mat, x, y, z, ry = 0, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; return add(m, cast); };
   const lights = [], flickers = [];
   const flame = (parent, x, y, z, real, size = 1) => {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.035 * size, 10, 8), flameMat); f.position.set(x, y, z); parent.add(f);
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.035 * size, 10, 8), flameMat); f.position.set(x, y, z); f.userData.dyn = true; parent.add(f);
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
     h.position.set(x, y, z); h.scale.setScalar(0.8 * size); parent.add(h);
     let L = null; if (real && lights.length < (ctx.lamps ?? 3)) { L = new THREE.PointLight(0xffa24a, 2.4, 8, 1.7); L.position.set(x, y, z); parent.add(L); lights.push(L); }
@@ -266,7 +266,7 @@ export function buildGarden(ctx) {
   const deer = { pos: new V3(PLAN.deer[0], 0, PLAN.deer[1]), onKnock: null };
   {
     const [dx, dz] = PLAN.deer, y = groundH(dx, dz); deer.pos.y = y + 0.3;
-    const g = new THREE.Group(); g.position.set(dx, y, dz); g.rotation.y = -0.9; group.add(g);
+    const g = new THREE.Group(); g.position.set(dx, y, dz); g.rotation.y = -0.9; g.userData.dyn = true; group.add(g);
     const part = (geo, mat, x, yy, z, rx = 0, ry = 0, rz = 0, p = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
     part(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), greenBamboo, -0.1, 0.35, 0.14); part(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), greenBamboo, -0.1, 0.35, -0.14);
     part(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 6), darkStone, -0.1, 0.52, 0, Math.PI / 2);
@@ -323,24 +323,41 @@ export function buildGarden(ctx) {
     PLAN.mounds.forEach(([x, z, r], i) => { const m = new THREE.Mesh(geo, i % 4 === 1 ? bloom : mat); m.position.set(x, groundH(x, z) - r * 0.15, z); m.scale.set(r * 1.25, r * 0.78, r * 1.1); m.rotation.y = i; add(m); });
   }
 
-  // ---------- koi in the pool ----------
+  // ---------- koi: each swims by its own steering (it wanders, keeps to the water and clear of the others, and in the stream holds its nose to the current), in the plunge pool and down the stream past the holes ----------
   const koi = [];
   {
-    const body = new THREE.SphereGeometry(1, 14, 10); body.scale(0.07, 0.045, 0.24);
-    const tail = new THREE.PlaneGeometry(0.16, 0.14).rotateX(-Math.PI / 2).translate(0, 0, 0.3);
-    const cols = [0xd8581c, 0xece6da, 0xd99a2a, 0xece6da, 0x1d1d1e, 0xd8581c, 0xc94822, 0xe8e0cc];
-    cols.forEach((c, i) => {
-      const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }), g = new THREE.Group();
-      g.add(new THREE.Mesh(body, m)); const tl = new THREE.Mesh(tail, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); g.add(tl);
-      if (c === 0xece6da) { const spot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8).scale(0.05, 0.03, 0.1), new THREE.MeshStandardMaterial({ color: 0xd8581c })); spot.position.set(0, 0.022, -0.04); g.add(spot); }
-      group.add(g); koi.push({ g, tl, r: 1.1 + rnd() * 2.3, sp: (0.12 + rnd() * 0.12) * (rnd() < 0.5 ? 1 : -1), ph: rnd() * 6.28, dep: 0.16 + rnd() * 0.16, s: 0.9 + rnd() * 0.5 });
-    });
-    const P = ctx.pool;
+    const body = new THREE.SphereGeometry(1, 12, 8); body.scale(0.07, 0.045, 0.24);
+    const tail = new THREE.PlaneGeometry(0.16, 0.14).rotateX(-Math.PI / 2).translate(0, 0, 0.07);
+    const cols = [0xd8581c, 0xece6da, 0xd99a2a, 0x1d1d1e, 0xc94822], P = ctx.pool, R = 3.5, N = ctx.koi ?? 16;
+    const bm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })), tm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    for (let i = 0; i < N; i++) {
+      const c = i % cols.length, g = new THREE.Group(), tl = new THREE.Mesh(tail, tm[c]); tl.position.z = 0.23; g.userData.dyn = true;
+      g.add(new THREE.Mesh(body, bm[c]), tl);
+      if (c === 1) { const spot = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6).scale(0.05, 0.03, 0.1), bm[0]); spot.position.set(0, 0.022, -0.04); g.add(spot); }
+      const inPool = i % 2 === 0, k = { g, tl, pool: inPool, h: rnd() * 6.28, v: 0.2, ph: rnd() * 6.28, dep: 0.1 + rnd() * 0.14, s: 0.8 + rnd() * 0.6, x: 0, z: 0, y: P.y };
+      if (inPool) { const a = rnd() * 6.28, r = rnd() * R * 0.8; k.x = P.x + Math.cos(a) * r; k.z = P.z + Math.sin(a) * r; }
+      else { const st = ctx.streamAt(9.5 - rnd() * 3, -9 + rnd() * 18); k.x = st.x; k.z = st.z; k.y = st.y; }
+      g.scale.setScalar(k.s); group.add(g); koi.push(k);
+    }
     updaters.push((dt, t) => {
+      dt = Math.min(dt, 0.05);
       for (const k of koi) {
-        const a = k.ph + t * k.sp + Math.sin(t * 0.3 + k.ph) * 0.4, r = k.r + Math.sin(t * 0.21 + k.ph * 2) * 0.4;
-        k.g.position.set(P.x + Math.cos(a) * r, P.y - k.dep, P.z + Math.sin(a) * r); k.g.scale.setScalar(k.s);
-        k.g.rotation.y = -a + (k.sp > 0 ? Math.PI : 0); k.tl.rotation.y = Math.sin(t * 6 + k.ph) * 0.45;
+        // where it would like to go: its own slow wander
+        let dx = Math.cos(k.h), dz = Math.sin(k.h); const w = Math.sin(t * 0.31 + k.ph * 3) + 0.6 * Math.sin(t * 0.83 + k.ph);
+        dx += -Math.sin(k.h) * w * 0.5; dz += Math.cos(k.h) * w * 0.5;
+        if (k.pool) { const ox = k.x - P.x, oz = k.z - P.z, d = Math.hypot(ox, oz) || 1, e = (d - (R - 1)) / 1; if (e > 0) { dx -= ox / d * e * 3; dz -= oz / d * e * 3; } k.y = P.y; }
+        else { const st = ctx.streamAt(k.x, k.z), ox = k.x - st.x, oz = k.z - st.z, lat = ox * -st.tz + oz * st.tx, e = (Math.abs(lat) - (st.hw - 0.55)) / 0.4;
+          if (e > 0) { dx -= -st.tz * Math.sign(lat) * e * 3; dz -= st.tx * Math.sign(lat) * e * 3; }
+          dx -= st.tx * 0.45; dz -= st.tz * 0.45;                                     // nose to the current
+          if (st.z > 10.5) { dx -= st.tx * 2.5; dz -= st.tz * 2.5; } else if (st.z < -10.5) { dx += st.tx * 2.5; dz += st.tz * 2.5; }   // it keeps to the garden's reach of the stream
+          k.x -= -st.tx * 0.04 * dt; k.z -= -st.tz * 0.04 * dt; k.y = st.y; }          // and the water carries it a little
+        for (const o of koi) { if (o === k) continue; const ox = k.x - o.x, oz = k.z - o.z, d2 = ox * ox + oz * oz; if (d2 < 0.2 && d2 > 1e-6) { const f = (0.2 - d2) * 6; dx += ox * f; dz += oz * f; } }
+        let turn = Math.atan2(dz, dx) - k.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        k.h += Math.max(-1.5 * dt, Math.min(1.5 * dt, turn));
+        const want = (0.14 + 0.22 * Math.sin(t * 0.23 + k.ph) ** 2) * (1 - Math.min(0.6, Math.abs(turn) * 0.4)); k.v += (want - k.v) * Math.min(1, dt * 1.5);
+        k.x += Math.cos(k.h) * k.v * dt; k.z += Math.sin(k.h) * k.v * dt;
+        const beat = Math.sin(t * (3.5 + k.v * 16) + k.ph);
+        k.g.position.set(k.x, k.y - k.dep, k.z); k.g.rotation.y = Math.atan2(-Math.cos(k.h), -Math.sin(k.h)) + beat * 0.07; k.tl.rotation.y = -beat * (0.3 + k.v);
       }
     });
   }
@@ -375,5 +392,5 @@ export function buildGarden(ctx) {
     });
   }
 
-  return { deer, lights };
+  return { deer, lights, koi };
 }

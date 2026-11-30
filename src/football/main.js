@@ -125,7 +125,7 @@ function controls(dt) {
   const hit = pointer(), canPass = off && sim.canThrow() && sim.ctl === sim.qb; panel.hover = hit.btn ? hit.btn.id : '';
   G.hover = hit.player >= 0 && (sim.P[hit.player].team === USER || G.sel >= 0) && (ph === 'pre' || ph === 'live') ? hit.player : -1; G.spot = G.sel >= 0 && hit.player < 0 && !hit.btn ? hit.ground : null;
   beam.visible = G.xr && hit.on; if (beam.visible) { beam.position.copy(ray.ray.origin); beam.quaternion.setFromUnitVectors(v3.set(0, 0, -1), ray.ray.direction); beam.scale.set(1, 1, hit.len || 6); }
-  if (G.watch && (G.mode !== 'first' || ph !== 'live')) G.watch = false; if (G.watch && !hit.btn && (P.trig || P.a || P.b || P.x || P.y)) { G.watch = false; setMode('table'); P.trig = P.a = P.b = P.x = P.y = false; }
+  if (G.watch && G.mode !== 'first') G.watch = false; if (G.watch && ph !== 'live') { G.watch = false; setMode('table'); } if (G.watch && !hit.btn && (P.trig || P.a || P.b || P.x || P.y)) { G.watch = false; setMode('table'); P.trig = P.a = P.b = P.x = P.y = false; }
   // the trigger: a button, a throw, a pick, an order
   if (P.trig) { buzz('right', 0.3, 15); if (hit.btn) click(hit.btn.id);
     else if (ph === 'pre' || ph === 'live') { const p = hit.player >= 0 ? sim.P[hit.player] : null;
@@ -169,7 +169,7 @@ function events() {
   for (const e of sim.ev) { const off = sim.poss === USER; view.event(e, sim);
     if (e.t === 'lineup') { if (!sim.isKO) snd.call(); G.sel = -1; view.showRoutes(sim, off && !sim.isKO); if (G.auto && off && !sim.isKO && !sim.play.kick) setMode('first'); }
     else if (e.t === 'snap') { snd.snap(); if (off) setTimeout(() => buzz('', 0.7, 60), 230); view.showRoutes(sim, false); G.sel = -1; if (G.auto && off && !sim.run && !sim.play.sneak) setMode('first'); }
-    else if (e.t === 'throw') { snd.swish(); G.watch = G.mode === 'first'; }   // the thrower keeps his own eyes and watches it fly: a trigger or a button gives the whole field back else if (e.t === 'handoff') { if (G.auto) setMode('table'); }
+    else if (e.t === 'throw') { snd.swish(); if (sim.run) { if (G.auto) setMode('table'); } else G.watch = G.mode === 'first'; }   // the thrower keeps his own eyes and watches it fly: a trigger or a button gives the whole field back else if (e.t === 'handoff') { if (G.auto) setMode('table'); }
     else if (e.t === 'catch') { snd.catch(); snd.cheer(0.12, 1); world.cheer(0.25); if (off) buzz('', 0.5, 50); } else if (e.t === 'tackle' || e.t === 'miss') { snd.hit(e.f ?? (e.t === 'tackle' ? 0.85 : 0.3)); if (e.t === 'tackle' || e.id === sim.ctl) buzz('', e.t === 'tackle' ? 1 : 0.5, 120); } else if (e.t === 'kick' || e.t === 'kickoff') { snd.kick(); view.showRoutes(sim, false); if (e.t === 'kickoff') world.cheer(0.4); } else if (e.t === 'flag' || e.t === 'timeout') snd.whistle(true); else if (e.t === 'swat') snd.catch(); else if (e.t === 'inc' || e.t === 'drop' || e.t === 'fgno') snd.groan(e.t === 'fgno' ? 0.5 : 0.25);
     else if (e.t === 'fumble') { snd.groan && snd.groan(0.3); world.cheer(0.5); buzz('', 0.6, 80); } else if (e.t === 'recover') snd.catch();
     else if (e.t === 'td' || e.t === 'fgood') { snd.cheer(0.5, 4); world.cheer(1); } else if (e.t === 'first') { snd.cheer(0.2, 1.5); world.cheer(0.45); } else if (e.t === 'int') { snd.catch(); world.cheer(0.6); if (off) snd.groan(0.6); else snd.cheer(0.3, 2); } else if (e.t === 'whistle') { snd.whistle(); if (G.auto) setMode('table'); } }

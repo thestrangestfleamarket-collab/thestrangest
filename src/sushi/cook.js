@@ -4,6 +4,7 @@ import { G } from './ctx.js';
 import { avatarsReady, makePerson, ready } from './avatars.js';
 
 const NECK = [0.1, 0.09];   // your eyes over the joint your head turns on: that far above it, that far before it (metres)
+const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export function buildCook() {
   const cook = { on: false, P: null }; G.cook = cook; let yaw = null; const arm = {};
   const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3(), _n = new THREE.Vector3(), tL = new THREE.Vector3(), tR = new THREE.Vector3(), TINY = new THREE.Vector3(0.001, 0.001, 0.001), ONE = new THREE.Vector3(1, 1, 1);
@@ -17,6 +18,8 @@ export function buildCook() {
   cook.update = (dt) => {
     if (!cook.P) { if (!avatarsReady() || !ready('carving_chef') || G.mode === 'menu') return; cook.P = make(); if (!cook.P) return; }
     const P = cook.P, cam = G.camera;
+    // your own body is not drawn to your own eyes (owner, 30 Nov 2026): while you play its meshes wear a material that writes nothing; its shadow stays, and so does everyone else's sight of you (their pages draw you themselves)
+    { const own = G.mode !== 'menu'; if (own !== cook.own) { cook.own = own; P.root.traverse((o) => { if (!o.isMesh) return; o.userData.seen ||= o.material; o.material = own ? UNSEEN : o.userData.seen; }); } }
     if (G.mode === 'menu') { P.root.position.set(0, 0, 0.55); P.root.rotation.y = Math.PI; P.hands.L = P.hands.R = null; for (const s of ['L', 'R']) P.part('hand' + s)[0].scale.copy(ONE); P.update(dt); return; }   // (the way in's picture of the cart: the cook stands at the counter)
     cam.getWorldPosition(_c); cam.getWorldDirection(_d); const want = Math.atan2(_d.x, _d.z);
     if (yaw == null) yaw = want; const df = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)); if (Math.abs(df) > 0.45) yaw += (df - Math.sign(df) * 0.45) * Math.min(1, dt * 8);   // the body follows the head only past a turn of the neck

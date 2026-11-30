@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, mat, mesh, box, cyl, clamp } from './ctx.js';
 import * as T from './tex.js';
+import { buildBricks } from './bricks.js';
 import { buildBlock } from './block.js';
 import { buildSky } from './sky.js';
 import * as E from './ephem.js';
@@ -32,6 +33,7 @@ export function buildAlley(scene, o = {}) {
   const lampMats = [];   // each: emissiveIntensity = lit * (userData.k or 1.6)
   // ---- the corner itself (corner.js), and what stands lit and drives by on it (street.js)
   const corner = buildCorner(city);
+  buildBricks(city, NZ);   // the cart's side: brick apartments, closed garages, brick wall (bricks.js)
   // the yard wall behind the park-side row of fronts: a dark brick wall past the row's ends, the skyline over it
   { const W = 330, H = 3.4, g = new THREE.PlaneGeometry(W, H), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 2.4, uv.getY(i) * H / 2.4);
     const w = new THREE.Mesh(g, T.surface(mat({ map: T.photo('brick_dark'), color: 0x8a8480 }), { grime: 0.4 })); w.rotation.y = Math.PI; w.position.set(-30, H / 2 - 0.3, NZ + ROWD + 0.35); w.userData.keep = true; w.userData.nopick = true; w.receiveShadow = true; city.add(w); }

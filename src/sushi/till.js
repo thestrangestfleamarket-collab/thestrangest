@@ -49,7 +49,8 @@ export function buildTill(scene, C) {
   const till = { open: false, slots: {}, float: 0, last: '' };
   G.till = till; pics(); // the money's pictures asked for now, so the first bill laid down is not blank
   // the register: Poly Haven's CashRegister_01 (CC0), small, on the back counter behind the cook, its drawer toward you
-  const S = 0.68, reg = new THREE.Group(); reg.position.set(0.2, 0.9, 1.68); reg.rotation.y = Math.PI; reg.scale.setScalar(S); C.group.add(reg);
+  // (the register at its own size on the widened back counter: owner, 30 Nov 2026)
+  const S = 1, RX = 0.16, RZ = 1.6, reg = new THREE.Group(); reg.position.set(RX, 0.9, RZ); reg.rotation.y = Math.PI; reg.scale.setScalar(S); C.group.add(reg);
   const loc = (x, y, z) => new V3(x, y, z).multiplyScalar(S).applyAxisAngle(new V3(0, 1, 0), Math.PI).add(reg.position);
   const OPEN = 0.1835; let drawer = null, dz = 0;
   till.regPos = loc(0.03, 0.42, 0.1);
@@ -60,7 +61,7 @@ export function buildTill(scene, C) {
     g.scene.traverse((o) => { if (o.isMesh) { const m = o.material; o.material = mat({ map: m.map, color: m.name && /glass/i.test(m.name) ? 0x8a8f90 : 0xb0aca4, transparent: !!(m.name && /glass/i.test(m.name)), opacity: m.name && /glass/i.test(m.name) ? 0.35 : 1 }); o.castShadow = true; o.receiveShadow = true; o.userData.button = btn; } if (/drawer/i.test(o.name)) drawer = o; });
     reg.add(g.scene); till.ready = true; if (drawer) { drawer.traverse((o) => { if (o.isMesh) o.userData.button = undefined; }); drawer.position.z = dz; fill(drawer); }
   }).catch(() => { });
-  if (PH.ready) PH.box(0.2 - 0.075 * S, 0.9 + 0.17, 1.68 - 0.045 * S, 0.3 * S, 0.17, 0.215 * S); // solid to what is set down on it
+  if (PH.ready) PH.box(RX - 0.075 * S, 0.9 + 0.17 * S, RZ - 0.045 * S, 0.3 * S, 0.17 * S, 0.215 * S); // solid to what is set down on it
   // the drawer: bills under their clips at the back, coins in the cups in front (the model's own layout)
   const SL = { b1: [-0.13, 0.085], b5: [-0.03, 0.085], b10: [0.07, 0.085], b20: [0.17, 0.085], c25: [-0.13, 0.18], c10: [-0.03, 0.18], c1: [0.07, 0.18] };
   const slotPos = (k) => loc(SL[k][0], 0.1, SL[k][1] + OPEN);

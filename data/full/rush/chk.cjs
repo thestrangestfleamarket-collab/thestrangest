@@ -1,4 +1,0 @@
-const fs=require('fs');for(const id of process.argv.slice(2)){const b=fs.readFileSync('/home/user/thestrangest/data/rush/cars/'+id+'.glb'),jl=b.readUInt32LE(12),j=JSON.parse(b.subarray(20,20+jl));
- let img=0,geo=0;for(const i of j.images||[])img+=j.bufferViews[i.bufferView].byteLength;for(const a of j.accessors)geo+=j.bufferViews[a.bufferView].byteLength;
- console.log(id,'json',jl,'img',img,'geo',geo,'nodes',j.nodes.map(n=>n.name).join(','));
- for(const n of j.nodes)if(/^wheel/.test(n.name)){let lo=[9,9,9],hi=[-9,-9,-9];for(const p of j.meshes[n.mesh].primitives){const a=j.accessors[p.attributes.POSITION];for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],a.min[k]);hi[k]=Math.max(hi[k],a.max[k]);}}console.log('  ',n.name,n.translation.map(v=>v.toFixed(3)).join(' '),'size',lo.map((v,k)=>(hi[k]-v).toFixed(3)).join(' '),j.meshes[n.mesh].primitives.length+' prims');}}

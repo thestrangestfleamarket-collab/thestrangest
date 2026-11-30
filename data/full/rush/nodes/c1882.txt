@@ -1,8 +1,0 @@
-c1882 size 1.19 x 1.38 x 4.50  (node: tris | centre | size | materials)
-    #2 Object_2                             8952 |  -0.03   0.46   2.22 |  0.98  0.10  0.06 | mat0_backlights
-    #3 Object_3                            55894 |   0.01   0.78  -0.00 |  1.17  1.20  4.47 | mat0_body
-    #4 Object_4                             8952 |   0.01   0.46  -2.22 |  0.98  0.10  0.06 | mat0_headlights
-    #5 Object_5                             2772 |   0.46   0.22   0.93 |  0.18  0.43  0.42 | mat0_wheel1
-    #6 Object_6                             2772 |   0.50   0.22  -1.21 |  0.19  0.42  0.42 | mat0_wheel2
-    #7 Object_7                             2772 |  -0.48   0.22   0.93 |  0.17  0.44  0.42 | mat0_wheel3
-    #8 Object_8                             2772 |  -0.51   0.23  -1.20 |  0.18  0.44  0.43 | mat0_wheel4

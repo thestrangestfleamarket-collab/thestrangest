@@ -15,6 +15,7 @@ import { GripHand, Body } from './hands.js';
 import { startLife } from './life.js';
 import { buildGun, RACK, BOX } from './gun.js';
 import { buildTeach } from './teach.js';
+import { buildAlong } from './along.js';
 import { installAir } from '../sushi/air.js';
 import { ROOM } from './garage.js';
 
@@ -97,7 +98,7 @@ function card(lines, w = 0.86) {
   return m;
 }
 const VR_GUIDE = [['RIGHT TRIGGER', 'kick drum'], ['LEFT TRIGGER', 'open the hi-hat'], ['GRIP ON A CYMBAL', 'choke it'], ['RIGHT STICK  ↕', 'stick angle'], ['RIGHT GRIP + STICK  ↕', 'body forward / back'], ['LEFT STICK  ↕', 'seat height'],
-  ['LEFT STICK  ↔', 'timing: earlier / later'], ['RIGHT STICK  ↔ / CLICK', 'metronome tempo / on-off'], ['LEFT STICK  CLICK', 'garage door up / down'], ['HOLD A', 'talk to a neighbour'], ['X', 'stand up / sit down at the stool'], ['ON YOUR FEET', 'left stick walks, right stick turns'], ['YOUR FEET, or a pedal', 'the kick (and hi-hat) where the headset sees them'], ['BOTH TRIGGERS, 3 s', 'send a picture of what you see'], ['RIGHT GRIP + STICK  ↔', 'television: volume, off at nothing'], ['Y', 'lessons (left stick ↔ picks one)'], ['B', 'hide this guide']];
+  ['LEFT STICK  ↔', 'timing: earlier / later'], ['RIGHT STICK  ↔ / CLICK', 'metronome tempo / on-off'], ['LEFT STICK  CLICK', 'garage door up / down'], ['A', 'play along: notes fly onto what to hit (left stick ↔ picks the track)'], ['X', 'stand up / sit down at the stool'], ['ON YOUR FEET', 'left stick walks, right stick turns'], ['YOUR FEET, or a pedal', 'the kick (and hi-hat) where the headset sees them'], ['BOTH TRIGGERS, 3 s', 'send a picture of what you see'], ['RIGHT GRIP + STICK  ↔', 'television: volume, off at nothing'], ['Y', 'lessons (left stick ↔ picks one)'], ['B', 'hide this guide']];
 
 // a small readout that shows only while a setting is being changed
 const readout = (() => {
@@ -121,7 +122,7 @@ const readout = (() => {
 
 // ---------- build ----------
 const head = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-let kit, sticks, garage, body, hands, metro, life, gun, teach;
+let kit, sticks, garage, body, hands, metro, life, gun, teach, along;
 // on your feet: where they are and which way you face (a screen); in a headset the rig is moved under you
 const walk = { on: false, pos: new THREE.Vector3(0, 0, 0.5), bob: 0 };
 const mkHand = () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), grip: false, gripDown: false, gripUp: false, trigDown: false });
@@ -193,6 +194,7 @@ async function build() {
   gun = buildGun(scene, garage, life.street, sound, kit, T, { readout: (t) => readout.show(t, clock.elapsedTime), pulse, kit: (n, v, z, r) => onHit(n, v, z, r, 0, 0, null) });
   D.gun = gun;
   teach = buildTeach(scene, kit, sound, set, keep); D.teach = teach;
+  along = buildAlong(scene, kit, sound, set, keep); D.along = along;
   if (set.tv !== undefined) garage.tv.vol = set.tv;
   guide.gun = card([['THE SHOTGUN', ''], ['RIGHT GRIP', 'take it; let go here to hang it up'], ['LEFT GRIP at the box', 'shells onto your belt'], ['LEFT GRIP at your hip', 'a shell in your hand'], ['PUSH IT IN under the gun', 'loads the tube (five)'], ['LEFT GRIP on the fore-end', 'pull back, push forward: pump'], ['RIGHT TRIGGER', 'fire']], 0.8);
   guide.gun.position.set(RACK.x, 2.12, ROOM.z1 - 0.03); guide.gun.rotation.y = Math.PI; scene.add(guide.gun);
@@ -226,6 +228,7 @@ function onHit(piece, vel, zone, r, lx, lz, side) {
   }
   life.note(vel);
   teach.hit(piece, vel, side);
+  along.hit(piece);
   if (vel > 0.5) garage.jolt((vel - 0.5) * (cym ? 0.5 : 1));
   shake.v = Math.max(shake.v, vel * (piece === 'kick' ? 1 : 0.4));
   const l = guide.labels[piece];
@@ -271,7 +274,7 @@ async function sendPicture(now) {
   snapper.busy = false;
 }
 
-const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, the shells, the television · <b>R</b> load a shell · <b>F</b> pump · <b>CLICK</b> fire · <b>O</b> door · <b>ENTER</b> talk · <b>TAB</b> sit at the stool';
+const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, the shells, the television · <b>R</b> load a shell · <b>F</b> pump · <b>CLICK</b> fire · <b>O</b> door · <b>TAB</b> sit at the stool';
 let SEAT_HELP = '';
 // ---------- on your feet: what stops you, standing up and sitting down ----------
 const BODY_R = 0.28;
@@ -392,13 +395,13 @@ function vrInput(dt, now) {
       if ((P.trig || 0) > 0.12 && trig <= 0.12) rumble('left', 0.3, 0.03);
       if (!(feet.seen && trig < 0.05) && !feet.key) { sound.setHat(trig, rate); kit.setHat(trig); }
       if (Math.abs(sy) > 0.5 && Math.abs(sx) < 0.4) { set.height = Math.max(-0.4, Math.min(0.4, set.height - sy * dt * 0.2)); placeRig(); readout.show('SEAT ' + (set.height >= 0 ? '+' : '') + Math.round(set.height * 100) + ' cm', now); keep(); }
-      if (teach.on) { if (Math.abs(sx) > 0.7 && !P.step) { P.step = true; teach.go(Math.sign(sx)); } if (Math.abs(sx) < 0.3) P.step = false; }
+      if (teach.on || along.on) { if (Math.abs(sx) > 0.7 && !P.step) { P.step = true; (along.on ? along : teach).go(Math.sign(sx)); } if (Math.abs(sx) < 0.3) P.step = false; }
       else if (Math.abs(sx) > 0.6 && Math.abs(sy) < 0.4) { set.lead = Math.max(0, Math.min(80, set.lead + sx * dt * 25)); sticks.lead = set.lead / 1000; readout.show('HITS ' + Math.round(set.lead) + ' ms EARLY', now); keep(); }
     }
     if (side === 'left') { if (a && !P.a) { if (walk.on) sit(now); else stand(now); } if (th && !P.th) { garage.toggleDoor(); readout.show(garage.door.want > 0.5 ? 'DOOR UP' : 'DOOR DOWN', now); } }
-    else if (a !== !!P.a) life.listen(a);
+    else if (a && !P.a) playAlong(now);
     P.a = a;
-    if (b && !P.b) { if (side === 'left') { teach.start(); readout.show(teach.on ? 'LESSONS' : 'LESSONS OFF', now); } else guide.on = !guide.on; }
+    if (b && !P.b) { if (side === 'left') lessons(now); else guide.on = !guide.on; }
     // a cymbal held is a cymbal stopped
     if (sq > 0.6) for (const p of kit.pieces) if (p.kind === 'cymbal') {
       _a.copy(_p).applyMatrix4(p.inv);
@@ -439,7 +442,6 @@ function playKey(code, now) {
 addEventListener('keydown', (e) => {
   if (D.mode === 'vr' && !walk.on && !e.repeat) { if (e.code === 'Space' || e.code === 'KeyB' || e.code === 'PageDown') { kick(0.75); e.preventDefault(); } else if (e.code === 'KeyV' || e.code === 'PageUp') { sound.setHat(1); kit.setHat(1); feet.key = true; } return; }
   if (D.mode !== 'screen') return;
-  if (e.target === $('say')) { if (e.code === 'Enter') { life.say($('say').value); $('say').value = ''; $('say').blur(); $('say').hidden = true; } else if (e.code === 'Escape') { $('say').blur(); $('say').hidden = true; } return; }
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { if (walk.on) sit(clock.elapsedTime); else stand(clock.elapsedTime); } return; }
   if (walk.on) { scr.keys.add(e.code); if (!e.repeat) { if (e.code === 'KeyE') ginp.screen.use = true; else if (e.code === 'KeyR') ginp.screen.reload = true; else if (e.code === 'KeyF') ginp.screen.pump = true; else if (e.code === 'KeyO') garage.toggleDoor(); else if (e.code === 'KeyN') life.skip(); else if (e.code === 'KeyP') sendPicture(clock.elapsedTime); else if (e.code === 'KeyH') guide.on = !guide.on; else if (e.code === 'Enter') { const b = $('say'); b.hidden = false; b.focus(); e.preventDefault(); } } if (/^(Space|Arrow)/.test(e.code)) e.preventDefault(); return; }
   if (e.repeat) { if (KEYMAP[e.code] || e.code === 'Space') e.preventDefault(); return; }
@@ -450,12 +452,12 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyH') guide.on = !guide.on;
   else if (e.code === 'KeyO') { garage.toggleDoor(); readout.show(garage.door.want > 0.5 ? 'DOOR UP' : 'DOOR DOWN', now); }
   else if (e.code === 'KeyN') life.skip();
-  else if (e.code === 'KeyL') { teach.start(); readout.show(teach.on ? 'LESSONS' : 'LESSONS OFF', now); }
-  else if (e.code === 'Comma' || e.code === 'Period') teach.go(e.code === 'Comma' ? -1 : 1);
+  else if (e.code === 'KeyL') lessons(now);
+  else if (e.code === 'KeyK') playAlong(now);
+  else if (e.code === 'Comma' || e.code === 'Period') (along.on ? along : teach).go(e.code === 'Comma' ? -1 : 1);
   else if (e.code === 'Minus' || e.code === 'Equal') { set.tv = garage.tvVol(e.code === 'Minus' ? -0.1 : 0.1); readout.show(set.tv > 0.01 ? 'TELEVISION ' + Math.round(set.tv * 100) + '%' : 'TELEVISION OFF', now); keep(); }
   else if (e.code === 'KeyK') { garage.tvToggle(); readout.show(garage.tv.on ? 'TELEVISION ON' : 'TELEVISION OFF', now); }
   else if (e.code === 'KeyP') sendPicture(now);
-  else if (e.code === 'Enter') { const b = $('say'); b.hidden = false; b.focus(); e.preventDefault(); }
   else if (e.code === 'KeyM') toggleMetro(now);
   else if (e.code === 'BracketLeft' || e.code === 'BracketRight') { set.bpm = Math.max(40, Math.min(240, set.bpm + (e.code === 'BracketLeft' ? -4 : 4))); readout.show('TEMPO ' + set.bpm, now); keep(); }
   else if (playKey(e.code, now)) e.preventDefault();
@@ -521,6 +523,10 @@ function screenSticks(now) {
   }
 }
 
+// lessons and play along: one at a time
+function lessons(now) { along.start(false); teach.start(); readout.show(teach.on ? 'LESSONS' : 'LESSONS OFF', now); }
+function playAlong(now) { teach.start(false); along.start(); readout.show(along.on ? 'PLAY ALONG' : 'PLAY ALONG OFF', now); }
+
 // ---------- the metronome ----------
 metro = { on: false, next: 0, beat: 0 };
 function toggleMetro(now) { metro.on = !metro.on; metro.next = 0; metro.beat = 0; readout.show(metro.on ? 'METRONOME ' + Math.round(set.bpm) : 'METRONOME OFF', now); }
@@ -584,8 +590,9 @@ renderer.setAnimationLoop(() => {
   }
   sticks.detect = vr;
   sticks.update(dt);
-  if (!teach.on) metroTick();
+  if (!teach.on && !along.on) metroTick();
   teach.update();
+  along.update(dt);
   // your body: seated, the arms ending at the hands on the sticks
   const cam = camera;   // (in the headset too: the page's own camera is the one that stands in the rig, so the head goes where the rig is walked)
   cam.getWorldPosition(head.pos); cam.getWorldQuaternion(head.quat);
@@ -612,7 +619,7 @@ renderer.setAnimationLoop(() => {
   garage.haloM.opacity = vr ? 0.12 : 0; // a pane's glow: the bloom does it on a screen
   for (const n in guide.labels) guide.labels[n].visible = guide.on && !walk.on && !guide.labels[n].played;
   if (D.mode === 'screen' && D.walking !== walk.on) { D.walking = walk.on; $('help').innerHTML = walk.on ? WALK_HELP : SEAT_HELP; }
-  guide.card.visible = vr && guide.on && !walk.on && !teach.on;
+  guide.card.visible = vr && guide.on && !walk.on && !teach.on && !along.on;
   guide.gun.visible = guide.on;
   readout.tick(now);
   // the lamp's shadows follow the sticks; given up first if a frame ever runs long

@@ -5,6 +5,7 @@ import { AIR, installAir } from '../sushi/air.js';
 import { buildSky } from '../sushi/sky.js';
 import * as NY from './nyc.js';
 import { buildLife } from './life.js';
+import { buildArmy } from './army.js';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => Q.has(k) ? +Q.get(k) : d;
 const S = num('tall', 60), GRAV = 20, R_HAND = 6.5, R_LEG = 6, HIT = 6, CAP = num('cap', 600), DN = 300, POOL = num('pool', 7000), FARCAP = 3600, CELL = 120;
@@ -269,7 +270,7 @@ function physics(dt) {
 const CARS = 380, cars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), carMat(), CARS), PKN = 900, parked = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), carMat(), PKN); parked.frustumCulled = false; parked.count = 0; scene.add(parked); cars.frustumCulled = false; scene.add(cars);
 const CA = []; for (let i = 0; i < CARS; i++) { const r = rnd(), sz = r < .06 ? [2.6, 3.2, 12] : r < .16 ? [2.5, 3.3, 8.5] : r < .3 ? [2.1, 1.9, 5.2] : [1.9, 1.45, 4.6]; CA.push({ a: 0, off: rnd() * 900, dir: rnd() < .5 ? 1 : -1, v: 9 + rnd() * 8, flat: 0, sz, lane: rnd() < .5 ? 3.6 : 7.2 });
   cars.setColorAt(i, r < .06 ? _c.setRGB(.86, .88, .92) : r < .16 ? _c.setRGB(.8, .78, .72) : rnd() < .42 ? _c.setRGB(.95, .75, .1) : rnd() < .5 ? _c.setRGB(.08, .08, .09) : _c.setRGB(.2 + rnd() * .6, .2 + rnd() * .6, .22 + rnd() * .6)); }
-function traffic(dt) { const A = NY.AVES; let a0 = 0; while (a0 < A.length - 1 && A[a0] < head.x - 520) a0++; let a1 = a0; while (a1 < A.length - 1 && A[a1 + 1] < head.x + 520) a1++;
+function traffic(dt) { if (life.drive) return life.drive(dt, cars, CA); const A = NY.AVES; let a0 = 0; while (a0 < A.length - 1 && A[a0] < head.x - 520) a0++; let a1 = a0; while (a1 < A.length - 1 && A[a1 + 1] < head.x + 520) a1++;
   for (let i = 0; i < CARS; i++) { const c = CA[i]; c.off += c.v * c.dir * dt; if (c.off > 900 || c.off < 0 || c.a < a0 || c.a > a1) { c.off = (c.off % 900 + 900) % 900; if (c.a < a0 || c.a > a1 || rnd() < .3) c.a = a0 + Math.floor(rnd() * (a1 - a0 + 1)); c.flat = 0; }
     const x = A[c.a] + c.dir * (c.lane - 1.8), z = Math.round(head.z / 900) * 900 + c.off - 450 + ((head.z % 900 + 900) % 900 > 450 ? 0 : 0), n = NY.streetOf(z), pk = NY.parkAt(n, x);
     if (!c.flat && Math.hypot(x - head.x, z - head.z) < R_LEG + 2 && headV.lengthSq() > 9) { c.flat = 1; puff(x, 2, z); }
@@ -414,3 +415,6 @@ renderer.setAnimationLoop(now => {
 window.__giant = { G, CU, life, MONTH, TR, spawn, lots, active, rig, head, renderer, hands, S, LOOK, TOTAL, NY, inside, strike, punch, reset, turn, goTo, setHour, setWx, staticAt, where, lotOf: (name) => lots.find(L => L.name === name),
   simulate(s) { for (let i = 0, n = Math.round(s * 60); i < n; i++) { G.t += 1 / 60; manage(1 / 60); physics(1 / 60); } },
   stats() { let awake = 0, blocks = 0; for (const d of G.debris) if (!d.asleep && !d.dying) awake++; for (const L of active) blocks += L.left; return { lots: lots.length, total: TOTAL, active: active.size, blocks, used, far: far.count, loose: G.debris.length, awake, down: G.down, fps: G.fps, cost: G.cost, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
+// the army (army.js) is built once life is and stepped with it; a page stepped by hand (simulate) steps the streets and the war too
+const army = buildArmy({ scene, rig, camera, renderer, NY, head, headV, G, Q, S, inside, shoreDist, LOOK, spawn, puff, staticAt, strike, hands, life, reset });
+{ const sim = window.__giant.simulate; Object.assign(window.__giant, { army, simulate(s) { for (let i = 0, n = Math.round(s * 60); i < n; i++) { sim(1 / 60); life.react(1 / 60); army.update(1 / 60); } } }); }

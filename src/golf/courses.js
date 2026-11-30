@@ -13,6 +13,7 @@ export const COURSES = [
         obstacles: [{ type: 'rock', t: 0.22, v: 0.4, r: 0.17 }, { type: 'rock', t: 0.4, v: -0.45, r: 0.21 }, { type: 'rock', t: 0.55, v: 0.1, r: 0.15 }, { type: 'rock', t: 0.7, v: 0.5, r: 0.18 }, { type: 'rock', t: 0.84, v: -0.35, r: 0.13 }] },
       { name: 'The Long Way Round', par: 5, at: [0, 0, 0], rot: 0,
         path: [[-0.9, 0, -10.9, 1.5], [-0.8, 0, -12.3, 1.5], [0.3, 0.2, -13.7, 1.7], [2.4, 0, -14.3, 1.8], [4.6, 0.15, -13.4, 1.7], [6.6, 0, -13.4, 1.8], [8.6, 0, -13.8, 2.1]],
+        zones: [[0.53, 0.61, 'sand']],
         obstacles: [{ type: 'rock', t: 0.16, v: -0.4, r: 0.16 }, { type: 'rock', t: 0.3, v: 0.45, r: 0.2 }, { type: 'rock', t: 0.44, v: -0.25, r: 0.15 }, { type: 'rock', t: 0.56, v: 0.5, r: 0.19 }, { type: 'rock', t: 0.68, v: -0.5, r: 0.17 }, { type: 'rock', t: 0.8, v: 0.2, r: 0.15 }, { type: 'rock', t: 0.9, v: -0.55, r: 0.14 }] },
     ],
   },

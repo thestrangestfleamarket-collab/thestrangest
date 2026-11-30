@@ -1,5 +1,5 @@
 // STATION's whole station with no screen or network: power, reactor, coolant, air, doors, fire, orbit, contacts and weapons as one plain state; SI units (Pa, K, mol, W, m, s, kg)
-export const R = 8.314, MU = 3.986004418e14, RE = 6378137, J2 = 1.08263e-3, SIG = 5.670374e-8, WE = 7.2921159e-5;
+export const R = 8.314, MU = 3.986004418e14, RE = 6378137, J2 = 0, SIG = 5.670374e-8, WE = 7.2921159e-5;
 export const NOM = { P: 101325, o2: 0.21, T: 295 };
 export const RX = { Pmax: 1.2e6, UA: 3000, C: 3e5, scram: 1300, melt: 1600 }, HT = { C: 5e6, A: 200 }, LT = { C: 8e6, A: 1800 };
 export const SOL = { P: 80e3 }, BAT = { cap: 300 * 3.6e6, chg: 150e3, dis: 400e3, eff: 0.95 };
@@ -8,12 +8,12 @@ export const WPN = { pdcRange: 5000, pdcRate: 60, pdcSigma: 1e-3, beam: 100e3, l
 export const STN = { mass: 2e6, area: 3000, cd: 2.2, radius: 80, thrust: 4000, isp: 300 };
 
 export const SYSTEMS = {
-  eps: { name: 'Electrical power', text: 'A fission reactor on bus A, solar arrays on bus B and a battery on the emergency bus E, joined by three ties. When supply falls short the lowest-priority loads trip first.' },
+  eps: { name: 'Electrical power', text: 'A fission reactor on bus A, solar arrays on bus B (lit by the system\'s one star, eclipsed when the mouth is between) and a battery on the emergency bus E, joined by three ties. When supply falls short the lowest-priority loads trip first.' },
   rx: { name: 'Reactor', text: 'Control rods set fission power; two primary pumps carry core heat to the power converter, whose efficiency follows the core and radiator temperatures. The core scrams itself at ' + RX.scram + ' K.' },
   tcs: { name: 'Thermal control', text: 'Every watt used ends as heat. Air handlers pass cabin heat to the coolant loop; two pumps carry it to radiators that reject it to space. The reactor has its own hot loop and radiator.' },
   eclss: { name: 'Life support', text: 'The oxygen generator splits water, scrubbers remove carbon dioxide, nitrogen holds total pressure. All of it sits in the life support bay and reaches other compartments only through open doors and running air handlers.' },
   str: { name: 'Structure and doors', text: 'Eight pressure compartments joined by doors. A rapid fall in pressure closes automatic doors and stops gas make-up until reset.' },
-  gnc: { name: 'Orbit', text: 'A 420 km orbit at 51.6 degrees. Thin air drags the station down; thrusters raise it again and move it out of the way of debris.' },
+  gnc: { name: 'Orbit', text: 'The station circles the mouth of a wormhole, 420 km above its throat, far outside the home galaxy. The mouth holds a planet\'s mass in a sphere 12,750 km across. Thin gas falling into it drags the station down; thrusters raise it again and move it out of the way of debris. Below 250 km there is no climbing back.' },
   cdh: { name: 'Computers and communications', text: 'The main or backup computer runs every automatic function. With neither running, the reactor, the air and the doors are in manual.' },
   sen: { name: 'Sensors', text: 'The radar tracks what is large or near enough. Catalogued objects are tracked from the ground while communications are up.' },
   def: { name: 'Defence', text: 'Two point-defence cannons for the last five kilometres, a laser that reaches as far as the radar sees, and interceptors. Each costs power and heat.' }
@@ -353,5 +353,5 @@ pr('cpu', 'cdh', 'NO COMPUTER', ['cdh.'], [['POWER, breakers: switch on the back
 pr('crew', 'eclss', 'CREW MEMBER DOWN', ['crew.'], ['LIFE SUPPORT: find the compartment that is not survivable.', ['Make it survivable: pressure, oxygen, no fire.', S => Object.values(S.crew).every(k => !hazard(S, k.comp))], ['Everyone on their feet.', S => !Object.values(S.crew).some(k => k.down)]]);
 pr('dock', 'sen', 'DOCKING A SHIP', [], ['A ship comes in and holds at 500 m.', 'SENSORS: select it. Check nothing else is closing.', ['CLEAR TO DOCK.', S => S.con.some(c => c.kind === 'ship' && (c.st === 'final' || c.st === 'docked'))], ['Docked.', S => S.con.some(c => c.st === 'docked')], 'RELEASE when its business is done.']);
 pr('lock', 'str', 'AIRLOCK CYCLE', [], [['Both airlock doors closed.', S => !S.door['dock-lock'].open && !S.door['lock-space'].open], ['DEPRESS: the pump saves the air into the docking bay.', S => air(S, 'lock').P < 2500], ['OUTER HATCH open.', S => S.door['lock-space'].open], 'To come back: OUTER HATCH shut, REPRESS, then INNER DOOR.']);
-pr('orbit', 'gnc', 'ORBIT DECAYING', ['gnc.'], [['Thruster valves powered.', S => !!on(S, 'rcs')], 'Burn +1.0 m/s, and again: each raises the orbit about 1.8 km and costs about 680 kg of propellant.', ['Altitude above 350 km.', S => len(S.orb.r) - RE > 350e3], 'Below 250 km the air thickens fast and the station will not stay up.']);
+pr('orbit', 'gnc', 'ORBIT DECAYING', ['gnc.'], [['Thruster valves powered.', S => !!on(S, 'rcs')], 'Burn +1.0 m/s, and again: each raises the orbit about 1.8 km and costs about 680 kg of propellant.', ['Altitude above 350 km.', S => len(S.orb.r) - RE > 350e3], 'Below 250 km the infalling gas thickens fast and the station cannot climb back out.']);
 export function procFor(S) { let best = null, lvl = 0; for (const a in S.alarm) { const L = ALARMS[a].lvl + (S.alarm[a].ack ? 0 : 0.5); if (L <= lvl) continue; const p = Object.keys(PROCS).find(k => PROCS[k].alarms.some(x => a.startsWith(x))); if (p) { best = p; lvl = L; } } return best; }

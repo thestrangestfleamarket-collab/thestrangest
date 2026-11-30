@@ -3,7 +3,6 @@ const fs = require('fs'), es = require('esbuild');
 const js = es.buildSync({ entryPoints: ['src/station/main.js'], bundle: true, format: 'esm', target: 'es2022', charset: 'utf8', minify: process.env.MIN !== '0', legalComments: 'none', write: false, logLevel: 'error' }).outputFiles[0].text;
 const html = fs.readFileSync('src/station/station.html', 'utf8').replace('__STATION__', () => js.replace(/<\/script/gi, '<\\/script'));
 fs.mkdirSync('dist/station-assets', { recursive: true }); fs.writeFileSync('dist/station.html', html);
-fs.writeFileSync('dist/station-assets/stars.json', JSON.stringify(JSON.parse(fs.readFileSync('data/stars.json', 'utf8')).s.flatMap(s => s.map(v => Math.round(v * 100)))));
 const src = fs.readFileSync('src/station/main.js', 'utf8'), want = new Set([...src.matchAll(/'([a-z0-9_]+)'/g)].map(m => m[1])); for (const m of src.matchAll(/pbr\([^,]+, '([a-z0-9_]+)'/g)) for (const k of ['_color', '_normal', '_rough']) want.add(m[1] + k);
 const TEX = {}; for (const g of ['plane', 'hide', 'tank', 'drums', 'zombie']) for (const f of fs.readdirSync('data/' + g + '/tex')) if (f.endsWith('.jpg') && !TEX[f.slice(0, -4)]) TEX[f.slice(0, -4)] = 'data/' + g + '/tex/' + f;   // the other games' photographed surfaces (Poly Haven and ambientCG, CC0)
 const M = { drums: ['potted_plant_04'], zombie: ['wooden_bowl_01'], tank: ['seat', 'radio', 'switchbox', 'mfd', 'display', 'pipes', 'sconce', 'hatch', 'helmet'] };   // HULL DOWN's real fittings

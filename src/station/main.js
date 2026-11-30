@@ -1,7 +1,6 @@
 // STATION's page: the Operations room, walked on a screen or in a headset; every board reads and commands the one simulation (sim.js), which runs here in the page for now
 import * as THREE from 'three';
 import * as SIM from './sim.js';
-import { buildCosmos } from '../space/cosmos.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -37,26 +36,33 @@ const level = (n, v, dt) => { const g = loops[n]; if (g) g.gain.value += ((G.mut
 // ---- outside: the stars, the sun and the Earth below, turned as the orbit turns ----
 const sky = new THREE.Group(); scene.add(sky); let cosmos = null;
 const e3 = v => new THREE.Vector3(v[0], v[2], -v[1]), sunDir = new THREE.Vector3(1, 0, 0), qRoom = new THREE.Quaternion();
-const earth = new THREE.Mesh(new THREE.SphereGeometry(RE / 1000, 96, 64), new THREE.ShaderMaterial({ uniforms: { sun: { value: sunDir } },
+// the wormhole's mouth below: no surface, a throat that glows at its edge and shows another sky turning inside it
+const earth = new THREE.Mesh(new THREE.SphereGeometry(RE / 1000, 96, 64), new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } },
   vertexShader: 'varying vec3 vO; varying vec3 vN; varying vec3 vP; void main(){ vO = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform vec3 sun; varying vec3 vO; varying vec3 vN; varying vec3 vP;
+  fragmentShader: `uniform float t; varying vec3 vO; varying vec3 vN; varying vec3 vP;
     float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-    float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * n3(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
-    void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float d = dot(n, sun), day = smoothstep(-0.12, 0.25, d);
-      float e = fbm(vO * 3.1), land = smoothstep(0.5, 0.53, e), ice = smoothstep(0.82, 0.9, abs(vO.y) + 0.08 * fbm(vO * 9.0));
-      vec3 sea = mix(vec3(0.01, 0.05, 0.16), vec3(0.02, 0.12, 0.26), fbm(vO * 14.0)), gr = mix(vec3(0.08, 0.2, 0.06), vec3(0.42, 0.34, 0.2), smoothstep(0.35, 0.7, fbm(vO * 7.0 + 3.0)));
-      vec3 c = mix(mix(sea, gr, land), vec3(0.9), ice); float cl = smoothstep(0.5, 0.75, fbm(vO * 6.0 + vec3(0.0, 11.0, 0.0)) * (0.7 + 0.6 * fbm(vO * 40.0)));
-      c = mix(c, vec3(1.0), cl * 0.9); c *= day * 1.25; c += (1.0 - land) * (1.0 - cl) * pow(max(dot(reflect(-sun, n), v), 0.0), 60.0) * 0.6 * day;
-      float city = land * (1.0 - ice) * step(0.72, n3(vO * 160.0)) * step(0.55, fbm(vO * 20.0 + 5.0)); c += vec3(1.0, 0.75, 0.4) * city * (1.0 - day) * 0.8;
-      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c += vec3(0.25, 0.5, 1.0) * rim * (0.15 + day); gl_FragColor = vec4(c, 1.0); }` }));
+    float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n3(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+    void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float mu = max(dot(n, v), 0.0), rim = pow(1.0 - mu, 2.5);
+      float a = atan(vO.z, vO.x), r = acos(clamp(vO.y, -1.0, 1.0)); vec3 q = vec3(cos(a + r * 5.0 - t * 0.02) * r, sin(a + r * 5.0 - t * 0.02) * r, r * 1.7) * 3.0;
+      float s = fbm(q + vec3(0.0, 0.0, t * 0.01)), s2 = fbm(q * 2.7 - vec3(t * 0.015));
+      vec3 c = mix(vec3(0.02, 0.0, 0.05), vec3(0.32, 0.05, 0.42), smoothstep(0.35, 0.8, s)) + vec3(0.02, 0.3, 0.34) * smoothstep(0.55, 0.9, s2) * 0.7;
+      c *= 0.55 + 0.45 * mu; c += vec3(1.0) * step(0.9975, n3(vO * 420.0)) * (0.4 + 0.6 * mu) * 0.8;
+      c += vec3(0.5, 0.22, 0.9) * pow(1.0 - mu, 7.0) * 0.7 + vec3(0.9, 0.75, 1.0) * pow(1.0 - mu, 40.0) * 1.2; gl_FragColor = vec4(c, 1.0); }` }));
 sky.add(earth);
 const sunLight = new THREE.DirectionalLight(0xfff2e0, 0); scene.add(sunLight); scene.add(sunLight.target); sunLight.target.position.set(0, 1, 0); sunLight.castShadow = true; sunLight.shadow.mapSize.set(2048, 2048); sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.03; { const c = sunLight.shadow.camera; c.left = c.bottom = -10; c.right = c.top = 10; c.near = 1; c.far = 90; }
-fetch(BASE + 'stars.json').then(r => r.json()).then(cat => { const O = S.orb.s ? e3(S.orb.s) : new THREE.Vector3(1, 0, 0); cosmos = buildCosmos(cat, O); cosmos.scale.setScalar(4); cosmos.traverse(k => { if (k.material) k.material.fog = false; }); { const sun = cosmos.children[cosmos.children.length - 1]; sun.scale.setScalar(0.5); sun.children.forEach((m, i) => { if (i) m.material.color.multiplyScalar(0.18); }); } sky.add(cosmos); }).catch(() => { });
+// the sky of another quadrant: no stars we know, two clouds of gas, the home galaxy a small far spiral, one star to light the station
+{ let sd = 91; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, dir = () => { const u = R() * 2 - 1, a = R() * 6.2832, k = Math.sqrt(1 - u * u); return new THREE.Vector3(Math.cos(a) * k, u, Math.sin(a) * k); }, soft = (stops, n = 128) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, n, n); return new THREE.CanvasTexture(c); };
+  cosmos = new THREE.Group(); for (const [n, size, lo] of [[7000, 1.6, 0.15], [260, 3.2, 0.6]]) { const p = new Float32Array(n * 3), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const d = dir().multiplyScalar(9000), b = lo + Math.pow(R(), 5) * (1 - lo), k = R(), col = k < 0.55 ? [0.8, 0.88, 1] : k < 0.85 ? [1, 0.95, 0.82] : [1, 0.7, 0.55]; p.set([d.x, d.y, d.z], i * 3); c.set(col.map(v => v * b), i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); pts.frustumCulled = false; cosmos.add(pts); }
+  const blob = soft([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]), spr = (d, sc, col, op, map = blob) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); m.position.copy(d).multiplyScalar(8600); m.scale.setScalar(sc); cosmos.add(m); return m; };
+  for (const [c0, col, n, spread] of [[dir(), 0xb0409a, 9, 0.28], [dir(), 0x2f9aa8, 7, 0.22], [dir(), 0x9a6a30, 4, 0.15]]) for (let i = 0; i < n; i++) spr(c0.clone().add(dir().multiplyScalar(spread)).normalize(), 2200 + R() * 3200, col, 0.1 + R() * 0.12);
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); g.rotate(0.6); g.scale(1, 0.38); for (let i = 0; i < 2600; i++) { const arm = i % 2, r = Math.pow(R(), 0.7) * 118, a = r * 0.05 + arm * 3.1416 + (R() - 0.5) * 0.9; g.fillStyle = 'rgba(' + (200 + R() * 55 | 0) + ',' + (200 + R() * 40 | 0) + ',255,' + (0.5 * (1 - r / 125)).toFixed(2) + ')'; g.fillRect(Math.cos(a) * r, Math.sin(a) * r, 1.6, 1.6); } const core = g.createRadialGradient(0, 0, 0, 0, 0, 34); core.addColorStop(0, 'rgba(255,240,210,0.95)'); core.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = core; g.beginPath(); g.arc(0, 0, 34, 0, 6.2832); g.fill(); spr(new THREE.Vector3(-0.45, 0.5, -0.74).normalize(), 1500, 0xffffff, 0.9, new THREE.CanvasTexture(c)); }
+  cosmos.sun = new THREE.Group(); cosmos.sun.add(new THREE.Mesh(new THREE.SphereGeometry(55, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff4e0, fog: false, toneMapped: false }))); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, color: 0xffe2b0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gl.scale.setScalar(900); cosmos.sun.add(gl); cosmos.add(cosmos.sun); sky.add(cosmos); }
 function skyTick() {
   const up = e3(S.orb.r).normalize(), fwd = e3(S.orb.v).normalize(); fwd.addScaledVector(up, -fwd.dot(up)).normalize(); const right = new THREE.Vector3().crossVectors(fwd, up);
   qRoom.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate())).invert();
-  if (cosmos) cosmos.quaternion.copy(qRoom); camera.getWorldPosition(sky.position); sky.position.y = 0;
+  if (cosmos) { cosmos.quaternion.copy(qRoom); if (S.orb.s) cosmos.sun.position.copy(e3(S.orb.s)).multiplyScalar(8600); } earth.material.uniforms.t.value = S.t; camera.getWorldPosition(sky.position); sky.position.y = 0;
   earth.quaternion.copy(qRoom).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SIM.WE * S.t)); earth.position.set(0, -Math.hypot(...S.orb.r) / 1000, 0);
   if (S.orb.s) sunDir.copy(e3(S.orb.s)).applyQuaternion(qRoom); sunLight.position.copy(sunDir).multiplyScalar(40).add(sunLight.target.position); sunLight.intensity = S.orb.sun ? 2.0 : 0;
 }
@@ -98,7 +104,7 @@ for (const sx of [-1, 1]) { for (const z of [-4.6, -1.6, 4.4]) { const m = soft(
 const hemi = new THREE.HemisphereLight(0x8fa6c8, 0x2a2420, 0.05), lamps = [];
 const spot = (x, y, z, k, col = 0xcfe4f0, ang = 1.0) => { const l = new THREE.SpotLight(col, k, 11, ang, 0.85, 1.4); l.position.set(x, y, z); l.target.position.set(x, 0, z); l.castShadow = !LEAN; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.2; l.userData.k = k; scene.add(l, l.target); return l; };
 const pools = [[0, H - 0.05, -0.2, 26], [4.1, H - 0.05, 4.0, 14], [-4.6, H - 0.05, 4.2, 9]].map(([x, y, z, k]) => { put(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), x, H - 0.016, z, new THREE.MeshBasicMaterial({ color: 0xd8ecf8 })); return spot(x, y, z, k); });
-const earthshine = new THREE.DirectionalLight(0x7fa8e0, 0); earthshine.position.set(0, -6, -14); scene.add(earthshine);
+const earthshine = new THREE.DirectionalLight(0x8a78e0, 0);   // the mouth's own glow, from below and ahead earthshine.position.set(0, -6, -14); scene.add(earthshine);
 
 // ---- physics: the room has walls you cannot pass, and everything loose in it is a body with weight (Rapier); the room's gravity is its gravity plating ----
 const phys = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), things = [], rot = (ry = 0, rx = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ'));
@@ -293,7 +299,7 @@ const pEng = new Panel('eng', 'COOLANT, ORBIT AND AIRLOCK', 1.5, P => { const e 
   P.kv('Radiator out', (L.rad * 100).toFixed(0) + '% of ' + (L.health * 100).toFixed(0) + '%', 18, 206); P.btn('-', 18, 224, 60, 40, () => cmd('rad.set', 'lt', L.rad - 0.1)); P.btn('+', 86, 224, 60, 40, () => cmd('rad.set', 'lt', L.rad + 0.1));
   P.kv('Reactor loop', S.ht.T.toFixed(0) + ' K', 18, 296); P.kv('Radiating', kW(S.ht.q), 18, 326); P.kv('Primaries A / B', ab('rx.pumpA') + ' / ' + ab('rx.pumpB'), 18, 356, state('rx.pumpA') === 'running' && state('rx.pumpB') === 'running' ? C.ok : C.bad);
   P.text('ORBIT', 370, 84, C.blue, 22); P.kv('Altitude', km(e.alt) + ' km', 370, 116, e.alt < 350e3 ? C.bad : C.txt, 280); P.kv('Apo / peri km', km(e.apo) + ' / ' + km(e.peri), 370, 146, C.txt, 280); P.kv('Period', (e.period / 60).toFixed(1) + ' min', 370, 176, C.txt, 280);
-  P.kv('Speed', e.speed.toFixed(0) + ' m/s', 370, 206, C.txt, 280); P.kv('Over', Math.abs(e.lat).toFixed(1) + (e.lat < 0 ? ' S ' : ' N ') + Math.abs(e.lon).toFixed(1) + (e.lon < 0 ? ' W' : ' E'), 370, 236, C.txt, 280); P.kv('Sun', S.orb.sun ? 'daylight' : 'eclipse', 370, 266, C.txt, 280);
+  P.kv('Speed', e.speed.toFixed(0) + ' m/s', 370, 206, C.txt, 280); P.kv('Round the mouth', ((e.lon + 360) % 360).toFixed(1) + ' deg', 370, 236, C.txt, 280); P.kv('Sun', S.orb.sun ? 'daylight' : 'eclipse', 370, 266, C.txt, 280);
   P.kv('Propellant', S.prop.kg.toFixed(0) + ' kg', 370, 296, C.txt, 280); P.kv('Burn remaining', S.prop.dv.toFixed(2) + ' m/s', 370, 326, S.prop.dv ? C.warn : C.txt, 280);
   [[-1, 'BURN -1.0'], [-0.5, 'BURN -0.5'], [0.5, 'BURN +0.5'], [1, 'BURN +1.0']].forEach(([dv, l], i) => P.btn(l, 370 + (i % 2) * 145, 350 + Math.floor(i / 2) * 52, 135, 44, () => cmd('burn', dv)));
   P.text('AIRLOCK', 700, 84, C.blue, 22); P.kv('Pressure', kPa(a.P) + ' kPa', 700, 116, C.txt, 300); P.kv('Cycle', S.alk.mode, 700, 146, S.alk.mode === 'idle' ? C.txt : C.warn, 300); const er = r => { if (!r.ok) flash(r.err); };
@@ -402,7 +408,7 @@ const engage = w => { const t = selT(); if (!t) return flash('no track selected'
 const pHolo = new Panel('holo', 'HOLOGRAM', 0.86, P => { ['ORBIT', 'SHIP', 'TACTICAL'].forEach((m, i) => P.btn(m, 18 + i * 200, 70, 190, 64, () => { G.holo = m.toLowerCase(); }, G.holo === m.toLowerCase() ? C.on : C.btn));
   P.btn('<', 640, 70, 84, 64, () => { G.hyaw -= 0.4; }); P.btn('>', 732, 70, 84, 64, () => { G.hyaw += 0.4; }); P.btn('-', 836, 70, 80, 64, () => { G.hzoom = Math.max(0.6, G.hzoom - 0.2); }); P.btn('+', 924, 70, 80, 64, () => { G.hzoom = Math.min(2.4, G.hzoom + 0.2); });
   P.btn('TILT UP', 640, 142, 176, 54, () => { G.hpitch = Math.min(1.4, G.hpitch + 0.25); }); P.btn('TILT DOWN', 828, 142, 176, 54, () => { G.hpitch = Math.max(-0.3, G.hpitch - 0.25); });
-  if (G.holo === 'orbit') { const e = SIM.elements(S); P.text('ALTITUDE ' + km(e.alt) + ' km   PERIOD ' + (e.period / 60).toFixed(1) + ' min', 18, 180, C.txt, 26); P.text((S.orb.sun ? 'DAYLIGHT' : 'ECLIPSE') + '   over ' + Math.abs(e.lat).toFixed(0) + (e.lat < 0 ? 'S ' : 'N ') + Math.abs(e.lon).toFixed(0) + (e.lon < 0 ? 'W' : 'E'), 18, 220, C.dim, 24); P.text('PROPELLANT ' + S.prop.kg.toFixed(0) + ' kg   BURN LEFT ' + S.prop.dv.toFixed(2) + ' m/s', 18, 300, C.txt, 24);
+  if (G.holo === 'orbit') { const e = SIM.elements(S); P.text('ABOVE THE THROAT ' + km(e.alt) + ' km   PERIOD ' + (e.period / 60).toFixed(1) + ' min', 18, 180, C.txt, 26); P.text((S.orb.sun ? 'IN STARLIGHT' : 'ECLIPSED BY THE MOUTH') + '   ' + km(e.alt - 250e3) + ' km above the line of no return', 18, 220, C.dim, 22); P.text('PROPELLANT ' + S.prop.kg.toFixed(0) + ' kg   BURN LEFT ' + S.prop.dv.toFixed(2) + ' m/s', 18, 300, C.txt, 24);
     P.btn('BURN -0.5', 18, 360, 300, 90, () => cmd('burn', -0.5)); P.btn('BURN +0.5', 340, 360, 300, 90, () => cmd('burn', 0.5)); P.btn('BURN +1.0', 662, 360, 300, 90, () => cmd('burn', 1)); }
   else if (G.holo === 'ship') { const c = G.comp, a = SIM.air(S, c), x = S.comp[c], hz = SIM.hazard(S, c), d = c === 'spine' ? null : c === 'lock' ? 'dock-lock' : c + '-spine', n = Object.values(S.crew).filter(k => k.comp === c).length; P.btn('<', 18, 150, 80, 64, () => { G.comp = CK[(CK.indexOf(c) + CK.length - 1) % CK.length]; }); P.btn('>', 106, 150, 80, 64, () => { G.comp = CK[(CK.indexOf(c) + 1) % CK.length]; }); P.text(COMPS[c].name.toUpperCase(), 204, 182, C.blue, 34);
     P.text(kPa(a.P) + ' kPa   O2 ' + kPa(a.o2) + '   CO2 ' + a.co2.toFixed(0) + ' Pa   ' + degC(a.T) + ' C', 18, 250, C.txt, 26); P.text((x.fire > 0 ? 'FIRE  ' : '') + (x.breach > 0 ? 'HULL BREACH  ' : '') + (hz ? hz.toUpperCase() : 'air good') + '   crew here: ' + n, 18, 296, x.fire > 0 || x.breach > 0 || hz ? C.bad : C.ok, 26);
@@ -503,7 +509,7 @@ function frame(ms) { const dt = Math.min(0.1, (ms - last) / 1000 || 0); last = m
   level('hum', Object.values(S.bus).some(b => b.live) ? 0.22 : 0, dt); level('fan', S.eq['ahu.' + zone].run ? (zone === 'eng' ? 0.3 : 0.16) : 0, dt); level('alarm', loud ? 0.22 : 0, dt);
   holo.light.visible = zone === 'ops';
   for (const P of panels) { P.glow.visible = P.zone === zone; P.glow.intensity += ((P.lit ? (P.mesh.geometry.parameters.width > 2 ? 4.5 : 2.6) : 0) - P.glow.intensity) * Math.min(1, dt * 6); P.glow.color.setHex(P.lvl >= 4 ? 0xff7a6a : P.lvl >= 2 ? 0xd8c890 : 0x9affc0); P.glow.intensity *= 0.97 + 0.03 * Math.sin(G.t * 50 + P.mesh.id); }
-  earthshine.intensity = 0.06 * Math.max(0, Math.min(1, 0.15 + 1.2 * sunDir.y));
+  earthshine.intensity = 0.07;
   const me = S.crew.c0; veil.material.opacity += ((me ? Math.min(0.96, (1 - me.hp) * 1.15) : 0) - veil.material.opacity) * Math.min(1, dt * 3);
   const src = renderer.xr.isPresenting ? hands[G.hand || 0].c : camera, h = G.mode ? aimFrom(src) : null; cursor.visible = !!h; if (h) cursor.position.copy(h.point); if (G.drag) { const hd = aimFrom(G.drag.src); if (hd && hd.object.userData.panel === G.drag.P) { G.drag.last = hd.uv.x; G.drag.P.slide = (G.drag.last - G.drag.u) * 0.8; } }
   if (xr) { const tips = hands.map(k => k.c); for (const k of xrHands) if (k.joints && k.joints['index-finger-tip']) tips.push(k.joints['index-finger-tip']); touch(tips); }

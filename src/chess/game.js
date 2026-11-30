@@ -243,8 +243,8 @@ export function defaultTeam(map, owner) {
   return (m.team || LAYOUT).map(([type, lx, ly]) => ({ type, x: owner === 0 ? lx + ox : m.cols - 1 - lx - ox, y: owner === 0 ? ly + oy : m.rows - 1 - ly - oy }));
 }
 // The horde (a map with mode 'horde'): the next wave comes in on the far rows when the last has fallen, each larger and harder than the one before; those of yours still standing get a fifth of their health back.
-export function wave(s, events, rand = Math.random) {
-  const n = ++s.horde.wave, m = mapOf(s.map), free = [], list = [];
+export function wave(s, events, rand = Math.random, more = false) {   // more: the same wave again, when a stand has gone quiet
+  const n = more ? s.horde.wave : ++s.horde.wave, m = mapOf(s.map), free = [], list = [];
   for (let y = 0; y < m.zone; y++) for (let x = 0; x < s.cols; x++) if (!ground(s, x, y).solid && !unitAt(s, x, y)) free.push({ x, y });
   const [swarm, shot, brute] = m.foes || ['goblin', 'gobshot', 'troll'];   // a map may name its own horde
   for (let i = 0; i < Math.min(12, 3 + n); i++) list.push(swarm);
@@ -253,8 +253,8 @@ export function wave(s, events, rand = Math.random) {
   const up = n > 1 ? { hp: Math.min(20, 2 * (n - 1)), pow: Math.min(8, Math.floor((n - 1) / 2)) } : null, made = [];
   let id = s.units.reduce((a, u) => Math.max(a, u.id), 200);
   for (const type of list) { if (!free.length) break; const at = free.splice(Math.floor(rand() * free.length), 1)[0], u = piece(++id, type, 1, at.x, at.y, up && { ...up }); s.units.push(u); made.push(u.id); }
-  if (n > 1) for (const u of s.units) if (u.owner === 0) { const top = stats(u).hp, amt = Math.min(top - u.hp, Math.ceil(top / 5)); if (amt > 0) { u.hp += amt; events.push({ t: 'heal', id: u.id, amt }); } }
-  events.push({ t: 'wave', n, ids: made });
+  if (n > 1 && !more) for (const u of s.units) if (u.owner === 0) { const top = stats(u).hp, amt = Math.min(top - u.hp, Math.ceil(top / 5)); if (amt > 0) { u.hp += amt; events.push({ t: 'heal', id: u.id, amt }); } }
+  events.push({ t: 'wave', n, ids: made, more });
 }
 // A match starts in play with the standing line-ups; with setup, each side first picks and places its own (setTeam), then begin().
 export function newGame(map = 'board', { setup = false, budget } = {}) {
@@ -502,6 +502,7 @@ function endTurn(s, events, skipped) {
   s.quiet = (s.quiet || 0) + 1;
   if (s.winner === null) checkWinner(s, events);
   if (s.winner !== null) return;
+  if (s.horde && s.quiet >= 24) { s.quiet = 0; wave(s, events, Math.random, true); }   // nobody hurt for a long while: more of the horde come in
   if (!s.horde && s.quiet >= QUIET) { s.winner = -1; events.push({ t: 'over', winner: -1 }); return; }
   if (!s.horde && s.winner === null && s.passes >= MAX_PASSES) {
     s.winner = -1;

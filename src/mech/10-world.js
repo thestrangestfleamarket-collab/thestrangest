@@ -83,11 +83,12 @@ const MW_POI = {
 };
 const MW_NAMES = ['Ash', 'Cinder', 'Grey', 'Hollow', 'Iron', 'Raven', 'Salt', 'Thorn', 'Wolf', 'Bleak', 'Ember', 'Frost', 'Mire', 'Dusk', 'Stone', 'Black', 'Red', 'High', 'Low', 'Far', 'Old', 'Wyrm', 'Bone', 'Storm', 'Gallow', 'Kings', 'Widow', 'Lantern', 'Rook', 'Sable'];
 
-function makeWorld(seed) {
-  const W = MW.W, WL = MW.WL, RW = MW.RW, sd = (seed * 53) % 997, rng = makeRng(seed * 7919 + 13);
+function makeWorld(seed, kind) {
+  const isle = kind === 'isle', IR = 176, W = MW.W, WL = MW.WL, RW = MW.RW, sd = (seed * 53) % 997, rng = makeRng(seed * 7919 + 13);
   // ---- the five lands: nine sites on a loose 3x3, each land at least once, the border between two warped by noise
   const sites = [], ord = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4].sort(() => rng() - .5).slice(0, 9);
   { const have = new Set(ord); for (let b = 0; b < 5; b++) if (!have.has(b)) ord[rng.int(0, 8)] = b; }
+  if (isle) for (let k = 0; k < 9; k++) if (ord[k] === 3) ord[k] = (k + seed) % 3;   // no lava for a sea
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) sites.push({ x: (i - 1) * W * .66 + rng.range(-1, 1) * W * .13, z: (j - 1) * W * .66 + rng.range(-1, 1) * W * .13, b: ord[j * 3 + i] });
   const B2 = { a: 0, b: 0, wa: 1 };
   const bio2 = (x, z) => {
@@ -99,6 +100,9 @@ function makeWorld(seed) {
   const bioAt = (x, z) => bio2(x, z).a;
   // ---- the ground before roads and places
   const terr = (c, st) => { if (c < .02) return c; const v = c / st, f = Math.floor(v); return (f + smooth(.45, .9, v - f)) * st; };
+  // the duel's island: a warped round shore, the sea all round it, craters to fight from and a high middle
+  const pits = []; if (isle) for (let k = 0; k < 7; k++) { const a = rng() * TAU, d = rng.range(30, IR * .72); pits.push([Math.cos(a) * d, Math.sin(a) * d, rng.range(8, 13)]); }
+  const shore = (x, z) => IR * (1 + (fbm(x * .009 + sd, z * .009 + 7, sd + 60, 3) - .5) * .5) - Math.hypot(x, z);
   let _riv = 0;
   const hNat = (x, z) => {
     const q = bio2(x, z), ra = BIOMES[q.a].relief, rb = BIOMES[q.b].relief, wa = q.wa, r0 = lerp(rb[0], ra[0], wa), r1 = lerp(rb[1], ra[1], wa), r2 = lerp(rb[2], ra[2], wa), r3 = lerp(rb[3], ra[3], wa);
@@ -107,10 +111,15 @@ function makeWorld(seed) {
     const riv = Math.abs(fbm(x * .0052 + 9.3, z * .0052 + sd, sd + 30, 3) - .5), d = W - Math.max(Math.abs(x), Math.abs(z)) + (fbm(x * .07, z * .07, sd + 9, 2) - .5) * 5;
     const m = fbm(x * .016 + 50, z * .016 + sd, sd + 20, 3);
     let c = terr(smooth(.565, .7, m) * 8.5 * r2 * (1 - smooth(.075, .035, riv)), 1.7);
-    c = Math.max(c, terr(smooth(13, 3, d) * 11, 1.7));
+    if (isle) c = Math.max(c, terr(smooth(.5, .72, fbm(x * .013 + 21, z * .013 + sd, sd + 61, 3)) * smooth(95, 40, Math.hypot(x, z)) * 7.5 * (1 - smooth(.075, .035, riv)), 1.7));
+    else c = Math.max(c, terr(smooth(13, 3, d) * 11, 1.7));
     h += c;
     const k = smooth(.04, .011, riv) * smooth(5, 15, d); _riv = k;
     if (k > 0) h = lerp(h, WL - .8, k);
+    if (isle) {
+      for (const p of pits) { const q = Math.hypot(x - p[0], z - p[1]); if (q < p[2] + 3) h = Math.max(Math.min(h, WL + .5), h - 4.2 * smooth(p[2], p[2] * .45, q) + .9 * smooth(p[2] * .7, p[2], q) * smooth(p[2] + 3, p[2], q)); }
+      const sh = shore(x, z); if (sh < 30) h = lerp(WL - 1.7, Math.max(h, WL + .5), smooth(-6, 30, sh)) + (sh > 4 ? 0 : -.4 * smooth(4, -6, sh));
+    }
     return Math.max(h, WL - 1.7);
   };
   // ---- places: four landings, one a quarter, then the rest wherever the ground is level and dry
@@ -120,15 +129,16 @@ function makeWorld(seed) {
     for (let t = 0; t < 400; t++) {
       const x = x0 + rng.range(-spread, spread), z = z0 + rng.range(-spread, spread), R = MW_POI[type];
       if (Math.abs(x) > W - 48 || Math.abs(z) > W - 48) continue;
-      if (pois.some(p => Math.hypot(p.x - x, p.z - z) < 58)) continue;
+      if (pois.some(p => Math.hypot(p.x - x, p.z - z) < (isle ? 44 : 58))) continue;
+      if (isle && shore(x, z) < R + 26) continue;
       if (flat(x, z, R) > (t < 250 ? 2.2 : 4)) continue;
       const p = { id: pois.length, type, x, z, R, y: Math.max(hNat(x, z), WL + .6), ry: rng() * TAU, name: nm[pois.length % nm.length] + ' ' + MW_POI.names[type], items: [], turrets: [], spawns: [], pads: [], seed: rng.int(1, 1e6) };
       pois.push(p); return p;
     }
     return null;
   };
-  for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) place('base', qx * W * .5, qz * W * .5, W * .22);
-  for (let k = 0; k < MW_POI.order.length; k++) place(MW_POI.order[k], 0, 0, W - 50);
+  if (isle) { const a = rng() * TAU, d = IR * .62; place('base', Math.cos(a) * d, Math.sin(a) * d, 16); place('base', -Math.cos(a) * d, -Math.sin(a) * d, 16); for (let k = 0; k < 12; k++) place(MW_POI.order[k], 0, 0, IR * .8); }
+  else { for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) place('base', qx * W * .5, qz * W * .5, W * .22); for (let k = 0; k < MW_POI.order.length; k++) place(MW_POI.order[k], 0, 0, W - 50); }
   // ---- roads: every place to its two nearest, and the lot joined up
   const edges = new Map(), par = pois.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
   const link = (i, j) => { if (i === j) return; const k = Math.min(i, j) + '_' + Math.max(i, j); if (!edges.has(k)) { edges.set(k, [i, j]); par[find(i)] = find(j); } };
@@ -211,7 +221,7 @@ function makeWorld(seed) {
       const o = (j * NN + i) * 4; px[o] = c[0] * 255; px[o + 1] = c[1] * 255; px[o + 2] = c[2] * 255; px[o + 3] = 255;
     }
     g.putImageData(im, 0, 0); }
-  return { seed, sd, W, sites, bio2, bioAt, hNat, hAt, hWalk, bridgeCh, fell: new Map(), pois, roads, roadCh, poiCh, dRoad, dPoi, path, walk, map, chunks: new Map(), plans: new Map(), group: new THREE.Group(), shown: [], rivAt: (x, z) => { hNat(x, z); return _riv; } };
+  return { seed, sd, W, isle, shore, pits, sites, bio2, bioAt, hNat, hAt, hWalk, bridgeCh, fell: new Map(), pois, roads, roadCh, poiCh, dRoad, dPoi, path, walk, map, chunks: new Map(), plans: new Map(), group: new THREE.Group(), shown: [], rivAt: (x, z) => { hNat(x, z); return _riv; } };
 }
 
 // what a place is made of, in its own turned frame: Cinderwatch's props ('p:') and the other games' models ('m:')
@@ -274,17 +284,42 @@ function mwDressPoi(p, rng, hAt) {
 const MW_COLL = { 'p:tree': [.34, 4], 'p:pine': [.36, 4.4], 'p:willow': [.4, 3.6], 'p:charred': [.3, 3.6], 'p:palm': [.3, 3.6], 'p:rock': [.8, 1.1], 'p:well': [.85, 1.4], 'p:statue': [.75, 2.5], 'p:towerRuin': [1.75, 4.2], 'p:cart': [.9, 1.1], 'p:stores': [.7, .9], 'p:gibbet': [.25, 3], 'p:spire': [.3, 1], 'p:basalt': [.8, 1.5], 'p:cactus': [.3, 1.7], 'p:campfire': [.5, .4], 'p:ribcage': [1.2, 1.2], 'p:crystal': [.4, 1.2], 'p:stump': [.3, .5], 'p:log': [.6, .5] };
 const MW_NOCOLL = { 'm:hpad': 1, 'p:repair': 1, 'p:banner': 1, 'p:bones': 1, 'p:cairn': 1, 'p:signpost': 1, 'p:graves': 1, 'p:fence': 1, 'p:tuft': 1, 'p:drift': 1, 'p:reeds': 1, 'p:lily': 1, 'p:shroom': 1, 'p:vent': 1, 'p:jar': 1, 'p:web': 1, 'p:pebble': 1, 'p:lamp': 1 };
 const MW_TREE = { 'p:tree': 1, 'p:pine': 1, 'p:willow': 1, 'p:charred': 1, 'p:palm': 1, 'p:cactus': 1 };
+// what it takes to bring a thing down (nothing: it cannot be), and how wide a blast it makes when it goes
+const MW_HP = { 'p:well': 120, 'p:statue': 110, 'p:towerRuin': 520, 'p:cart': 40, 'p:stores': 30, 'p:gibbet': 30, 'p:ribcage': 60, 'p:stump': 25, 'p:log': 30, 'p:spire': 160, 'p:crystal': 40, 'p:wall': 230, 'p:palisade': 90, 'p:fence': 8, 'p:banner': 8, 'p:signpost': 8, 'p:lamp': 8, 'p:graves': 20, 'p:jar': 8 };
+const MW_FIXED = { 'm:rocks': 1, 'm:crag': 1, 'm:hpad': 1, 'm:rubble': 1 }, MW_BOOM = { 'm:silo': 6, 'm:silos': 8, 'm:nuke': 10, 'm:stacks': 5, 'p:stores': 2.5 };
+function mwHp(it) {
+  const t = it.t; if (MW_TREE[t]) return 40; if (t[0] !== 'm') return MW_HP[t];
+  const m = MODELS[t.slice(2)]; if (!m || MW_FIXED[t]) return undefined; const s = it.s || 1; return Math.round(clamp(30 + m.dim[0] * m.dim[1] * m.dim[2] * s * s * s * 2.2, 40, 900));
+}
+// half its length, half its width and its height, in its own frame
+function mwFoot(it) {
+  const t = it.t, s = it.s || 1; if (t === 'p:wall' || t === 'p:palisade' || t === 'p:fence') return [it.len / 2, .4, t === 'p:wall' ? (it.hm || 2) * .8 : 1.2];
+  if (t[0] === 'm') { const m = MODELS[t.slice(2)]; return m ? [m.dim[0] * s / 2, m.dim[2] * s / 2, m.dim[1] * s] : [.5, .5, 1]; }
+  const c = MW_COLL[t]; return c ? [c[0] * s, c[0] * s, c[1] * s] : [.4, .4, 1.5];
+}
+// what is left where a thing stood: a stump, splinters, or broken stone and iron over its footprint
+function mwRuinSoup(it, T, rng) {
+  const t = it.t; if (MW_TREE[t]) return PROP.stump(T, rng);
+  const [rx, rz, h] = mwFoot(it), metal = t[0] === 'm' && MODEL_METAL.test(t.slice(2)), wood = t === 'p:palisade' || t === 'p:fence' || t === 'p:cart' || t === 'p:stores' || t === 'p:gibbet' || t === 'p:signpost' || t === 'p:banner' || t === 'p:log' || t === 'p:stump';
+  const col = () => mulC(metal ? mixC(COL.iron, COL.ironL, rng()) : wood ? mixC(COL.woodD, COL.bark, rng()) : mixC(COL.stoneD, COL.stone, rng()), .5 + .35 * rng()), k = clamp(Math.sqrt(rx * rz) * .55, .5, 1.5);
+  const n = clamp(Math.round(rx * rz * 2.6) + 3, 3, 20);
+  for (let i = 0; i < n; i++) { const x = rng.range(-rx, rx) * 1.1, z = rng.range(-rz, rz) * 1.1, r = rng.range(.14, .42) * k; if (wood) T.box(r * 3, .08, .1, x, .06, z, col(), { l: L_WOOD, r: [0, rng() * TAU, rng.range(-.2, .2)] }); else T.rock(r, x, r * .3, z, col(), {}); }
+  if (!wood && rx * rz > 1.4) {
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rng(), x = Math.cos(a) * rx * .9, z = Math.sin(a) * rz * .9, hh = rng.range(.25, Math.min(1.3, h * .35)), w = rng.range(.5, 1.2) * k; T.box(w, hh, .3 * k, x, hh / 2, z, col(), { l: metal ? L_METAL : L_MASON, r: [rng.range(-.12, .12), rng() * TAU, rng.range(-.12, .12)] }); }
+    for (let i = 0; i < 3; i++) T.box(rng.range(1, 2.2) * k, .12, .14, rng.range(-rx, rx) * .6, .12 + i * .07, rng.range(-rz, rz) * .6, mulC(COL.woodD, .35), { l: L_WOOD, r: [rng.range(-.25, .25), rng() * TAU, 0] });
+  }
+}
 function mwColliders(it, y, out) {
   const t = it.t, s = it.s || 1; if (it.gone) return;
   if (MW_NOCOLL[t]) return;
-  if (t === 'p:wall' || t === 'p:palisade') { const n = Math.max(2, Math.round(it.len / .9)), cs = Math.cos(it.ry), sn = Math.sin(it.ry); for (let k = 0; k < n; k++) { const u = (k + .5) / n - .5; out.push({ x: it.x + cs * u * it.len, z: it.z - sn * u * it.len, r: .55, y, h: t === 'p:wall' ? (it.hm || 2) * .8 : 1.5 }); } return; }
+  if (t === 'p:wall' || t === 'p:palisade') { const n = Math.max(2, Math.round(it.len / .9)), cs = Math.cos(it.ry), sn = Math.sin(it.ry); for (let k = 0; k < n; k++) { const u = (k + .5) / n - .5; out.push({ x: it.x + cs * u * it.len, z: it.z - sn * u * it.len, r: .55, y, h: t === 'p:wall' ? (it.hm || 2) * .8 : 1.5, it }); } return; }
   if (t[0] === 'm') {
     const m = MODELS[t.slice(2)]; if (!m) return; const dx = m.dim[0] * s, dz = m.dim[2] * s, h = m.dim[1] * s, lo = Math.min(dx, dz), hi = Math.max(dx, dz);
-    if (hi > lo * 1.7) { const n = Math.round(hi / lo), ax = dx > dz ? it.ry : it.ry + HPI, cs = Math.cos(ax), sn = Math.sin(ax); for (let k = 0; k < n; k++) { const u = ((k + .5) / n - .5) * hi; out.push({ x: it.x + cs * u, z: it.z - sn * u, r: lo * .48, y, h }); } }
-    else out.push({ x: it.x, z: it.z, r: (lo + hi) * .23, y, h });
+    if (hi > lo * 1.7) { const n = Math.round(hi / lo), ax = dx > dz ? it.ry : it.ry + HPI, cs = Math.cos(ax), sn = Math.sin(ax); for (let k = 0; k < n; k++) { const u = ((k + .5) / n - .5) * hi; out.push({ x: it.x + cs * u, z: it.z - sn * u, r: lo * .48, y, h, it }); } }
+    else out.push({ x: it.x, z: it.z, r: (lo + hi) * .23, y, h, it, soft: mwHp(it) <= 60 });
     return;
   }
-  const c = MW_COLL[t]; if (c) out.push({ x: it.x, z: it.z, r: c[0] * (t === 'p:rock' ? s : Math.max(1, s * .9)), y, h: c[1] * (it.h ? it.h / 4 : s), tree: MW_TREE[t] ? it : null });
+  const c = MW_COLL[t]; if (c) out.push({ x: it.x, z: it.z, r: c[0] * (t === 'p:rock' ? s : Math.max(1, s * .9)), y, h: c[1] * (it.h ? it.h / 4 : s), tree: MW_TREE[t] ? it : null, it, soft: mwHp(it) <= 60 });
 }
 
 // what stands in one chunk: the places' own things, then the wild (trees by the land, rocks, tufts, each land's own dressing, wrecks by the road)
@@ -306,8 +341,8 @@ function mwPlan(cx, cz) {
   };
   const drop = (t, r, o = {}) => { for (let k = 0; k < 6; k++) { const x = x0 + rng() * CH, z = z0 + rng() * CH; if (!free(x, z, r, o)) continue; placed.push([x, z, r]); const it = Object.assign({ t, x, z, ry: rng() * TAU, s: 1, seed: rng.int(1, 1e6) }, o.it); items.push(it); return it; } return null; };
   const many = (n, f) => { let k = Math.floor(n); if (rng() < n - k) k++; for (let i = 0; i < k; i++) f(); };
-  const wood = smooth(.5, .68, fbm((x0 + 4) * .028 + w.sd, (z0 + 4) * .028, w.sd + 90, 3));
-  { let tot = 0; for (const t of bio.trees) tot += t[1]; many((tot / 20) * (.25 + 4.2 * wood), () => { let k = rng() * tot, tr = bio.trees[0]; for (const t of bio.trees) { if (k < t[1]) { tr = t; break; } k -= t[1]; } const h = rng.range(tr[2], tr[3]) * 1.25; drop('p:' + tr[0], .6, { it: { h } }); }); }
+  const wood = smooth(w.isle ? .42 : .5, w.isle ? .6 : .68, fbm((x0 + 4) * .028 + w.sd, (z0 + 4) * .028, w.sd + 90, 3));
+  { let tot = 0; for (const t of bio.trees) tot += t[1]; many((tot / 20) * (w.isle ? .4 + 5.6 * wood : .25 + 4.2 * wood), () => { let k = rng() * tot, tr = bio.trees[0]; for (const t of bio.trees) { if (k < t[1]) { tr = t; break; } k -= t[1]; } const h = rng.range(tr[2], tr[3]) * 1.25; drop('p:' + tr[0], .6, { it: { h } }); }); }
   many(bio.rocks / 26, () => { const r = rng() < .22 ? rng.range(.6, 1.5) : rng.range(.16, .5); drop(r > .5 ? 'p:rock' : 'p:pebble', r * .8, { steep: true, it: { s: r } }); });
   many(bio.stumps / 22, () => drop('p:stump', .4)); many(.16, () => drop('p:bones', .5)); many(.1, () => drop('p:cairn', .5));
   many(.05, () => drop('m:' + rng.pick(['rocks', 'crag', 'rocks']), 2.2, { steep: true, it: { s: rng.range(3, 5.5) } }));
@@ -327,7 +362,7 @@ function mwPlan(cx, cz) {
   many(bio.tufts / 22, () => drop('p:tuft', .05, { maxSlope: .5, it: { s: rng.range(.8, 1.5) } }));
   { const f = w.fell.get(key); if (f) for (const i of f) if (items[i]) items[i] = Object.assign({}, items[i], { gone: true }); }
   for (const it of items) {
-    const y = H(it.x, it.z); mwColliders(it, y, coll);
+    if (it.gone) continue; const y = H(it.x, it.z); mwColliders(it, y, coll);
     if (it.t === 'p:vent') fires.push({ x: it.x, y: y + .12, z: it.z, size: .5, layers: 0, smoke: 1.3, embers: 1.1, glow: .55 });
     if (it.t === 'p:campfire') { fires.push({ x: it.x, y: y + .25, z: it.z, size: .8, layers: 2, smoke: .6, embers: 1, glow: 1 }); env.push({ x: it.x, y: y + 1.2, z: it.z, c: 0xff8a3a, I: 40, d: 11, flick: 1 }); }
     if (it.glow && it.t !== 'p:shroom') env.push({ x: it.x, y: y + 1, z: it.z, c: bi === 3 ? 0xff5a1e : it.t === 'm:obli' ? 0xb090ff : 0x7fc8ff, I: 9, d: 8 });
@@ -399,9 +434,9 @@ function mwBuild(pl) {
   const hLoc = (x, z) => { const fx = clamp((x - x0) / CELL, 0, NV - 1.001), fz = clamp((z - z0) / CELL, 0, NV - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * NV + i; return (HG[o] * (1 - u) + HG[o + 1] * u) * (1 - v) + (HG[o + NV] * (1 - u) + HG[o + NV + 1] * u) * v; };
   applyBiomePalette(BIOMES[pl.bi]);
   for (const it of pl.items) {
-    const T = new Soup(), t = it.t; if (it.gone) PROP.stump(T, makeRng(it.seed)); else mwItemSoup(it, T, makeRng(it.seed), pl.bi); if (!T.P.length) continue;
+    const T = new Soup(), t = it.t; if (it.gone) mwRuinSoup(it, T, makeRng(it.seed)); else mwItemSoup(it, T, makeRng(it.seed), pl.bi); if (!T.P.length) continue;
     const inside = it.x >= x0 && it.x <= x0 + CH && it.z >= z0 && it.z <= z0 + CH, y = (t === 'p:lily' ? WL + .012 : inside ? hLoc(it.x, it.z) : w.hAt(it.x, it.z)) + (it.dy || 0) - (t[0] === 'm' ? .06 : 0);
-    S.merge(T, { p: [it.x, y, it.z], ry: it.ry, s: t[0] === 'm' || t === 'p:rock' || t === 'p:pebble' || t === 'p:drift' ? 1 : it.s, ao: t[0] === 'm' || t === 'p:tuft' || t === 'p:bones' || t === 'p:lily' || t === 'p:repair' ? null : [0, .55, .6] });
+    S.merge(T, { p: [it.x, y, it.z], ry: it.ry, s: it.gone || t[0] === 'm' || t === 'p:rock' || t === 'p:pebble' || t === 'p:drift' ? 1 : it.s, ao: t[0] === 'm' || t === 'p:tuft' || t === 'p:bones' || t === 'p:lily' || t === 'p:repair' ? null : [0, .55, .6] });
   }
   const brg = w.bridgeCh.get(pl.key);
   if (brg) for (const [x, z, ry, y, kind] of brg) {
@@ -459,25 +494,29 @@ function mwStream(fx, fz, rad, budget) {
   return left;
 }
 
-// a tree goes down: gone from what is solid and from its chunk (a stump stays), and, near the eye, seen to fall
+// a tree or a built thing goes down: gone from what is solid and from its chunk (a stump or rubble stays), and, near the eye, seen to fall or sink
 const MW_FALLS = [];
 function mwFell(key, i, ang) {
-  const w = WLD, pl = w.plans.get(key) || mwPlan(key % MW.NC, Math.floor(key / MW.NC)), it = pl.items[i]; if (!it || it.gone || !MW_TREE[it.t]) return false;
+  const w = WLD, pl = w.plans.get(key) || mwPlan(key % MW.NC, Math.floor(key / MW.NC)), it = pl.items[i]; if (!it || it.gone || mwHp(it) === undefined) return false; const tree = !!MW_TREE[it.t];
   let f = w.fell.get(key); if (!f) w.fell.set(key, f = []); if (f.length < 64) f.push(i);
-  const gone = pl.items[i] = Object.assign({}, it, { gone: true }); pl.coll = pl.coll.filter(c => c.tree !== it);
+  const gone = pl.items[i] = Object.assign({}, it, { gone: true }); pl.coll = pl.coll.filter(c => c.it !== it); pl.env = pl.env.filter(e => e.x !== it.x || e.z !== it.z);
   const c = w.chunks.get(key);
   if (c) { const n = mwBuild(pl); n.used = c.used; n.shown = c.shown; n.flames = c.flames; n.mesh.updateMatrixWorld(true); if (c.shown) { w.group.remove(c.mesh); w.group.add(n.mesh); } c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.set(key, n); }
   if (dist2(it.x, it.z, G.focus.x, G.focus.z) < G.far * G.far && MW_FALLS.length < 24) {
     const T = new Soup(); applyBiomePalette(BIOMES[pl.bi]); soupRng = makeRng(it.seed); mwItemSoup(it, T, makeRng(it.seed), pl.bi); applyBiomePalette(BIOMES[0]);
-    const g = new THREE.Group(), tilt = new THREE.Group(), m = new THREE.Mesh(T.build(), MW.matWorld), y = mwGround(it.x, it.z); m.castShadow = true; m.rotation.y = it.ry - ang; m.scale.setScalar(it.s || 1); tilt.add(m); g.add(tilt); g.position.set(it.x, y, it.z); g.rotation.y = ang; w.group.add(g);
-    MW_FALLS.push({ g, tilt, m, t: 0, x: it.x, y, z: it.z, ang, h: it.h || 3, hit: false });
-    fxDust(it.x, y, it.z, 4, .8, { speed: 1.6 }); mwSfx('hammer', it.x, it.z, .8, .6);
+    const g = new THREE.Group(), tilt = new THREE.Group(), m = new THREE.Mesh(T.build(), MW.matWorld), y = mwGround(it.x, it.z); m.castShadow = true; m.rotation.y = it.ry - ang; m.scale.setScalar(it.t[0] === 'm' ? 1 : it.s || 1); tilt.add(m); g.add(tilt); g.position.set(it.x, y, it.z); g.rotation.y = ang; w.group.add(g);
+    const ft = mwFoot(it), big = Math.sqrt(ft[0] * ft[1]);
+    MW_FALLS.push({ g, tilt, m, t: 0, x: it.x, y, z: it.z, ang, h: tree ? it.h || 3 : ft[2], hit: false, sink: !tree, big });
+    if (tree) { fxDust(it.x, y, it.z, 4, .8, { speed: 1.6 }); mwSfx('hammer', it.x, it.z, .8, .6); }
+    else { const B = MW_BOOM[it.t]; fxExplosion(it.x, y + ft[2] * .4, it.z, B ? B * .32 : clamp(big * .45, .4, 1.6)); for (let k = 0; k < 4 + big * 2; k++) fxDust(it.x + rr(-ft[0], ft[0]), y + rr(0, ft[2] * .5), it.z + rr(-ft[1], ft[1]), 3, .7 + big * .25, { speed: 2 }); fxSparks(it.x, y + ft[2] * .5, it.z, 8, 7, 2.4, 1.4, .5, { size: .08 }); mwSfx(B ? 'explode' : 'crumble', it.x, it.z, clamp(.3 + big * .2, .3, 1), 1.2 - Math.min(.5, big * .1)); FX.shake = Math.min(1, FX.shake + .05 * big); if (big > 1.2) FX.decals.add(mwGround, it.x, it.z, big * 1.5, .03, .03, .035, .7, 60); }
   }
   return true;
 }
 function mwFalls(dt) {
   for (let i = MW_FALLS.length - 1; i >= 0; i--) {
-    const f = MW_FALLS[i]; f.t += dt; f.tilt.rotation.x = Math.min(1.5, 2.6 * f.t * f.t);
+    const f = MW_FALLS[i]; f.t += dt;
+    if (f.sink) { const u = f.t / (.7 + f.big * .25); f.g.position.y = f.y - f.h * u * u; f.tilt.rotation.x = Math.sin(f.t * 31) * .02; if (rnd() < dt * 14) fxSmoke(f.x + rr(-f.big, f.big), f.y + .4, f.z + rr(-f.big, f.big), 0, 1.4, 0, 1.6, .9, 1.4, .16, .15, .14, .5, {}); if (u >= 1) { WLD.group.remove(f.g); f.m.geometry.dispose(); MW_FALLS.splice(i, 1); } continue; }
+    f.tilt.rotation.x = Math.min(1.5, 2.6 * f.t * f.t);
     if (!f.hit && f.tilt.rotation.x >= 1.5) { f.hit = true; const dx = Math.sin(f.ang), dz = Math.cos(f.ang); for (let k = 1; k <= 3; k++) fxDust(f.x + dx * f.h * k / 3, f.y, f.z + dz * f.h * k / 3, 3, .9, { speed: 1.8 }); mwSfx('crumble', f.x, f.z, .35, 1.5); FX.shake = Math.min(1, FX.shake + .08); }
     if (f.t > 5) f.g.position.y = f.y - (f.t - 5) * .5;
     if (f.t > 7.5) { WLD.group.remove(f.g); f.m.geometry.dispose(); MW_FALLS.splice(i, 1); }

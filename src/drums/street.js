@@ -1,10 +1,10 @@
-// THE GARAGE's street: the houses opposite, the pavements and the lamps; nobody walks it and nothing drives it
+// THE GARAGE's street: the houses opposite, the pavements, the lamps, and THE MARKET's cars, parked at the kerb and passing; nobody walks it
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, plain, slabGeo, model, P } from './assets.js';
 import { ROOM } from './garage.js';
 
-const Z0 = ROOM.z0, PAVE = Z0 - 10, ROADZ = Z0 - 14.3, FAR = Z0 - 18.6, FRONT = Z0 - 25, RUN = 125;
+const Z0 = ROOM.z0, PAVE = Z0 - 10, ROADZ = Z0 - 14.3, FAR = Z0 - 18.6, FRONT = Z0 - 25, CAREND = 115, RUN = 125;
 const HOUSES = [-78, -66, -54, -42, -30, -18, -6, 6, 18, 30, 42, 54, 66, 78], HOME = 4; // across the street, by x; the cast's `house` is an index into the first five
 export function buildStreet(scene, low) {
   const group = new THREE.Group();
@@ -52,12 +52,33 @@ export function buildStreet(scene, low) {
   for (const x of [-63, -45, -27, -9, 9, 27, 45, 63]) { solids.push([x - 0.2, PAVE - 1.2, x + 0.2, PAVE - 0.8]); casters.push([x, PAVE - 1.0, 0.16, 0.16, 4.5]); model('street_lamp_01', x, 0, PAVE - 1.0, 0, { h: 4.6, shadow: false }, group); const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lampM); b.position.set(x, 4.35, PAVE - 1.0); group.add(b); }
   for (const x of [-9, 9]) { const l = new THREE.PointLight(0xffc27a, 0, 16, 1.6); l.position.set(x, 4.2, PAVE - 1.0); group.add(l); lamps.push(l); }
   model('fire_hydrant', 6.2, 0, PAVE - 0.55, 0, { h: 0.75, shadow: false }, group);
+  // THE MARKET's cars: each kind built once from its packed points, then copied; a car's nose is +x here
+  const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)), paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 }), glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.6 }), tyre = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  for (const m of [paint, glass, tyre]) m.userData.ambC = new THREE.Color(0.5, 0.5, 0.5);
+  const part = (G) => mergeGeometries(G.map((q) => { const Pn = new Int16Array(b64(q.p).buffer), Nn = new Int8Array(b64(q.n).buffer), Cc = b64(q.c), I = new Uint16Array(b64(q.i).buffer), n = Pn.length / 3, p = new Float32Array(n * 3), nn = new Float32Array(n * 3), c = new Float32Array(n * 3);
+    for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) { p[v * 3 + k] = Pn[v * 3 + k] * q.s[k] + q.o[k]; nn[v * 3 + k] = Nn[v * 3 + k] / 127; c[v * 3 + k] = Math.pow(Cc[v * 3 + k] / 255, 2.2); }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(p, 3)); ge.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); ge.setAttribute('color', new THREE.BufferAttribute(c, 3)); ge.setIndex(new THREE.BufferAttribute(I, 1)); return ge; }));
+  const KITS = Object.keys(P.cars), kinds = KITS.map((k) => { const d = P.cars[k]; return { d, body: part(d.body), glass: part(d.glass), wheels: mergeGeometries(d.wheels.map((w) => part(d.wheel).translate(w[0], w[1], w[2]))) }; });
+  const eyeG = mergeGeometries([new THREE.SphereGeometry(0.09, 6, 5).translate(0.55, 0.62, 0), new THREE.SphereGeometry(0.09, 6, 5).translate(-0.55, 0.62, 0)]), eyeM = new THREE.MeshBasicMaterial({ color: 0xfff1c8, fog: false });
+  const makeCar = (v) => { const g = new THREE.Group(), k = kinds[v % kinds.length]; if (!k) return g; const t = new THREE.Group(); t.rotation.y = Math.PI / 2;
+    for (const [geo, mat] of [[k.body, paint], [k.glass, glass], [k.wheels, tyre]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; t.add(m); }
+    const eyes = new THREE.Mesh(eyeG, eyeM); eyes.position.z = k.d.size[2] / 2 - 0.06; eyes.visible = false; t.add(eyes); g.add(t); g.userData.eyes = eyes; g.userData.len = k.d.size[2]; g.userData.wide = k.d.size[0]; g.userData.high = k.d.size[1]; group.add(g); return g; };
+  // two left at the kerb, three that pass, taken in turn
+  const park = (v, x, z, ry) => { const c = makeCar(v), l = c.userData.len || 4.6; c.position.set(x, 0, z); c.rotation.y = ry; solids.push([x - l / 2 - 0.1, z - 1.05, x + l / 2 + 0.1, z + 1.05]); casters.push([x, z, l, 1.8, c.userData.high || 1.2]); return c; };
+  const parked = [park(2, -13, FAR + 1.25, Math.PI), park(5, 21, PAVE - 1.25, 0)];
+  const cars = [0, 1, 3, 4].map((v) => { const g = makeCar(v); g.visible = false; return { g, on: false, dir: 1, v: 9 }; });
+  let nextCar = 4;
   const S = {
-    group, solids, houses, casters, M, FAR, FRONT, RUN, hour: 12, PAVE, ROADZ, time: 0, dayN: 0,
+    group, solids, houses, casters, M, makeCar, cars, parked, FAR, FRONT, RUN, hour: 12, PAVE, ROADZ, time: 0, dayN: 0, carNear: 99,
     update(dt, time, hour, ctx) {
       S.time = time; S.hour = hour;
-      const dark = 1 - ctx.day;
+      const dark = 1 - ctx.day, night = hour >= 22 || hour < 7;
       M.win.emissiveIntensity = dark * 1.1; M.winD.emissiveIntensity = dark * 0.06; lampM.color.setRGB(0.2 + dark * 1.6, 0.16 + dark * 1.28, 0.1 + dark * 0.8); for (const l of lamps) l.intensity = dark * 26;
+      nextCar -= dt;
+      if (nextCar < 0) { nextCar = (night ? 25 : 7) + Math.random() * (night ? 50 : 16); const c = cars.find((k) => !k.on); if (c) { c.on = true; c.dir = Math.random() < 0.5 ? 1 : -1; c.v = 8 + Math.random() * 4; c.g.visible = true; c.g.position.set(-c.dir * CAREND, 0, ROADZ + c.dir * 1.75); c.g.rotation.y = c.dir > 0 ? 0 : Math.PI; } }
+      let near = 99;
+      for (const c of cars) { if (!c.on) continue; c.g.position.x += c.dir * c.v * dt; c.g.userData.eyes.visible = dark > 0.4; near = Math.min(near, Math.abs(c.g.position.x)); if (Math.abs(c.g.position.x) > CAREND + 2) { c.on = false; c.g.visible = false; } }
+      S.carNear = near;
     },
   };
   return S;

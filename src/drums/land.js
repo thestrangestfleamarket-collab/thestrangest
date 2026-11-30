@@ -45,6 +45,7 @@ export function dressLand(scene, street, garage, low) {
       // rocks edging the bed, a few of them, each its own size and turn
       for (let k = 0, n = 3 + Math.floor(R(30) * 7); k < n; k++) { const g = new THREE.DodecahedronGeometry(0.1 + R(31 + k) * 0.16, 0); g.scale(1, 0.6 + R(40 + k) * 0.3, 0.8 + R(50 + k) * 0.5); g.rotateY(R(60 + k) * 6); g.translate(h.x - (dx - h.x) * 0.35 + (R(70 + k) - 0.5) * (h.w - 4.5), 0.05, front + s * (0.85 + R(80 + k) * 0.2)); raw(M.rock, g); }
     }
+    if (Math.abs(h.x) > 8 && hsh(h.x, h.far ? 1 : 2) > 0.45) { const c = street.makeCar(Math.floor(hsh(h.x, 7) * 6)); c.position.set(dx, 0, (front + kerb) / 2 + s * 0.6); c.rotation.y = s * Math.PI / 2; solids.push([dx - 1.1, c.position.z - 2.6, dx + 1.1, c.position.z + 2.6]); casters.push([dx, c.position.z, 1.8, c.userData.len || 4.6, c.userData.high || 1.2]); }
   }
   // your own house, joined to the garage's right side and back, and a hipped roof on the garage
   { const hx = 7.6, hz = 3.2, w = 9, d = 10, h = 3.1, br = SM.brick[0], f = hz - d / 2;

@@ -11,17 +11,19 @@ export const MODELS = ['steel_frame_shelves_01', 'steel_frame_shelves_02', 'meta
   'garden_hose_wall_mounted_01', 'korean_fire_extinguisher_01', 'ladder_sectioned_01', 'metal_trash_can', 'trashbag', 'plastic_broom', 'mounted_fluorescent_lights', 'hanging_industrial_lamp', 'power_box_01', 'utility_box_01',
   'television_01', 'sofa_01', 'wall_clock', 'metal_stool_01', 'desk_lamp_arm_01', 'bleach_bottle', 'plastic_bottle_gallon', 'wooden_ladder', 'watering_can_metal_01', 'american_football', 'old_military_crate', 'wooden_crate_02',
   'tool_cart', 'cassette_player', 'potted_plant_01', 'potted_plant_04', 'planter_box_01', 'worn_metal_rack', 'industrial_wall_lamp', 'can_rusted', 'multi_cleaner_bottle', 'armchair_01', 'coffeetable_01', 'painted_wooden_cabinet', 'dartboard', 'wooden_bookshelf_worn', 'street_lamp_01', 'fire_hydrant'];
-export const P = { trees: {} };
+// the market's cars (data/cars.json, the racing-cars kit, CC0) and HULL DOWN's trees
+export const P = { trees: {}, cars: {} };
 
 const one = (url, srgb, aniso) => TL.loadAsync(url).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; return t; }).catch(() => null);
 export async function loadAssets(onProgress = () => { }, aniso = 4) {
-  let n = 0; const all = TEX.length + MODELS.length + 1, tick = (v) => { onProgress(++n / all); return v; };
+  let n = 0; const all = TEX.length + MODELS.length + 2, tick = (v) => { onProgress(++n / all); return v; };
   await Promise.all([
     ...TEX.map((k) => Promise.all([one(`${BASE}tex/${k}_c.jpg`, true, aniso), one(`${BASE}tex/${k}_n.jpg`, false, aniso), k === 'road' ? null : one(`${BASE}tex/${k}_r.jpg`, false, aniso)]).then((t) => { sets[k] = t; }).then(tick)),
     ...MODELS.map((k) => GL.loadAsync(`${BASE}m/${k}.glb`).then((d) => {
       d.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = 0.6; if (o.material.emissiveIntensity > 0.1) o.material.emissiveIntensity = 0.1; if (o.material.transmission > 0) { o.material.transmission = 0; o.material.transparent = true; o.material.opacity = 0.35; } } });
       models[k] = d.scene;
     }).catch((e) => console.warn('no model', k, e)).then(tick)),
+    fetch(BASE + 'cars.json').then((r) => r.json()).then((d) => { P.cars = d.cars; }).catch((e) => console.warn('no cars', e)).then(tick),
     // HULL DOWN's trees: each species' size and its two views
     fetch(BASE + 'trees.json').then((r) => r.json()).then((d) => Promise.all(Object.keys(d).map((k) => Promise.all([0, 1].map((i) => TL.loadAsync(`${BASE}tex/${k}_${i}_d.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }))).then((v) => { P.trees[k] = { ...d[k], v }; })))).catch((e) => console.warn('no trees', e)).then(tick),
   ]);

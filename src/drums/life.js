@@ -13,6 +13,11 @@ export function startLife({ scene, garage, sound, low, Q, readout, $ }) {
   const start = Q.has('hour') ? (into(+Q.get('hour')) ?? 0.5) : (into(real) ?? 0.5), hold = Q.has('hold');
   let offset = 0, t0 = null;
 
+  // a car going by: road noise through the wall, louder with the door up
+  let carG = null;
+  const carSound = () => { const ac = sound.ctx, n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let v = 0; for (let i = 0; i < n; i++) { v += (Math.random() * 2 - 1 - v) * 0.08; d[i] = v; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 520; carG = ac.createGain(); carG.gain.value = 0; s.connect(f).connect(carG).connect(sound.out); s.start(); };
+
   L.note = () => { };
   L.skip = () => { offset += 1; readout.show('AN HOUR ON', L.now); };
   // to an hour of the evening or night (kept inside the window)
@@ -30,6 +35,7 @@ export function startLife({ scene, garage, sound, low, Q, readout, $ }) {
     land.update(dt, now, garage.sunV, garage.day, garage.dim, weather.now);
     if (now - (L.nearT || -9) > 0.5) { L.nearT = now; const c = cam || garage.ear; land.near(c.x, c.z); }
     street.update(dt, now, L.hour, { day: garage.day });
+    if (sound.ctx && sound.ctx.state === 'running') { if (!carG) carSound(); const g = Math.max(0, 1 - street.carNear / 38); carG.gain.value = g * g * (0.05 + 0.3 * garage.door.open); }
   };
   return L;
 }

@@ -75,6 +75,12 @@ export const leave = (S, id) => { delete S.crew[id]; };
 export const breach = (S, comp, area) => { S.comp[comp].breach += area; ev(S, 'breach', { comp, area }); };
 export const ignite = (S, comp, f = 0.05) => { S.comp[comp].fire = Math.max(S.comp[comp].fire, f); ev(S, 'fire', { comp }); };
 export const fail = (S, id) => { const x = id === 'solar' ? S.sol : id === 'rad.lt' ? S.lt : id === 'rad.ht' ? S.ht : id === 'battery' ? S.bat : id === 'reactor' ? S.rx : null; if (x) x.health = 0; else if (S.eq[id]) S.eq[id].failed = true; else return; ev(S, 'fail', { id }); };
+// trouble that can be called up: each takes the station and a dice (0..1); the room's director and the ALARMS board's drills are these
+const pk = (r, a) => a[Math.floor(r() * a.length)];
+export const DRILLS = { 'HULL BREACH': (S, r) => breach(S, pk(r, ['ops', 'eng', 'hab', 'med', 'dock']), 0.004 + r() * 0.01), 'FIRE': (S, r) => ignite(S, pk(r, ['eng', 'hab', 'med', 'dock', 'life'])), 'PUMP FAILURE': (S, r) => fail(S, pk(r, ['lt.pumpA', 'lt.pumpB', 'rx.pumpA', 'rx.pumpB', 'cdraA', 'oga'])),
+  'DEBRIS': (S, r) => spawn(S, 'debris', { r: 0.3, mass: 30 + r() * 60, cat: true, hit: 1500, v: [0, -6 - r() * 6, (r() - 0.5) * 4] }), 'SHIP ARRIVAL': (S, r) => spawn(S, 'ship', { name: pk(r, ['Tender', 'Hauler', 'Courier', 'Tug']) + ' ' + (2 + Math.floor(r() * 30)), p: [(r() - 0.5) * 4000, -9000, (r() - 0.5) * 4000] }),
+  'HOSTILE': (S, r) => { const a = r() * 6.283; spawn(S, 'hostile', { p: [Math.sin(a) * 40e3, Math.cos(a) * 110e3, (r() - 0.5) * 60e3], v: [0, 0, 0] }); } };
+export const trouble = (S, r) => { const x = r(); DRILLS[x < 0.45 ? 'SHIP ARRIVAL' : x < 0.65 ? 'DEBRIS' : x < 0.8 ? 'PUMP FAILURE' : x < 0.88 ? 'FIRE' : x < 0.94 ? 'HULL BREACH' : 'HOSTILE'](S, r); };
 const cwBack = (c, n) => { c.p = add(c.p, c.v, -1); const x = c.p[0], vy1 = c.v[1], vx = (c.v[0] - 3 * n * n * x - 2 * n * vy1) / (1 + 4 * n * n); c.v = [vx, vy1 + 2 * n * vx, c.v[2] + n * n * c.p[2]]; };
 export function spawn(S, kind, o = {}) {
   const c = { id: S.nid++, kind, p: [0, 0, 0], v: [0, 0, 0], tracked: false, ...KINDS[kind], ...o }; if (c.hp == null) c.hp = 10 * c.mass; c.q = c.p.slice();
@@ -308,7 +314,7 @@ c('icp.launch', 'def', 'track', 'Launch an interceptor.', (S, t) => !live(S, t) 
 c('dock.clear', 'sen', 'track', 'Clear a holding ship to dock.', (S, t) => { const x = S.con.find(k => k.id === t && k.kind === 'ship'); return !x ? 'no such ship' : x.st !== 'hold' ? 'not holding' : void (x.st = 'final'); });
 c('dock.release', 'sen', 'track', 'Release a docked ship.', (S, t) => { const x = S.con.find(k => k.id === t && k.st === 'docked'); return x ? void (x.st = 'depart', x.p = [0, 0, 100]) : 'not docked'; });
 c('alarm.ack', 'cdh', 'id', 'Acknowledge an alarm.', (S, id) => S.alarm[id] ? void (S.alarm[id].ack = true) : 'not active');
-export function cmd(S, id, ...a) { const k = CMDS[id]; if (!k) return { ok: false, err: 'unknown command' }; const err = k.run(S, ...a); if (err) return { ok: false, err }; ev(S, 'cmd', { id, a }); return { ok: true }; }
+export function cmd(S, id, ...a) { const k = Object.hasOwn(CMDS, id) ? CMDS[id] : null; if (!k) return { ok: false, err: 'unknown command' }; const err = k.run(S, ...a); if (err) return { ok: false, err }; ev(S, 'cmd', { id, a }); return { ok: true }; }
 
 // ---- telemetry: every reading a panel or the manual can show ----
 export const TLM = {};

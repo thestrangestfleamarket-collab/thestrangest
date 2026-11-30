@@ -103,7 +103,7 @@ jobs:
           k fleet   'src/space/|data/space/|worker/space|tools/space|tests/fleet\.cjs'
           k dogfight 'src/dogfight/|worker/dogfight\.js|src/space/(cosmos|net)|data/space/|tools/dogfight\.cjs|tests/dogfight\.cjs'
           k turret  'src/turret/|src/space/(cosmos|post)|data/space/|data/tank/|tools/turret\.cjs|tests/turret\.cjs'
-          k station 'src/station/|src/space/cosmos|tools/station\.cjs|tests/station\.cjs'
+          k station 'src/station/|worker/station\.js|tools/station\.cjs|tests/station'
           k vrbody  'src/162c|src/111b|vrbody\.cjs'
           k riders  'src/117a|src/009c|riders\.cjs'
           k loopmap 'src/159c|src/009b|loopmap\.cjs'
@@ -450,7 +450,7 @@ jobs:
       - name: Station (the space station simulator at /station; the simulation, the page on a screen, an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' station')
-        run: node tests/station.cjs dist/station.html
+        run: node tests/station.cjs dist/station.html && node tests/station-room.cjs
       - name: Swivel (the gunship's turret at /turret; the fight's rules, the page on a screen, an emulated Quest 3)
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' turret')

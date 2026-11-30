@@ -1,4 +1,4 @@
-// THE EYES DOWN CHECK: node tests/zombie.cjs [dist/zombie.html] [folder for screenshots]. The apartment loads; meeting an eye is noticed, then hunts; looking away in time is not a hunt but they remember; hiding in the bathroom or under the covers with your eyes shut survives once, the same place twice does not; a careful player gets through whole nights to six o'clock; a careless one is caught; then the page in an emulated Quest 3 (start, walk, turn, use, shut your eyes)
+// THE EYES DOWN CHECK: node tests/zombie.cjs [dist/zombie.html] [folder for screenshots]. The apartment loads; a frame costs no more than the streamlining reached (30 Nov 2026), and a still one less; meeting an eye is noticed, then hunts; looking away in time is not a hunt but they remember; hiding in the bathroom or under the covers with your eyes shut survives once, the same place twice does not; a careful player gets through whole nights to six o'clock; a careless one is caught; then the page in an emulated Quest 3 (start, walk, turn, use, shut your eyes)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=zombie::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 const PAGE = path.resolve(process.argv[2] || 'dist/zombie.html'), ROOT = path.dirname(PAGE), OUT = process.argv[3]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -43,6 +43,16 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   });
   let s = await ev(() => { const z = Z.z; return { them: z.THEM.list.length, spots: Object.keys(z.ROOM.spots).length, uses: z.ROOM.uses.length, things: z.P.things.length, mode: z.G.mode, chores: z.G.chores.join() }; });
   ok(s.them === 6 && s.spots >= 14 && s.uses >= 14 && s.things > 20 && s.mode === 'play', 'six visitors, fourteen places to wait, things to use and ' + s.things + ' loose things: ' + JSON.stringify(s));
+  // the frame's cost, all six of them in and the set on: draw calls and triangles (shadow passes included) held under what the streamlining reached; it was 1100-1750 calls and 1.1-1.6 million triangles a frame before. A frame where nothing has moved redraws no shadows.
+  s = await ev(() => { const z = Z.z, info = z.renderer.info; z.startNight(5); const sp = ['tvcorner', 'kitchen', 'window', 'mirror', 'sofa', 'corner']; z.THEM.list.forEach((C, i) => { C.active = true; z.setSpot(C, sp[i]); C.dwell = 999; C.testAt = 999; }); z.ROOM.tv.on = true;
+    const r = { merged: z.GOV.merged, passes: z.comp ? z.comp.passes.length : 0 };
+    const cost = (x, zz, yaw, p) => { Z.at(x, zz, yaw); z.PL.pitch = p; z.PL.jump = true; z.sim(3, 1 / 60); z.draw(1 / 60); info.autoReset = false; info.reset(); z.sim(1, 1 / 60); z.draw(1 / 60); const c = [info.render.calls, info.render.triangles]; info.autoReset = true; return c; };
+    r.window = cost(3.6, 2.6, 0, .05); r.sofa = cost(2.6, 4.2, -Math.PI / 2, 0); r.bath = cost(5.75, 3.9, 0, 0);
+    for (const C of z.THEM.list) z.away(C); Z.at(3.6, 2.6, 0); z.sim(150, 1 / 30); z.draw(1 / 60); z.draw(1 / 60); info.autoReset = false; info.reset(); z.draw(1 / 60); r.still = info.render.calls; info.autoReset = true; return r; });
+  ok(s.merged > 100 && s.passes === 5, 'everything fixed is merged by surface (' + s.merged + ' meshes folded in) and the screen has its five passes: ' + JSON.stringify(s));
+  ok(s.window[0] < 520 && s.sofa[0] < 520 && s.bath[0] < 850, 'draw calls a frame stay under 520 (850 with the bathroom mirror): ' + [s.window[0], s.sofa[0], s.bath[0]].join(', '));
+  ok(s.window[1] < 600000 && s.sofa[1] < 650000 && s.bath[1] < 950000, 'triangles a frame stay under 650 thousand (950 with the mirror): ' + [s.window[1], s.sofa[1], s.bath[1]].join(', '));
+  ok(s.still < s.window[0] * .7, 'a frame where nothing has moved redraws no shadows: ' + s.still + ' calls');
   // the rules of the eyes
   s = await ev(() => { const z = Z.z, C = z.THEM.list[0]; z.startNight(1); C.active = true; z.setSpot(C, 'tvcorner'); C.dwell = 999; C.testAt = 999; Z.at(2.6, 3.0, 0); Z.down(); z.sim(10, 1 / 30);
     const e = C.eyes[0].getWorldPosition(Z.V()); Z.look(e); const r = {}; for (let i = 0; i < 24; i++) z.sim(1, 1 / 60); r.noticed = C.noticed; r.mode1 = z.G.mode; Z.down(); for (let i = 0; i < 40; i++) z.sim(1, 1 / 60); r.mode2 = z.G.mode; r.sus = +C.sus.toFixed(2);
@@ -105,6 +115,8 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   await vr.click('#bvr', { noWaitAfter: true }); let on = false; for (let i = 0; i < 60 && !on; i++) { await vr.waitForTimeout(500); on = await ve(() => __zombie.renderer.xr.isPresenting && __zombie.G.mode === 'play'); }
   ok(on, 'ENTER HEADSET puts you in the apartment'); await vr.waitForTimeout(1500);
   s = await ve(() => ({ y: __zombie.PL.head.y, hands: __zombie.PL.hands.filter(h => h.on).length })); ok(s.y > 1.2 && s.hands === 2, 'you stand at your own height with two hands: ' + JSON.stringify(s));
+  s = await ve(() => { const z = __zombie, i = z.renderer.info.render; return { calls: i.calls, tris: i.triangles, fov: z.renderer.xr.getFoveation(), level: z.GOV.level, map: z.ROOM.lights.main.L.shadow.mapSize.x }; });
+  ok(s.calls > 0 && s.calls < 450 && s.tris < 600000 && s.fov >= .6 && s.map === 1024, 'in the headset a frame (both eyes) stays under 450 draw calls and 600 thousand triangles, foveated, the lamp\'s shadow at 1024: ' + JSON.stringify(s));
   const p0 = await ve(() => ({ x: __zombie.PL.pos.x, z: __zombie.PL.pos.z, r: __zombie.rig.rotation.y })); await ve(() => __xrd.controllers.left.updateAxes('thumbstick', 0, -.9));
   await vr.waitForFunction(p => Math.hypot(__zombie.PL.pos.x - p.x, __zombie.PL.pos.z - p.z) > .3, p0, { timeout: 90000 }).catch(() => {}); await ve(() => __xrd.controllers.left.updateAxes('thumbstick', 0, 0));
   ok(await ve(p => Math.hypot(__zombie.PL.pos.x - p.x, __zombie.PL.pos.z - p.z) > .3, p0), 'the left stick walks you');

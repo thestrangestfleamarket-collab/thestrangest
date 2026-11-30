@@ -142,6 +142,7 @@ subprocess.run(['node', 'tools/plane.cjs'], check=True)   # HALCYON 747 (src/pla
 subprocess.run(['node', 'tools/tag.cjs'], check=True)   # SENSOR TAG (src/tag/): its own page, dist/tag.html
 subprocess.run(['node', 'tools/chess.cjs'], check=True)   # SKIRMISH TABLE (src/chess/): its own page, dist/chess.html, and its people, sprites and sounds, dist/chess-assets/
 subprocess.run(['node', 'tools/turret.cjs'], check=True)  # SWIVEL (src/turret/): its own page, dist/turret.html, and the models and sounds it uses of SPACE FLEET's, dist/turret-assets/
+subprocess.run(['node', 'tools/station.cjs'], check=True)  # STATION (src/station/): its own page, dist/station.html, and its star catalogue, dist/station-assets/
 subprocess.run(['node', 'tools/space.cjs'], check=True)   # SPACE FLEET (src/space/): its own page, dist/space.html, and its models, sky and sounds, dist/space-assets/
 subprocess.run(['node', 'tools/dogfight.cjs'], check=True)   # SPACE ACES (src/dogfight/): its own page, dist/dogfight.html, and the ships and sounds it uses of SPACE FLEET's, dist/dogfight-assets/
 for f in sorted(set(re.findall(r'__FILE__\("([^"]+)"\)', body))):

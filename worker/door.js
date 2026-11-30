@@ -212,6 +212,9 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // EMBERFALL (src/ember/): its own page at /ember, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
+    if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
     // CINDERSTRIDE (src/mech/): mechs on a wide land in Cinderwatch's look, its own page at /mech, to anyone with the link; the other games' models, baked, under /mech-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/mech") return page(env, url, "/mech", request, "no-cache");
     if (p === "/mech/") return Response.redirect(url.origin + "/mech" + url.search, 301);

@@ -12,7 +12,7 @@ function applyCamera() {
   _ct.addScaledVector(_cr, us - u).addScaledVector(_cu, vs - v);
   cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; CAM.dist = Math.max(110, vh * 1.5); cam.far = CAM.dist * 2.3 + 60;
   cam.position.copy(_ct).addScaledVector(_cd, CAM.dist); cam.up.set(0, 1, 0); cam.lookAt(_ct); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
-  R.focusZ = CAM.dist; R.dofD = 70; G.viewR = Math.hypot(vh * aspect, vh / Math.sin(e)) * .5 + 5; G.detR = Math.min(G.viewR, 76); G.far = Math.min(G.viewR + 10, 150);
+  R.focusZ = CAM.dist; R.dofD = 70; G.viewR = Math.hypot(vh * aspect, vh / Math.sin(e)) * .5 + 5; G.detR = Math.min(G.viewR + 10, 78); G.far = Math.min(G.viewR + 10, 150);
 }
 
 // ---- the controls on a screen: keys and a mouse, or two thumbs
@@ -128,10 +128,11 @@ function step(dt) {
   const F = G.focus;
   MW.uClip.value.z = 0; MW.uFoc.value.set(F.x, F.z);
   if (XR.on) { G.viewR = 700; G.detR = XR.clipR; G.far = 110; MW.uWx.value.set(F.x, F.z, Math.min(XR.clipR, 40)); } else MW.uWx.value.set(F.x, F.z, 36);
-  G.fogT = (G.fogT || 0) - dt; if (G.fogT <= 0) { G.fogT = .35; for (const e of G.ents) if (e.alive && e.kind === 'mech' && (e === me || (me && e.team && e.team === me.team))) mwReveal(e.x, e.z, 110); }
+  G.fogT = (G.fogT || 0) - dt; if (G.fogT <= 0) { G.fogT = .35; for (const e of G.ents) if (e.alive && e.kind === 'mech' && (e === me || (me && e.team && e.team === me.team))) mwReveal(e.x, e.z, 135); }
   { const L = LOOK.cur; if (L) MW.uHaze.value.set(L.mAmb[0] * 1.6 + .02, L.mAmb[1] * 1.6 + .02, L.mAmb[2] * 1.6 + .03); }
   if (me && Math.hypot(me.x - F.x, me.z - F.z) > 30) { F.x = me.x; F.z = me.z; F.y = me.y; CAM.x = F.x; CAM.z = F.z; }
   mwStream(F.x, F.z, 14, 999); G.left = mwStream(F.x, F.z, G.detR + 4, 40);
+  { const want = Math.min(G.detR - 5, WLD.builtR - 1), cur = MW.uDet.value.x; MW.uDet.value.x = want < cur ? want : Math.min(want, cur + Math.max(4, cur) * dt * 1.5); MW.uDet.value.y = Math.min(22, MW.uDet.value.x * .45); }   // the round edge where built ground gives way to the coarse land never runs past what is built
   CAM.yaw = damp(CAM.yaw, CAM.yawT, 7, dt); CAM.zoom = damp(CAM.zoom, CAM.zoomT, 6, dt);
   const la = me && me.alive && UIN.ax !== undefined && !UIN.touch ? .16 : 0; CAM.x = damp(CAM.x, F.x + (la ? (UIN.ax - F.x) * la : 0), 5, dt); CAM.z = damp(CAM.z, F.z + (la ? (UIN.az - F.z) * la : 0), 5, dt); CAM.y = F.y;
   updateLand(dt); updateLights(dt, G.t, F.x, F.z);
@@ -179,7 +180,7 @@ function startGame(o) {
   if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : o.bots); i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
   G.focus.x = CAM.x = me.x; G.focus.z = CAM.z = me.z; G.focus.y = me.y; me.in.ax = me.x; me.in.az = me.z + 5;
   LOOKS.bi = -1; updateLand(0, true); applyCamera();
-  mwFar(); mwReveal(me.x, me.z, 110); mwStream(me.x, me.z, (XR.on ? XR.clipR : G.detR) + 4, 999); G.left = 0;
+  mwFar(); mwReveal(me.x, me.z, 135); mwStream(me.x, me.z, (XR.on ? XR.clipR : G.detR) + 4, 999); G.left = 0;
   G.started = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : 'FIRST TO ' + G.limit, 3); HUD.hint = 16;
   if (ld) ld.remove(); document.getElementById('menu').hidden = true; document.getElementById('xr').hidden = !(XR.can.ar || XR.can.vr); _last = performance.now();
 }

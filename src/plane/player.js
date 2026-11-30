@@ -203,9 +203,10 @@ export async function init(app) {
       if (P.view === 'orbit') fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); else camera.getWorldDirection(fwd); if (!P.fly) { fwd.y = 0; fwd.normalize(); }
       mag0 = Math.hypot(mx, mz);
       const h = pick(camRay()); if (h) hover = { h, p: ray.o.clone().addScaledVector(ray.d, h.d) };
+      else if (ray.reach > 0) { const r0 = ray.reach; ray.reach = r0 + 1.6; const f = pick(ray); ray.reach = r0; if (f) hover = { h: f, p: ray.o.clone().addScaledVector(ray.d, f.d), far: true }; }
     }
     // hover label
-    const lab = hover ? hover.h.it.label : '';
+    const lab = hover ? hover.h.it.label + (hover.far ? ' · out of reach: move closer or sit down' : '') : '';
     if (hint) hint.textContent = lab && !xr() ? lab : ''; hint?.classList.toggle('on', !!lab && !xr());
     if (hover && xr()) { tip.userData.set(lab); tip.position.copy(hover.p).addScaledVector(ray.d, -0.06); tip.position.y += 0.07; const s = clamp(hover.h.d * 0.32, 0.12, 0.6); tip.scale.set(s, s * 0.1875, 1); } else tip.userData.set(null);
 

@@ -84,6 +84,7 @@ export function buildGarage(scene, low) {
   const halo = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.4, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const haloM = new THREE.SpriteMaterial({ map: halo, color: 0xdfe9f2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.12 });
   const panels = [];
+  const glassList = [];
   for (let i = 0; i < DOOR.n; i++) {
     const geos = [], g = new THREE.Group(), add = (w, h, x, y) => geos.push(slabGeo(w, h, 0.045, 1.3, x, y, 0));
     if (i === 3) {
@@ -92,9 +93,9 @@ export function buildGarage(scene, low) {
       for (let k = 0; k <= n; k++) add(gap, gh, -pw / 2 + gap / 2 + k * (gw + gap), 0);
       for (let k = 0; k < n; k++) {
         const x = -pw / 2 + gap + gw / 2 + k * (gw + gap), pane = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), M.glass);
-        pane.position.set(x, 0, 0); pane.renderOrder = 5;
+        pane.position.set(x, 0, 0); pane.renderOrder = 5; glassList.push({ mesh: pane, w: gw, h: gh });
         const h = new THREE.Sprite(haloM); h.position.set(x, 0, 0.06); h.scale.set(gw * 2.1, gh * 2.4, 1); h.renderOrder = 7;
-        g.add(pane, h);
+        glassList[glassList.length - 1].halo = h; g.add(pane, h);
       }
     } else add(pw, PH - 0.012, 0, 0);
     const m = new THREE.Mesh(mergeGeometries(geos), M.door);
@@ -137,7 +138,7 @@ export function buildGarage(scene, low) {
     const h = new THREE.Sprite(haloM);
     h.position.set(p.x + 0.06, p.y, p.z); h.scale.set(p.w * 2.1, p.h * 2.4, 1); h.renderOrder = 7;
     const g = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), M.glass);
-    g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI / 2; g.renderOrder = 5;
+    g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI / 2; g.renderOrder = 5; glassList.push({ mesh: g, halo: h, w: p.w, h: p.h });
     group.add(h, g);
   }
 
@@ -223,7 +224,7 @@ export function buildGarage(scene, low) {
   for (let i = 0; i < 10; i++) tape(0.105, 0.19, 0.027, tx, 0.055 + 0.095, tz - 0.1 - i * 0.03, i * 3);
   // the bookcase on the back wall: more tapes, games in their boxes, a ball, a plant
   model('wooden_bookshelf_worn', 1.75, 0, z1 - 0.3, Math.PI, { h: 2.0 }, group);
-  for (const [y, n0] of [[0.52, 0], [0.97, 5], [1.42, 9]]) for (let i = 0; i < 26; i++) { if ((i * 7 + n0) % 9 === 0) continue; tape(0.027, 0.19, 0.105, 1.2 + i * 0.041, y + 0.095, z1 - 0.3, i + n0); }
+  for (const [y, n0] of [[0.52, 0], [1.42, 9]]) for (let i = 0; i < 26; i++) { if ((i * 7 + n0) % 9 === 0) continue; tape(0.027, 0.19, 0.105, 1.2 + i * 0.041, y + 0.095, z1 - 0.3, i + n0); }
   model('american_football', 1.75, 1.88, z1 - 0.3, 0.4, { h: 0.16, shadow: false }, group);
   model('potted_plant_04', 2.1, 1.88, z1 - 0.3, 1, { h: 0.27, shadow: false }, group);
   const tm = new THREE.Mesh(mergeGeometries(tapes), tapeM); tm.receiveShadow = true; group.add(tm);
@@ -311,14 +312,16 @@ export function buildGarage(scene, low) {
   // THE MARKET's sky (RAMEN's copy): the real sun and moon, the stars turning, cloud at the weather's cover
   const SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), sky = buildSky(scene);
   scene.fog = new THREE.FogExp2(0xb7c6d2, 0.011);
-  // far off, two ridges of mountains, the farther paler: the air between is in their colour, not drawn over them
-  const ridge = (R, hgt, seed, haze) => {
-    const N = 96, pos = [], idx = [], n1 = (a) => { let v = 0, f = 1, k = 0.5; for (let o = 0; o < 5; o++) { v += k * Math.sin(a * f * 3 + seed * (o + 1) * 1.7) * Math.cos(a * f * 1.3 + seed * o); f *= 2.1; k *= 0.5; } return v; };
-    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, h = hgt * (0.55 + 0.45 * Math.abs(n1(a)) + 0.25 * n1(a * 2.7)); pos.push(Math.cos(a) * R, -6, Math.sin(a) * R, Math.cos(a) * R, Math.max(4, h), Math.sin(a) * R); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x556070, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -8; m.userData.haze = haze; group.add(m); return m;
+  // far off, three ridges of mountains, the farther paler and snow on the high ones: the air between is in their colour, not drawn over them
+  const ridge = (R, hgt, seed, haze, snow) => {
+    const N = 192, pos = [], col = [], idx = [], n1 = (a) => { let v = 0, f = 1, k = 0.5; for (let o = 0; o < 6; o++) { v += k * Math.sin(a * f * 3 + seed * (o + 1) * 1.7) * Math.cos(a * f * 1.3 + seed * o); f *= 2.1; k *= 0.52; } return v; }, hOf = (a) => Math.max(4, hgt * (0.5 + 0.5 * Math.abs(n1(a)) + 0.28 * n1(a * 2.7) + 0.06 * n1(a * 9)));
+    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, h = hOf(a), lit = hOf(a + 0.012) > h ? 1.16 : 0.84, cx = Math.cos(a) * R, cz = Math.sin(a) * R, white = snow && h > hgt * 0.78;
+      pos.push(cx, -6, cz, cx, h * 0.62, cz, cx, h, cz); col.push(0.62, 0.74, 0.66, lit, lit, lit, ...(white ? [2.3, 2.35, 2.45] : [lit * 1.1, lit * 1.08, lit * 1.05]));
+      if (i < N) for (const r of [0, 1]) { const k = i * 3 + r; idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x556070, vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -8; m.userData.haze = haze; group.add(m); return m;
   };
-  const ridges = [ridge(360, 70, 3.1, 0.78), ridge(250, 38, 7.7, 0.55)], rockC = new THREE.Color(0x3d4a44), tC = new THREE.Color();
+  const ridges = [ridge(620, 235, 5.3, 0.66, true), ridge(430, 120, 3.1, 0.56, true), ridge(260, 46, 7.7, 0.45)], rockC = new THREE.Color(0x3d4a44), tC = new THREE.Color();
   const sun = new THREE.DirectionalLight(0xfff0d8, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048);
@@ -488,5 +491,6 @@ export function buildGarage(scene, low) {
     [X1 - 0.6, -3.3, X1, -1.2], [-2.3, -3.5, -1.5, -2.9], [X0, -3.6, X0 + 0.5, -3.0], [-1.8, -2.1, -1.4, -1.7], [X0 - 3.5, -8, X0 - 3.3, 9]];
   G.doorGap = [-DOOR.w / 2, Z0 - T, DOOR.w / 2, Z0];
   G.setHour(12, 0);
+  G.glass = glassList; G.windows = WIN;
   return G;
 }

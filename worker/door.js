@@ -6,6 +6,7 @@ import { DRIVE } from "./drive.js";
 import { LASER } from "./laser.js";
 import { TAG } from "./tag.js";
 import { BOX } from "./box.js";
+import * as STATION from "./station.js";
 import { BALL } from "./ball.js";
 import { FOOT } from "./football.js";
 import { PLANE } from "./plane.js";
@@ -356,9 +357,9 @@ export default {
       return skyFeed(sky[1], request); }
     if (p.startsWith("/parties/")) return (await routePartykitRequest(request, env, {
       onBeforeConnect: async (req, { party, name }) => {
-        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
+        const room = party === "block" || party === "jam" || party === "crumbs" || party === "drive" || party === "box" ? ROOM.test(name) : party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight" || party === "station" ? name === "public" : party === "dish" && name === "petri";   // the dish: one for the whole market, the arcade's PETRI; LASER TAG: one public room
         if (!room || (request.headers.get("Origin") !== url.origin && !dev)) return new Response("not found", { status: 404 });
-        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
+        if (party === "laser" || party === "tag" || party === "tank" || party === "space" || party === "ball" || party === "football" || party === "plane" || party === "dogfight" || party === "station") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // LASER TAG's room: to anyone with the link, like its page
         if (party === "box") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // RING FIGHTER's rings: to anyone with the link, like its page
         if (party === "crumbs") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // MIDNIGHT CRUMBS' houses: to anyone with the link, like its page
         if (party === "drive") { const r = new Request(req); r.headers.set("x-partykit-room", name); return r; }   // the drive's rooms: to anyone with the link, like its page
@@ -1255,6 +1256,21 @@ export class Box extends Server {
     this.ring.message(c.id, m); }
   onClose(c) { this.ring.leave(c.id); }
   onError(c) { this.ring.leave(c.id); }
+}
+// STATION's one station (worker/station.js): the room owns the simulation, steps it every second while anyone is aboard and every five minutes when nobody is, keeps it in its storage, and sends its state to all
+export class Station extends Server {
+  static options = { hibernate: false };
+  deck = new STATION.Deck((m, to, not) => { const s = JSON.stringify(m); if (to) { const c = this.getConnection(to); if (c) c.send(s); } else this.broadcast(s, not ? [not] : []); });
+  async onStart() { this.deck.load(await this.ctx.storage.get("deck")); this.n = 0; if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  async onConnect(c, ctx) { let n = ""; try { n = new URL(ctx.request.url).searchParams.get("name") || ""; } catch (e) {} if (this.deck.join(c.id, n)) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  onMessage(c, raw) {
+    if (typeof raw !== "string" || raw.length > 600) return; let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const now = Date.now(), rl = c.rl || (c.rl = { t: now, n: 0 }); if (now - rl.t > 1000) { rl.t = now; rl.n = 0; } if (++rl.n > 40) return;
+    this.deck.message(c.id, m); }
+  async gone(c) { this.deck.leave(c.id); await this.ctx.storage.put("deck", this.deck.keep()); }
+  onClose(c) { return this.gone(c); }
+  onError(c) { return this.gone(c); }
+  async onAlarm() { const n = [...this.getConnections()].length; this.deck.tick(); if (n) this.deck.state(); if (!n || ++this.n % 30 === 0) await this.ctx.storage.put("deck", this.deck.keep()); await this.ctx.storage.setAlarm(Date.now() + (n ? 1000 : 300000)); }
 }
 // SKIRMISH TABLE's match: one room by its four-letter code, two seats and spectators; every move is judged here by the game's rules and the state sent to all (worker/chess.js), kept so a seat can come back
 export class Chess extends DurableObject {

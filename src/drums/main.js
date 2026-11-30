@@ -14,6 +14,8 @@ import { buildGarage } from './garage.js';
 import { GripHand, Body } from './hands.js';
 import { startLife } from './life.js';
 import { buildGun, RACK, BOX } from './gun.js';
+import { BOARD } from './arms.js';
+import { buildLoose } from './loose.js';
 import { buildTeach } from './teach.js';
 import { buildAlong } from './along.js';
 import { installAir } from '../sushi/air.js';
@@ -122,11 +124,11 @@ const readout = (() => {
 
 // ---------- build ----------
 const head = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-let kit, sticks, garage, body, hands, metro, life, gun, teach, along;
+let kit, sticks, garage, body, hands, metro, life, gun, teach, along, loose;
 // on your feet: where they are and which way you face (a screen); in a headset the rig is moved under you
 const walk = { on: false, pos: new THREE.Vector3(0, 0, 0.5), bob: 0 };
-const mkHand = () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), grip: false, gripDown: false, gripUp: false, trigDown: false });
-const ginp = { vr: false, R: mkHand(), L: mkHand(), head, feet: new THREE.Vector3(), screen: { fire: false, reload: false, pump: false, use: false } };
+const mkHand = () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), grip: false, gripDown: false, gripUp: false, trigDown: false, trig: false });
+const ginp = { vr: false, R: mkHand(), L: mkHand(), head, feet: new THREE.Vector3(), screen: { fire: false, reload: false, pump: false, use: false, hold: false } };
 D.walk = walk; D.head = head;
 const handMat = new THREE.MeshStandardMaterial({ color: 0xd9a984, roughness: 0.62 });
 const seat = Object.assign(new THREE.Vector3(), { feet: [new THREE.Vector3(), new THREE.Vector3()] });
@@ -193,11 +195,14 @@ async function build() {
   }
   gun = buildGun(scene, garage, life.street, sound, kit, T, { readout: (t) => readout.show(t, clock.elapsedTime), pulse, kit: (n, v, z, r) => onHit(n, v, z, r, 0, 0, null) });
   D.gun = gun;
+  { const hooks = { say: (t) => readout.show(t, clock.elapsedTime), pulse }; loose = buildLoose(scene, garage, sound, hooks); D.loose = loose; gun.hooks.loose = loose; }
   teach = buildTeach(scene, kit, sound, set, keep); D.teach = teach;
   along = buildAlong(scene, kit, sound, set, keep); D.along = along;
   if (set.tv !== undefined) garage.tv.vol = set.tv;
   guide.gun = card([['THE SHOTGUN', ''], ['RIGHT GRIP', 'take it; let go here to hang it up'], ['LEFT GRIP at the box', 'shells onto your belt'], ['LEFT GRIP at your hip', 'a shell in your hand'], ['PUSH IT IN under the gun', 'loads the tube (five)'], ['LEFT GRIP on the fore-end', 'pull back, push forward: pump'], ['RIGHT TRIGGER', 'fire']], 0.8);
   guide.gun.position.set(RACK.x, 2.12, ROOM.z1 - 0.03); guide.gun.rotation.y = Math.PI; scene.add(guide.gun);
+  guide.arms = card([['THE BOARD', ''], ['RIGHT GRIP', 'take one; let go here to hang it up'], ['LEFT GRIP at its boxes', 'three magazines onto your belt (the bookshelf)'], ['LEFT GRIP at your hip', 'a magazine in your hand'], ['PUSH IT IN under the gun', 'loads it'], ['LEFT GRIP on the action', 'racks it, once'], ['LEFT GRIP on the fore-end', 'steadies a long gun'], ['RIGHT TRIGGER', 'fire; held, the rifle and the SMG keep firing']], 0.8);
+  guide.arms.position.set(ROOM.x1 - 0.03, 2.3, BOARD.z); guide.arms.rotation.y = -Math.PI / 2; scene.add(guide.arms);
   D.kit = kit; D.sticks = sticks; D.garage = garage; D.body = body; D.hands = hands; D.guide = guide;
   placeRig();
   garage.sun.shadow.needsUpdate = true;
@@ -274,7 +279,7 @@ async function sendPicture(now) {
   snapper.busy = false;
 }
 
-const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, the shells, the television · <b>R</b> load a shell · <b>F</b> pump · <b>CLICK</b> fire · <b>O</b> door · <b>TAB</b> sit at the stool';
+const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, a gun off the board (again: the next), the shells, the television · <b>R</b> load · <b>F</b> pump, or hammer at a window · <b>E</b> at the 2x4s takes a board, at a window sets it · <b>CLICK</b> fire · <b>O</b> door · <b>TAB</b> sit at the stool';
 let SEAT_HELP = '';
 // ---------- on your feet: what stops you, standing up and sitting down ----------
 const BODY_R = 0.28;
@@ -297,7 +302,7 @@ function stand(now) {
 function sit(now) {
   if (!walk.on) return;
   if (Math.hypot(head.pos.x - SEAT.x, head.pos.z - SEAT.z) > 1.5) { readout.show('GO TO THE STOOL TO SIT', now); return; }
-  walk.on = false; if (gun.held) { gun.held = false; gun.where = 'rack'; }
+  walk.on = false; gun.drop();
   scr.yaw = 0; scr.pitch = -0.42; placeRig(); readout.show('SEATED', now);
 }
 D.stand = stand; D.sit = sit;
@@ -363,15 +368,15 @@ function vrInput(dt, now) {
     slot.grip.getWorldQuaternion(_q);
     const I = side === 'right' ? ginp.R : ginp.L; I.pos.copy(_p); I.quat.copy(_q);
     _q.multiply(_t.setFromAxisAngle(AX, set.tilt));
-    const free = !gun.held && !gun.shell;
+    const free = !gun.any && !gun.shell && !gun.arms.magHand;
     sticks.set(side, _p, _q, free);
     hands[side].group.visible = free;
     any[side] = true;
     const g = src.gamepad, B = g?.buttons || [], A = g?.axes || [], P = xr.prev[side];
     const trig = B[0]?.value || 0, sq = B[1]?.value || 0, sx = A[2] || 0, sy = A[3] || 0, a = !!B[4]?.pressed, b = !!B[5]?.pressed, th = !!B[3]?.pressed;
     I.grip = sq > 0.5; I.gripDown = sq > 0.6 && !P.sq; I.gripUp = sq < 0.4 && !!P.sq; P.sq = sq > 0.6 ? true : sq < 0.4 ? false : P.sq;
-    I.trigDown = trig > 0.5 && !P.td; P.td = trig > 0.5 ? true : trig < 0.3 ? false : P.td;
-    if (I.gripDown && !gun.held && _p.distanceTo(garage.tv.at) < 0.35) garage.tvToggle();
+    I.trig = trig > 0.5; I.trigDown = trig > 0.5 && !P.td; P.td = trig > 0.5 ? true : trig < 0.3 ? false : P.td;
+    if (I.gripDown && !gun.any && _p.distanceTo(garage.tv.at) < 0.35) garage.tvToggle();
     if (walk.on) {
       // on your feet: the left stick walks you the way you face, the right turns you a step at a time
       if (side === 'left' && (Math.abs(sx) > 0.15 || Math.abs(sy) > 0.15)) { const yaw = Math.atan2(-_b.set(0, 0, -1).applyQuaternion(head.quat).x, -_b.z), c = Math.cos(yaw), n = Math.sin(yaw), v = 2.4 * dt;
@@ -379,8 +384,8 @@ function vrInput(dt, now) {
       if (side === 'right') { if (Math.abs(sx) > 0.7 && !P.turn) { P.turn = true; const a = -Math.sign(sx) * Math.PI / 6; _a.copy(head.pos).sub(rig.position).applyAxisAngle(UP, a); rig.rotation.y += a; rig.position.x = head.pos.x - _a.x; rig.position.z = head.pos.z - _a.z; } if (Math.abs(sx) < 0.3) P.turn = false; }
     } else if (side === 'right') {
       // the kick: sounds as the trigger passes a third of its pull, as hard as it was pulled
-      if (gun.held) P.down = true;
-      kit.setPedal(gun.held ? 0 : trig);
+      if (gun.any) P.down = true;
+      kit.setPedal(gun.any ? 0 : trig);
       if (trig > 0.33 && !P.down) { P.down = true; kick(Math.min(1, Math.max(0.2, Math.pow(Math.max(0, (trig - (P.trig || 0)) / Math.max(dt, 0.004) - 2) / 34, 0.7)))); }
       if (trig < 0.2) P.down = false;
       // with the grip held, the same stick slides your body forward or back under your head
@@ -465,7 +470,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (D.mode === 'vr' && feet.key && (e.code === 'KeyV' || e.code === 'PageUp')) { feet.key = false; sound.setHat(0, 6); kit.setHat(0); } scr.keys.delete(e.code); if (e.code === 'KeyQ' && D.mode === 'screen') { sound.setHat(0, 6); kit.setHat(0); } });
 addEventListener('blur', () => scr.keys.clear());
 let drag = null;
-canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; ginp.screen.hold = walk.on && gun.any; });
 addEventListener('pointermove', (e) => {
   if (!drag || D.mode !== 'screen') return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -475,9 +480,10 @@ addEventListener('pointermove', (e) => {
 // a click on the kit strikes it exactly there
 const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
 addEventListener('pointerup', (e) => {
+  ginp.screen.hold = false;
   const d = drag; drag = null;
   if (!d || d.moved > 6 || D.mode !== 'screen' || !kit) return;
-  if (walk.on) { if (gun.held) ginp.screen.fire = true; return; }
+  if (walk.on) { if (gun.any) ginp.screen.fire = true; return; }
   nd.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(nd, camera);
   let best = null;
@@ -601,17 +607,17 @@ renderer.setAnimationLoop(() => {
   if (vr) { _a.set(0, 0, 0.04 + set.body).applyAxisAngle(UP, Math.atan2(-_b.set(0, 0, -1).applyQuaternion(head.quat).x, -_b.z)); seat.x = head.pos.x + _a.x; seat.z = head.pos.z + _a.z; }
   for (let k = 0; k < 2; k++) { seat.feet[k].copy(FEET[k]); seat.feet[k].y += kit.foot[k]; }
   ginp.vr = vr; ginp.feet.set(head.pos.x, 0, head.pos.z);
-  gun.update(dt, now, ginp); ginp.screen.fire = ginp.screen.reload = ginp.screen.pump = ginp.screen.use = false;
+  gun.update(dt, now, ginp); loose.update(dt, ginp, gun.any); ginp.screen.fire = ginp.screen.reload = ginp.screen.pump = ginp.screen.use = false;
   garage.ear.copy(head.pos);
-  if ($('aim').hidden !== !(gun.held && !vr)) $('aim').hidden = !(gun.held && !vr);
+  if ($('aim').hidden !== !(gun.any && !vr)) $('aim').hidden = !(gun.any && !vr);
   sticks.left.obj.updateMatrixWorld(true); sticks.right.obj.updateMatrixWorld(true);
   for (const s of ['left', 'right']) { const h = hands[s]; h.kick = Math.max(0, (h.kick || 0) - dt * 7); if (h.ready) { h.curl(h.kick); h.update(); } }
   if (body.ready && hands.left.ready && hands.right.ready) {
     if (!body.skinned) { handMat.color.copy(body.skin); body.skinned = true; }
     // the arms end at the hands on the sticks, or at the hands themselves when they hold something else, or hang at your sides
     const side = (sx) => { const yaw = Math.atan2(-_c.set(0, 0, -1).applyQuaternion(head.quat).x, -_c.z); return new THREE.Vector3(sx * 0.27, -0.78, -0.08).applyAxisAngle(UP, yaw).add(head.pos); };
-    const wl = sticks.left.active ? hands.left.wrist : vr ? ginp.L.pos : gun.held ? _a.set(-0.1, -0.22, -0.5).applyQuaternion(head.quat).add(head.pos) : side(-1);
-    const wr = sticks.right.active ? hands.right.wrist : vr ? ginp.R.pos : gun.held ? _b.set(0.17, -0.24, -0.25).applyQuaternion(head.quat).add(head.pos) : side(1);
+    const wl = sticks.left.active ? hands.left.wrist : vr ? ginp.L.pos : gun.any ? _a.set(-0.1, -0.22, -0.5).applyQuaternion(head.quat).add(head.pos) : side(-1);
+    const wr = sticks.right.active ? hands.right.wrist : vr ? ginp.R.pos : gun.any ? _b.set(0.17, -0.24, -0.25).applyQuaternion(head.quat).add(head.pos) : side(1);
     body.pose(head.pos, head.quat, wl, wr, walk.on ? null : seat, dt);
   }
   life.update(dt, now, head.pos);
@@ -620,7 +626,7 @@ renderer.setAnimationLoop(() => {
   for (const n in guide.labels) guide.labels[n].visible = guide.on && !walk.on && !guide.labels[n].played;
   if (D.mode === 'screen' && D.walking !== walk.on) { D.walking = walk.on; $('help').innerHTML = walk.on ? WALK_HELP : SEAT_HELP; }
   guide.card.visible = vr && guide.on && !walk.on && !teach.on && !along.on;
-  guide.gun.visible = guide.on;
+  guide.gun.visible = guide.arms.visible = guide.on;
   readout.tick(now);
   // the lamp's shadows follow the sticks; given up first if a frame ever runs long
   if (vr) { if (dt > 0.02) stats.slow++; else stats.slow = Math.max(0, stats.slow - 0.02); if (stats.slow > 90 && lampOn) { lampOn = false; garage.lamp.shadow.autoUpdate = false; stats.slow = 0; } else if (stats.slow > 90 && !garage.lean) garage.thin(); }

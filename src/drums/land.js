@@ -45,6 +45,7 @@ export function dressLand(scene, street, garage, low) {
       // rocks edging the bed, a few of them, each its own size and turn
       for (let k = 0, n = 3 + Math.floor(R(30) * 7); k < n; k++) { const g = new THREE.DodecahedronGeometry(0.1 + R(31 + k) * 0.16, 0); g.scale(1, 0.6 + R(40 + k) * 0.3, 0.8 + R(50 + k) * 0.5); g.rotateY(R(60 + k) * 6); g.translate(h.x - (dx - h.x) * 0.35 + (R(70 + k) - 0.5) * (h.w - 4.5), 0.05, front + s * (0.85 + R(80 + k) * 0.2)); raw(M.rock, g); }
     }
+    if (Math.abs(h.x) > 8 && hsh(h.x, h.far ? 1 : 2) > 0.45) { const c = street.makeCar(Math.floor(hsh(h.x, 7) * 6)); c.position.set(dx, 0, (front + kerb) / 2 + s * 0.6); c.rotation.y = s * Math.PI / 2; solids.push([dx - 1.1, c.position.z - 2.6, dx + 1.1, c.position.z + 2.6]); casters.push([dx, c.position.z, 1.8, c.userData.len || 4.6, c.userData.high || 1.2]); }
   }
   // your own house, joined to the garage's right side and back, and a hipped roof on the garage
   { const hx = 7.6, hz = 3.2, w = 9, d = 10, h = 3.1, br = SM.brick[0], f = hz - d / 2;
@@ -53,7 +54,7 @@ export function dressLand(scene, street, garage, low) {
     const gr = new THREE.CylinderGeometry(0.02, 1, 1.5, 4, 1).rotateY(Math.PI / 4); gr.scale(4.5, 1, 5.6); gr.translate(0, ROOM.h + 1.02, (ROOM.z0 + ROOM.z1) / 2); raw(SM.roof[1], gr);
     box(SM.trim, 1.1, 2.15, 0.1, hx - 1.5, 1.07, f - 0.02); box(SM.door[1], 0.92, 2.0, 0.12, hx - 1.5, 1.0, f - 0.03); box(SM.pave, 2.4, 0.18, 1.3, hx - 1.5, 0.07, f - 0.65); box(SM.pave, 1.1, 0.06, f - PAVE - 1.4, hx - 1.5, -0.01, (f + PAVE) / 2 - 0.3);
     box(SM.trim, 2.6, 0.1, 1.5, hx - 1.5, 2.45, f - 0.7); for (const px of [-1.15, 1.15]) box(SM.trim, 0.1, 2.4, 0.1, hx - 1.5 + px, 1.2, f - 1.35);
-    for (const wx of [-3.4, 1.0, 3.0]) { box(SM.trim, 1.25, 1.3, 0.08, hx + wx, 1.75, f - 0.02); box(SM.win, 1.1, 1.15, 0.1, hx + wx, 1.75, f - 0.03); }
+    for (const wx of [-3.4, 1.0, 3.0]) { box(SM.trim, 1.25, 1.3, 0.08, hx + wx, 1.75, f - 0.02); raw(SM.win, new THREE.PlaneGeometry(1.1, 1.15).rotateY(Math.PI).translate(hx + wx, 1.75, f - 0.065)); }
     box(M.chim, 0.7, 1.9, 0.7, hx + 2.4, h + 1.3, hz); box(M.bed, 5, 0.12, 0.7, hx + 1.6, 0.02, f - 0.45); }
   // the poles and their wires along the far pavement
   const wire = [];

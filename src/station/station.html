@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Station</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #020309; color: #e6f4ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  canvas { display: block; }
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; overflow: auto; background: radial-gradient(circle at 30% 20%, rgba(30, 70, 130, .5) 0, transparent 55%), rgba(2, 3, 9, .88); }
+  #lobby.hidden { display: none; }
+  .card { width: min(520px, 100%); }
+  h1 { font-size: 52px; margin: 0 0 4px; letter-spacing: 10px; color: #8fd0ff; }
+  p { color: #a9bfd0; line-height: 1.45; margin: 6px 0 14px; }
+  ul { color: #a9bfd0; line-height: 1.55; padding-left: 20px; margin: 0 0 18px; }
+  b { color: #e6f4ff; }
+  button { display: block; width: 100%; padding: 16px; margin-top: 10px; font-size: 18px; font-weight: 800; letter-spacing: 1px; border: 0; border-radius: 12px; background: #3aa0e8; color: #02101c; cursor: pointer; }
+  button.alt { background: #1b2733; color: #cfe2f0; }
+  button:disabled { background: #1a2126; color: #6f7f8a; cursor: default; }
+  #dot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #dff; opacity: .7; pointer-events: none; display: none; z-index: 5; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; color: #9fb6c8; font-size: 13px; pointer-events: none; text-shadow: 0 1px 4px #000; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="dot"></div><div id="hint">W A S D · click presses · E picks up, click throws · M mutes</div>
+<div id="lobby">
+  <div class="card">
+    <h1>STATION</h1>
+    <p>Operations, 420 km up. Every screen in this room reads one running simulation of the station: reactor, power, air, coolant, orbit, traffic and weapons. Nothing on them is for show.</p>
+    <ul>
+      <li><b>Headset:</b> left stick walks, right stick turns, point a controller at a screen and pull the trigger to press; a grip picks up what your hand is on.</li>
+      <li><b>Screen:</b> W A S D and the mouse; click presses what the dot is on; E picks a thing up.</li>
+      <li>The ALARMS board on the right wall also runs drills: a breach, a fire, a hostile ship. Then work the consoles; the PROCEDURES board on the back wall ticks each step as you do it. <a href="/station/manual" style="color:#8fd0ff">The technical manual</a>.</li>
+    </ul>
+    <button id="vr" disabled>Checking for a headset...</button>
+    <button id="screen" class="alt">Play on this screen</button>
+  </div>
+</div>
+<script type="module">__STATION__</script>
+</body>
+</html>

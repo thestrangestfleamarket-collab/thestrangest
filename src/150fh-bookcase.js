@@ -17,8 +17,8 @@ import {ROOMK} from './150a-bedroom.js';
   const off=()=>LIB.S.h||(LIB.S.h=[]);
   const refresh=()=>{ for(const L of live){ if(!L.un.obj.parent){ live.delete(L); continue; } L.sp.skip(off()); } };
   const HOME={name:'YOUR BOOKSHELF',ids,off:id=>off().includes(id),
-    take:id=>{ '@later'; if(off().includes(id))return; off().push(id); LIB.save(); FORAGE.give('hb_'+id,1); if(FORAGE.draw)FORAGE.draw(); refresh(); SAY('OFF THE SHELF: '+LIB.by[id].t+'. READ IT ANYWHERE FROM YOUR PACK.','#e8d6a8'); if(SFX)SFX.play('page',{vol:.5}); },
-    put:id=>{ '@later'; if(!off().includes(id))return; LIB.S.h=off().filter(x=>x!==id); LIB.save(); if(FORAGE.has('hb_'+id))FORAGE.take('hb_'+id,FORAGE.has('hb_'+id)); if(FORAGE.draw)FORAGE.draw(); refresh(); SAY('BACK ON THE SHELF: '+LIB.by[id].t+'.','#e8d6a8'); if(SFX)SFX.play('page',{vol:.4}); }};
+    take:id=>{ if(off().includes(id))return; off().push(id); LIB.save(); FORAGE.give('hb_'+id,1); if(FORAGE.draw)FORAGE.draw(); refresh(); SAY('OFF THE SHELF: '+LIB.by[id].t+'. READ IT ANYWHERE FROM YOUR PACK.','#e8d6a8'); if(SFX)SFX.play('page',{vol:.5}); },
+    put:id=>{ if(!off().includes(id))return; LIB.S.h=off().filter(x=>x!==id); LIB.save(); if(FORAGE.has('hb_'+id))FORAGE.take('hb_'+id,FORAGE.has('hb_'+id)); if(FORAGE.draw)FORAGE.draw(); refresh(); SAY('BACK ON THE SHELF: '+LIB.by[id].t+'.','#e8d6a8'); if(SFX)SFX.play('page',{vol:.4}); }};
   LIB.home=HOME;
   // walnut, its grain running up the boards, painted once
   let GT=null; const grain=()=>{ if(GT)return GT; const cv=document.createElement('canvas'); cv.width=128; cv.height=512; const g=cv.getContext('2d'); g.fillStyle='#6e4426'; g.fillRect(0,0,128,512);

@@ -16,7 +16,7 @@ await grab('mainstreet',async()=>{ const K=STORE.kit, {room,STEPS}=K, {X,Y,Z,pla
 
   if(!AWAY.has('theatre')){   // the theatre keeps its walls inside (off the map, nothing outside to see)
   // the theatre is built in its own frame (the front at the local y1) and turned onto its street like the bar: props and lamps by turnIn, the painters by loc
-  STEPS.push(()=>{ '@later'; const TM=.924, ZM=TILE/.84/(Y(1)-Y(0));   // a theatre tile in metres; wall rows in a metre
+  STEPS.push(()=>{ const TM=.924, ZM=TILE/.84/(Y(1)-Y(0));   // a theatre tile in metres; wall rows in a metre
     // THE STARLITE inside (owner, 11 Nov 2026), in metres from the screen wall: ten rows of seats each a step up, the way in beside the screen
     const LAY={D:26,W:16,H:8.5,RISE:.22,ROWS:10,ROWD:1.5,ROW0:8,STEP0:7.05,NS:9,PITCH:.62,AISLE:.9,DOOR:3.4,SW:9.6,SY:1.15}; LAY.floorH=u=>u<LAY.STEP0?0:Math.min(LAY.ROWS-1,Math.floor((u-LAY.STEP0)/LAY.ROWD))*LAY.RISE;
     const BW0=lot('theatre',300), OXT=WP.theatre.pf?1150+OFFDX/BLDK-(BW0.x0+BW0.x1)/2:0, BW=OXT?{...BW0,x0:BW0.x0+OXT,x1:BW0.x0+OXT+LAY.D/TM+.2,y0:BW0.y1-LAY.W/TM-.2,h:Math.round(LAY.H*ZM)+2}:BW0, TB=TURN(BW,WP.theatre.face), B={...BW,...TB.L}, W=B.x1-B.x0, cx=(B.x0+B.x1)/2, prop=SK.prop, sided=SK.sided; STORE.theatreFrame={B,TB,LAY};   // the theatre's own layout and its turn, for what furnishes it
@@ -54,12 +54,12 @@ await grab('mainstreet',async()=>{ const K=STORE.kit, {room,STEPS}=K, {X,Y,Z,pla
 
   // the playhouse lot is solid from the start; only its painting waits for its step (the soak found a pawn sealed in when the step landed)
   if(!AWAY.has('playhouse')){ { const LW=lot('play',190), TP=TURN(LW,WP.play.face); if(TP.q){ const a=X(LW.x0), b=X(LW.x1), c=Z(LW.y0), d=Z(LW.y1); SOL.up.push([Math.min(a,b),Math.min(c,d),Math.max(a,b),Math.max(c,d)]); FIX.up.push([Math.min(a,b),Math.min(c,d),0,Math.max(a,b),Math.max(c,d),Y(TP.L.h)]); } }
-  STEPS.push(()=>{ '@later'; const LW=lot('play',190), TP=TURN(LW,WP.play.face), P=PY.PLAYK({...TP.L,h:LW.h}), br=[118,50,44], fc=(nx,ny,u,z,f)=>facade(nx,ny,u,u,z,f,LW.h,br);
+  STEPS.push(()=>{ const LW=lot('play',190), TP=TURN(LW,WP.play.face), P=PY.PLAYK({...TP.L,h:LW.h}), br=[118,50,44], fc=(nx,ny,u,z,f)=>facade(nx,ny,u,u,z,f,LW.h,br);
     if(!WP.play.pf)BLOCKS.make({...LW,z0:0,z1:LW.h,kind:'Rplayhouse',turn:TP,roof:()=>[58,57,57],paint:(sd,u,z,f)=>sd==='f'?(P.playFront(u,z,f)||fc(0,1,u,z,f)):fc(sd==='w'||sd==='e'?1:0,sd==='f'||sd==='b'?1:0,u,z,f)});
     unplace('PLAYHOUSE'); }); }
 
 
-  STEPS.push(()=>{ '@later';
+  STEPS.push(()=>{
     const film=now=>{ const M=MS.theatre; if(!M)return; if(CINEMA.on){ M.fm.visible=false; return; } const near=SHARED.LVL==='up'&&(M.R.inside(pos.x,pos.z)||Math.hypot(pos.x-M.R.at.x,pos.z-M.R.at.z)<6*TILE); M.fm.visible=near; if(!near)return;
       if(M.reel)return; const k=Math.floor(now/125)%TH.FILMN; if(k===M.k)return; M.k=k; const f=TH.filmFrame(k), d=M.tx.image.data, W=TH.FILMW, Hh=TH.FILMH;
       for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){ const s=(j*W+i)*3, o=((Hh-1-j)*W+i)*4; d[o]=f[s]; d[o+1]=f[s+1]; d[o+2]=f[s+2]; d[o+3]=255; } M.tx.needsUpdate=true; };

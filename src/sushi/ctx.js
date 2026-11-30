@@ -28,6 +28,8 @@ export const BOUNDS = { minX: -0.52, maxX: 0.52, minZ: -0.02, maxZ: 1.22 };
 const DROP = new Set(['roughness', 'metalness', 'envMapIntensity', 'normalMap', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'sheenColor', 'transmission', 'thickness', 'roughnessMap']);
 export function mat(o = {}) { const p = {}; for (const k in o) if (!DROP.has(k) && o[k] !== undefined) p[k] = o[k]; return new THREE.MeshLambertMaterial(p); }
 // bake: still meshes of like material under one parent become one mesh (one draw instead of hundreds)
+// a JSON file, asked for once more if it does not come
+export const getJSON = (url, again = 1) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch((e) => (again ? new Promise((res) => setTimeout(res, 1500)).then(() => getJSON(url, again - 1)) : Promise.reject(e)));
 export function mergeStatic(root) {
   const by = new Map(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
   const sig = (m) => { const a = m.material; return [a.type, a.color ? a.color.getHex() : 0, a.map ? a.map.uuid : 0, a.transparent, a.opacity, a.side, a.emissive ? a.emissive.getHex() : 0, a.emissiveMap ? a.emissiveMap.uuid : 0, a.emissiveIntensity, a.alphaTest, a.blending, a.toneMapped, a.depthWrite, a.depthTest, a.fog, a.vertexColors, !!m.userData.nopick, m.castShadow, m.receiveShadow, m.renderOrder, m.userData.source ? m.userData.source.name : ''].join('|'); };

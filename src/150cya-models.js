@@ -129,5 +129,5 @@ import {GHOLD} from './146zoa-guitar-hold.js';
   const OWNC={d_cola:[0x2a1208,0],d_stout:[0x140c08,0],d_ale:[0xc8862a,0],honey_clover:[0xe8b030,0xd8c890],honey_lav:[0xd8a040,0x9a7ac8],honey_moon:[0xf0d890,0xc8ccd8],honey_rose:[0xd88a3a,0xd86a8a],honey_sun:[0xf2b420,0xf2d040],honey_wild:[0xb86a1a,0x6a8a3a],
     spray_gold:[0xd8b040,0],spray_silver:[0xc8ccd2,0],pack_large:[0x6a7a4a,0x4a5a34],pack_deluxe:[0x8a3a2a,0x3a2a1a],coat_green:[0x3a6a3a,0x2a4a2a],coat_navy:[0x22305a,0x161e3a],coat_red:[0xa82a2a,0x6a1a1a],jacket_denim:[0x4a6a9a,0x34507a],jacket_stud:[0x1e1e22,0x34343a],jeans:[0x34507a,0]};
   const shapeOf=id=>{ const k=String(id).split('~')[0]; for(const [re,s] of BY)if(re.test(k))return s; return null; };
-  INSPECT.kinds.push({is:id=>!!shapeOf(id),make:id=>{ '@later'; const k=String(id).split('~')[0], [a,b]=OWNC[k]||cols(k), g=S[shapeOf(id)](a,b,k); g.userData.made=1; return g; }});
+  INSPECT.kinds.push({is:id=>!!shapeOf(id),make:id=>{ const k=String(id).split('~')[0], [a,b]=OWNC[k]||cols(k), g=S[shapeOf(id)](a,b,k); g.userData.made=1; return g; }});
   INSPECT.shapeOf=shapeOf; }

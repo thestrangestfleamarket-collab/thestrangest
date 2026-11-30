@@ -49,7 +49,7 @@ const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { js
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
 const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
 const SAYNO = new Map();
-const GOLFA = /^\/(vr|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
+const GOLFA = /^\/(vr|mini|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|station|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -143,6 +143,10 @@ export default {
       const id = await who(env, request, dev).catch(() => null), key = id || "ip:" + (request.headers.get("CF-Connecting-IP") || "?"); let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
       if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" }); if (tooMany("space:" + key, 24)) return json({ why: "too much at once, wait a minute" }, 429);
       const H = homeOf(env); return json(await SPACE.think(env, { get: () => H.botGet("space:" + key), put: v => H.botPut("space:" + key, v) }, body)); }
+    // STATION (src/station/): the space station simulator, its own page at /station, to anyone with the link; its star catalogue under /station-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/station") return page(env, url, "/station", request, "no-cache");
+    if (p === "/station/") return Response.redirect(url.origin + "/station" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/station/manual") return page(env, url, "/station-manual", request, "no-cache");
     // SWIVEL (src/turret/): a gunship's ball turret for a headset or a screen, its own page at /turret (also /swivel), to anyone with the link; its models and sounds under /turret-assets/
     if ((request.method === "GET" || request.method === "HEAD") && (p === "/turret" || p === "/swivel")) return page(env, url, "/turret", request, "no-cache");
     if (p === "/turret/" || p === "/swivel/") return Response.redirect(url.origin + "/turret" + url.search, 301);
@@ -178,6 +182,9 @@ export default {
     // SENSOR TAG (src/tag/): its own page at /tag, to anyone with the link; its one public room is the Tag Durable Object
     if ((request.method === "GET" || request.method === "HEAD") && p === "/tag") return page(env, url, "/tag", request, "no-cache");
     if (p === "/tag/") return Response.redirect(url.origin + "/tag" + url.search, 301);
+    // THE MARKET IN MINIATURE (src/mini/): the section as a small model on a table, in passthrough or on a screen, its own page at /mini, to anyone with the link; its model under /mini-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mini") return page(env, url, "/mini", request, "no-cache");
+    if (p === "/mini/") return Response.redirect(url.origin + "/mini" + url.search, 301);
     // BALL (src/ball/): its own page at /ball, to anyone with the link; its surfaces under /ball-assets/
     if ((request.method === "GET" || request.method === "HEAD") && p === "/ball") return page(env, url, "/ball", request, "no-cache");
     if (p === "/ball/") return Response.redirect(url.origin + "/ball" + url.search, 301);
@@ -190,6 +197,13 @@ export default {
     // WAR TABLE (src/war/): a 1995 strategy game on a table in your room, its own page at /war, to anyone with the link; its engine under /war-assets/ (the game's own data is the player's, kept in their browser, never here)
     if ((request.method === "GET" || request.method === "HEAD") && p === "/war") return page(env, url, "/war", request, "no-cache");
     if (p === "/war/") return Response.redirect(url.origin + "/war" + url.search, 301);
+    // WAR TABLE's game data: parts of the freeware disc Electronic Arts gave away in 2007, passed on from the Internet Archive as they are asked for; nothing of it is kept here
+    if (request.method === "GET" && p === "/war/disc") {
+      const m = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get("range") || ""); if (!m || +m[2] < +m[1] || +m[2] - +m[1] >= 8 << 20) return new Response("a range of up to 8 MB", { status: 416 });
+      let r = null; try { r = await fetch("https://archive.org/download/gdi-95/GDI95.ISO", { headers: { range: m[0] } }); } catch (e) {}
+      if (!r || r.status !== 206) return new Response("not found", { status: 502 });
+      const out = new Response(r.body, { status: 206 }); for (const k of ["content-length", "content-range"]) { const v = r.headers.get(k); if (v) out.headers.set(k, v); }
+      out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "no-store"); out.headers.set("x-robots-tag", "noindex"); return out; }
     if ((request.method === "GET" || request.method === "HEAD") && WARA.test(p)) {
       const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
       const out = new Response(r.body, r); out.headers.set("content-type", WART[p.split(".").pop()]); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
@@ -202,6 +216,15 @@ export default {
     // CINDERWAR (src/cinderwar/): its own page at /cinderwar, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinderwar") return page(env, url, "/cinderwar", request, "no-cache");
     if (p === "/cinderwar/") return Response.redirect(url.origin + "/cinderwar" + url.search, 301);
+    // EMBERFALL (src/ember/): its own page at /ember, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
+    if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
+    // CINDERSTRIDE (src/mech/): mechs on a wide land in Cinderwatch's look, its own page at /mech, to anyone with the link; the other games' models, baked, under /mech-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech") return page(env, url, "/mech", request, "no-cache");
+    if (p === "/mech/") return Response.redirect(url.origin + "/mech" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech-assets/models.bin") {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
     // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
     if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);

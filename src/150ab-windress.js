@@ -129,7 +129,7 @@ const WRE=()=>MODS.roomed||{};   // the room editor (150d, later in the page): i
   P.addEventListener('change',e=>{ if(e.target.dataset.r&&WINDR.cur)draw(); });
 
   /* ---------- the room built: every window gets its dressing and its rays; double-click opens the menu ---------- */
-  ROOMK.built.push(A=>{ '@later'; WINDR.wins=A.R.wins; WINDR.close();
+  ROOMK.built.push(A=>{ WINDR.wins=A.R.wins; WINDR.close();
     for(const W of WINDR.wins){ W.d=W.d||D0(); if(W.th){ W.th.name='WINDOW'; W.th.act=()=>WINDR.open(W); } dress(W); } });
   // saved with your apartment (and shown to visitors as you left it)
   ROOMK.keep.push({ out:(L,A)=>{ L.win=(A.R.wins||[]).map(W=>({...(W.d||D0())})); },

@@ -9,6 +9,9 @@ const WHO = {
   whelp: { step: 'paw', pitch: 0.8, strike: [['roar', 0.75], ['flare', 0.5, 1, 0.25]], hurt: [['screech', 0.5]], fall: [['screech', 0.6, 0.8], ['fall*', 0.6, 1, 0.5]] },
   ogre: { step: 'heavy', strike: [['grunt', 0.7], ['woosh*', 0.7, 0.6, 0.1], ['punch*', 0.6, 1, 0.3]], hurt: [['grunt', 0.45, 1.25]], fall: [['groan', 0.8], ['bodyfall', 0.8, 0.8, 0.5]] },
   skeleton: { step: 'bone', strike: [['bone*', 0.5], ['swing*', 0.7, 1, 0.05], ['scrape', 0.3, 1, 0.1]], hurt: [['bone*', 0.8], ['bone*', 0.6, 1.2, 0.07]], fall: [['bone*', 0.8], ['bone*', 0.8, 0.8, 0.12], ['bone*', 0.7, 1.2, 0.22], ['bone*', 0.6, 0.9, 0.36], ['drop', 0.4, 1, 0.3]] },
+  goblin: { strike: [['growl', 0.5, 1.6], ['swing*', 0.5, 1.4, 0.05]], hurt: [['whine', 0.5, 1.5]], fall: [['whine', 0.6, 1.2], ['fall*', 0.4, 1.3, 0.25]] },
+  gobshot: { strike: [['bow', 0.7, 1.6]], hurt: [['whine', 0.5, 1.6]], fall: [['whine', 0.6, 1.3], ['fall*', 0.4, 1.3, 0.25]] },
+  troll: { step: 'heavy', strike: [['grunt', 0.8, 0.8], ['woosh*', 0.7, 0.55, 0.1], ['punch*', 0.7, 0.9, 0.3]], hurt: [['grunt', 0.5, 1]], fall: [['groan', 0.9, 0.85], ['bodyfall', 0.9, 0.7, 0.5]] },
   ghost: { step: 'none', strike: [['wail', 0.6], ['cloth*', 0.4, 0.8]], hurt: [['moan', 0.5, 1.2]], fall: [['wail', 0.6, 0.75], ['moan', 0.4, 0.8, 0.4]] },
 };
 // a body's footfall: [file, how loud, how fast it is played]

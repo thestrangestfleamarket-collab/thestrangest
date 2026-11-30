@@ -1,5 +1,7 @@
 // Halcyon Greens' world: a misty dusk vale (Poly Haven sky, scans and textures, CC0), hills to the horizon in thick air, a stream and waterfall, the garden (garden.js), trees
 import * as THREE from 'three';
+import { mergeStatic } from '../sushi/ctx.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Tree } from '@dgreenheck/ez-tree';
@@ -79,10 +81,18 @@ export async function loadAssets(renderer, onProgress = () => { }) {
     });
     return out;
   };
-  return {
-    env, sky, grass: { map: gd, normalMap: gn, arm: ga }, wood: { map: wd, normalMap: wn, arm: wa },
-    rocks: pieces(rocks), ferns: pieces(fern),
-  };
+  // the scans are most of the triangles on the ground: each is thinned to the quality's share (meshoptimizer), once, and kept
+  await MeshoptSimplifier.ready;
+  const thin = (list, k) => k >= 1 ? list : list.map((pc) => {
+    const g = pc.geo.clone(), pos = g.attributes.position, n = pos.count;
+    const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+    const xyz = pos.isInterleavedBufferAttribute || !(pos.array instanceof Float32Array) ? Float32Array.from({ length: n * 3 }, (_, i) => [pos.getX, pos.getY, pos.getZ][i % 3].call(pos, (i / 3) | 0)) : pos.array;
+    const [out] = MeshoptSimplifier.simplify(idx, xyz, 3, Math.max(36, Math.floor(idx.length * k / 3) * 3), 0.05);
+    g.setIndex(new THREE.BufferAttribute(out, 1)); return { ...pc, geo: g };
+  });
+  const full = { env, sky, grass: { map: gd, normalMap: gn, arm: ga }, wood: { map: wd, normalMap: wn, arm: wa }, rocks: pieces(rocks), ferns: pieces(fern) }, kept = new Map();
+  full.at = (k = 1) => { if (!kept.has(k)) kept.set(k, { ...full, rocks: thin(full.rocks, k), ferns: thin(full.ferns, Math.max(k, 0.4)) }); return kept.get(k); };
+  return full;
 }
 
 // ------------------------------------------------------------------ small generated textures
@@ -345,9 +355,13 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   }
 
   // ---------- trees: the garden's maples and pines where the plan puts them, a ring of woodland beyond, painted cut-outs on the hills ----------
+  // a tree is most of the frame: fewer rings, sides and leaves by the quality, the leaves larger so the crown stays full
+  const lean = (t) => { const k = quality.treeLOD ?? 1, o = t.options; if (k >= 1) return; const b = o.branch || {};
+    for (const f of ['sections', 'segments']) if (b[f]) for (const key of Object.keys(b[f])) b[f][key] = Math.max(3, Math.round(b[f][key] * k));
+    if (o.leaves && o.leaves.count) { o.leaves.count = Math.max(3, Math.round(o.leaves.count * k)); if (o.leaves.size) o.leaves.size *= 1 / Math.sqrt(k); } };
   const presets = ['Oak Medium', 'Ash Medium', 'Aspen Medium', 'Oak Large', 'Pine Medium'];
   const protos = presets.slice(0, Math.max(2, quality.treeKinds)).map((p, i) => {
-    const t = new Tree(); t.loadPreset(p); t.options.seed = 2024 + i * 77;
+    const t = new Tree(); t.loadPreset(p); lean(t); t.options.seed = 2024 + i * 77;
     if (t.options.leaves) t.options.leaves.tint = 0x9a9f78;
     t.generate();
     const h = new THREE.Box3().setFromObject(t).getSize(new V3()).y;
@@ -355,7 +369,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
     return { t, h, name: p };
   });
   const special = (preset, seed, tint) => { // a maple's autumn red or a pine's dark needles, painted over the leaf texture's own green
-    const t = new Tree(); t.loadPreset(preset); t.options.seed = seed; t.generate();
+    const t = new Tree(); t.loadPreset(preset); lean(t); t.options.seed = seed; t.generate();
     const m = t.leavesMesh.material, orig = m.onBeforeCompile;
     m.onBeforeCompile = (sh) => { orig(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb = vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * 2.4 * ${'vec3(' + tint.map(v => v.toFixed(3)).join(',') + ')'};`); };
     m.customProgramCacheKey = () => 'leaf-' + tint.join(',');
@@ -455,7 +469,8 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const glow = glowTex();
   const ridge = (() => { const dir = new V3(SUN.x, 0, SUN.z).normalize().applyAxisAngle(UP, -0.3), p = dir.multiplyScalar(300); let best = p.clone(), by = -1e9;
     for (let i = 0; i < 50; i++) { const q = p.clone().add(new V3((rnd() - 0.5) * 100, 0, (rnd() - 0.5) * 100)); const y = groundH(q.x, q.z, false); if (y > by) { by = y; best = q; } } return best.setY(by - 0.6); })();
-  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge, lamps: quality.lamps ?? 3 });
+  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge, lamps: quality.lamps ?? 3, koi: quality.koi ?? 16,
+    streamAt: (x, z) => { let bi = 0, bd = 1e9; for (let i = 0; i < lower.length; i++) { const q = lower[i].p, d = (x - q.x) ** 2 + (z - q.z) ** 2; if (d < bd) { bd = d; bi = i; } } const a = lower[Math.max(0, bi - 1)].p, b = lower[Math.min(lower.length - 1, bi + 1)].p, q = lower[bi].p, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, st = nearStream(q.x, q.z); return { d: Math.sqrt(bd), x: q.x, z: q.z, y: q.y, hw: st ? st[2] : 1.2, tx: (b.x - a.x) / l, tz: (b.z - a.z) / l }; } });
 
   // ---------- mist, fireflies ----------
   {
@@ -492,9 +507,12 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
 
   scene.add(group);
   const out = new V3(POOL.x - LIP.x, 0, POOL.z - LIP.z).normalize();
+  // still things of one surface become one mesh (FOURTH & LONG's and RAMEN's way); what moves, is see-through or has its own shader is left
+  group.traverse((o) => { if (!o.isMesh) return; const m = o.material; if (Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) o.userData.keep = true; });
+  mergeStatic(group);
   return {
     group, sun, focus, lightHole() { },
-    terrainH: (x, z) => groundH(x, z), waterAt, waterY: -1000, deer: garden.deer,
+    terrainH: (x, z) => groundH(x, z), waterAt, waterY: -1000, deer: garden.deer, koi: garden.koi,
     sounds: { falls: LIP.clone().addScaledVector(out, 1.4).setY(POOL.y + 1.5), brook: lower[Math.min(lower.length - 1, 16)].p.clone() },
     update(dt, t, camPos) { uTime.value = t; if (camPos) dome.position.copy(camPos); for (const u of updaters) u(dt, t); },
     dispose() { scene.remove(group); grass.dispose(); tg.dispose(); },

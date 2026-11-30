@@ -1,4 +1,4 @@
-// SPACE ACES' picture: SPACE FLEET's ships in each wing's colour, their engine glow, bolts, bursts, the rocks, the marks over ships and the board, all hung off one group (W) in metres so the fight can be a table in the room or life size round your seat
+// SPACE ACES' picture: SPACE FLEET's ships in each wing's colour, their engine glow, bolts, bursts, the rocks, the marks over ships and the board, all hung off one group (W) in metres so the fight is a field in the room at any size
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildCosmos } from '../space/cosmos.js';
@@ -38,10 +38,10 @@ export class View {
     this.W.add(g); o = { g, hull, burn, mark, key }; this.ships.set(s.id, o); return o; }
   burst(p, size, T, col) { const b = this.bursts[this.bn = (this.bn + 1) % this.bursts.length]; b.s.position.set(p[0], p[1], p[2]); b.s.material.color.set(col); b.t = 0; b.T = T; b.size = size; b.s.visible = true; }
   boom(p, k) { const R = [10, 18, 28][k] || 10; this.burst(p, R * 5, 0.9, 0xffc070); this.burst(p, R * 2.4, 0.45, 0xffffff); for (let i = 0; i < 10 + k * 4; i++) { const b = this.bits[this.bi = (this.bi + 1) % this.bits.length]; b.m.position.set(p[0], p[1], p[2]); b.m.scale.setScalar(0.5 + Math.random() * R * 0.16); b.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(40 + R * 2); b.w.set(Math.random() * 4, Math.random() * 4, Math.random() * 4); b.t = 2.2; b.m.visible = true; } }
-  // o: { me (my ship or null), first (life size, from its seat), tgt (the ship I am turned to), lines (what to write), ar }
+  // o: { me (my ship or null), tgt (the ship I am turned to), lines (what to write), ar }
   update(sim, dt, o) {
     const big = this.table ? 1 : 0, seen = new Set(); if (this.sky) this.sky.visible = !(o.ar && this.table); this.cage.visible = this.table;
-    for (const s of sim.ships) { const q = this.ship(s); seen.add(s.id); q.g.visible = s.alive && !(o.first && o.me === s); q.g.position.set(s.p[0], s.p[1], s.p[2]); q.g.quaternion.set(s.q[0], s.q[1], s.q[2], s.q[3]); const L = CLASS[s.cls].len; q.burn.scale.setScalar(L * (0.35 + 0.6 * s.thr) * (s.in.boost ? 1.5 : 1)); q.mark.visible = !!big; q.mark.scale.setScalar(s === o.me ? 34 : 22); q.mark.material.opacity = s === o.me ? 0.9 : 0.55; q.mark.material.color.set(s === o.me ? 0xffe030 : TEAM[s.team].c); }
+    for (const s of sim.ships) { const q = this.ship(s); seen.add(s.id); q.g.visible = s.alive; q.g.position.set(s.p[0], s.p[1], s.p[2]); q.g.quaternion.set(s.q[0], s.q[1], s.q[2], s.q[3]); const L = CLASS[s.cls].len; q.burn.scale.setScalar(L * (0.35 + 0.6 * s.thr) * (s.in.boost ? 1.5 : 1)); q.mark.visible = !!big; q.mark.scale.setScalar(s === o.me ? 34 : 22); q.mark.material.opacity = s === o.me ? 0.9 : 0.55; q.mark.material.color.set(s === o.me ? 0xffe030 : TEAM[s.team].c); }
     for (const [id, q] of this.ships) if (!seen.has(id)) { this.W.remove(q.g); this.ships.delete(id); }
     let n = 0; for (const b of sim.bolts) { if (n >= this.NB) break; _v.set(b.v[0], b.v[1], b.v[2]); const sp = _v.length() || 1; _q.setFromUnitVectors(Z, _v.multiplyScalar(1 / sp)); const w = [0.5, 0.9, 1.6][b.k] * (big ? 2.6 : 1); _m.compose(_w.set(b.p[0], b.p[1], b.p[2]), _q, _s.set(w, w, [9, 13, 18][b.k] * (big ? 1.6 : 1))); this.boltM.setMatrixAt(n, _m); this.boltM.setColorAt(n, _c.set(b.team ? 0xff78c0 : 0x78c8ff)); n++; }
     this.boltM.count = n; this.boltM.instanceMatrix.needsUpdate = true; if (this.boltM.instanceColor) this.boltM.instanceColor.needsUpdate = true;

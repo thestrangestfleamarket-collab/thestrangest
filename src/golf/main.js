@@ -5,7 +5,7 @@ import { createTextures } from './textures.js';
 import { COURSES } from './courses.js';
 import { buildHole, BALL_R } from './holes.js';
 import { buildEnvironment, loadAssets } from './environment.js';
-import { makeBall } from './physics.js';
+import { makeBall, SURF } from './physics.js';
 import { GameAudio } from './audio.js';
 import { Panel, textSprite } from './ui.js';
 import { Net } from './net.js';
@@ -193,8 +193,31 @@ function placeBall(p) {
   ball.x = p.x; ball.y = p.y + BALL_R + 0.002; ball.z = p.z; ball.vx = ball.vy = ball.vz = 0;
   ball.holed = false; ball.atRest = false; ball.restT = 0; game.moving = false;
 }
+// sand: the ball ploughs a furrow that stays until the hole is left, sits a little into it, and throws grains when it comes in fast
+const sand = (() => {
+  const N = 600, furrow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6f5d3c, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), N);
+  furrow.count = 0; furrow.frustumCulled = false; furrow.renderOrder = 1; scene.add(furrow);
+  const G = 90, gp = new Float32Array(G * 3), gv = new Float32Array(G * 3), gl = new Float32Array(G), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(gp, 3).setUsage(THREE.DynamicDrawUsage));
+  const grains = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9c592, size: 0.012, sizeAttenuation: true })); grains.frustumCulled = false; grains.visible = false; scene.add(grains);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  const S = { n: 0, next: 0, acc: 0, was: false, gi: 0, live: 0, marks: 0,
+    clear() { furrow.count = 0; S.n = S.next = S.marks = 0; },
+    mark(x, y, z, yaw, w, len) { m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), sc.set(w, 1, Math.max(0.05, len * 1.25))); furrow.setMatrixAt(S.next, m); S.next = (S.next + 1) % N; S.n = Math.min(N, S.n + 1); furrow.count = S.n; furrow.instanceMatrix.needsUpdate = true; S.marks++; },
+    spray(x, y, z, vx, vz, n) { for (let k = 0; k < n; k++) { const i = S.gi = (S.gi + 1) % G, a = Math.random() * 6.283, s = 0.3 + Math.random() * 0.9; gp[i * 3] = x; gp[i * 3 + 1] = y; gp[i * 3 + 2] = z; gv[i * 3] = vx * 0.35 + Math.cos(a) * s; gv[i * 3 + 1] = 0.8 + Math.random() * 1.4; gv[i * 3 + 2] = vz * 0.35 + Math.sin(a) * s; gl[i] = 0.7; } S.live = 0.8; grains.visible = true; },
+    step(dt) { if (S.live <= 0) return; S.live -= dt; for (let i = 0; i < G; i++) { if (gl[i] <= 0) { gp[i * 3 + 1] = -99; continue; } gl[i] -= dt; gv[i * 3 + 1] -= 9.8 * dt; gp[i * 3] += gv[i * 3] * dt; gp[i * 3 + 1] += gv[i * 3 + 1] * dt; gp[i * 3 + 2] += gv[i * 3 + 2] * dt; } geo.attributes.position.needsUpdate = true; if (S.live <= 0) grains.visible = false; } };
+  return S;
+})();
+function sandStep(dt, dx, dz) {
+  const on = ball.grounded && ball.surf === SURF.SAND, d = Math.hypot(dx, dz), sp = Math.hypot(ball.vx, ball.vz);
+  if (on) {
+    if (!sand.was && sp > 0.6) { sand.spray(ball.x, ball.y - BALL_R * 0.6, ball.z, ball.vx, ball.vz, Math.min(40, Math.round(8 + sp * 9))); audio.knock(Math.min(2, sp * 0.5), 'ground'); }
+    sand.acc += d; if (sand.acc > 0.03 && d > 1e-5) { sand.mark(ball.x - dx * 0.5, ball.y - BALL_R + 0.003, ball.z - dz * 0.5, Math.atan2(dx, dz), BALL_R * (1.5 + Math.min(1, sp * 0.3)), sand.acc); sand.acc = 0; if (sp > 1.4 && Math.random() < 0.5) sand.spray(ball.x, ball.y - BALL_R * 0.6, ball.z, ball.vx, ball.vz, 2); }
+    ballMesh.position.y -= BALL_R * 0.22;
+  }
+  sand.was = on; sand.step(dt);
+}
 function gotoHole(i) {
-  const h = game.hole = game.holes[i]; game.holeIdx = i;
+  const h = game.hole = game.holes[i]; game.holeIdx = i; sand.clear();
   game.strokes = 0; game.phase = game.menu && game.phase === 'menu' ? 'menu' : 'play';
   placeBall(h.tee); game.last.copy(h.tee);
   game.env.focus(h.center); game.env.lightHole(h);
@@ -768,7 +791,7 @@ function physics(dt) {
   // roll the mesh
   const dx = ball.x - px, dy = ball.y - py, dz = ball.z - pz, d = Math.hypot(dx, dy, dz);
   if (d > 1e-6 && ball.grounded) { rollAxis.set(ball.gnx, ball.gny, ball.gnz).cross(tmpV.set(dx, dy, dz)).normalize(); rollQ.setFromAxisAngle(rollAxis, d / BALL_R); ballMesh.quaternion.premultiply(rollQ); }
-  ballMesh.position.set(ball.x, ball.y, ball.z);
+  ballMesh.position.set(ball.x, ball.y, ball.z); sandStep(dt, dx, dz);
 
   if (ball.holed && game.phase === 'play') { audio.cupDrop(); finishHole(Math.max(1, game.strokes)); return; }
   if (game.phase === 'holed' && (game.holedT += dt) > 2.4) { nextHole(); return; }   // the next hole, or the card after the last, follows on its own
@@ -776,7 +799,7 @@ function physics(dt) {
   // out of bounds
   const wet = game.env.waterAt(ball.x, ball.z), floor = Math.max(game.env.terrainH(ball.x, ball.z), wet);
   if (ball.y - BALL_R < floor || ball.y < h.world.minY - 12) {
-    if (floor === wet) audio.splash(); else audio.knock(2, 'ground');
+    if (floor === wet) { audio.splash(); game.env.splash(ball.x, ball.z); } else audio.knock(2, 'ground');
     game.moving = false;
     resetBall(true, settings.practice ? 'Out of bounds' : 'Out of bounds  +1');
     return;
@@ -825,7 +848,7 @@ const startLoop = () => renderer.setAnimationLoop(() => {
   beacon.visible = game.phase === 'play' && Math.hypot(tmpV.x - ball.x, tmpV.z - ball.z) > 3.5;
   beacon.position.set(ball.x, ball.y, ball.z);
   ballMesh.visible = game.phase !== 'menu';
-  if (game.env) game.env.update(dt, t, tmpV);
+  if (game.env) { game.env.update(dt, t, tmpV); audio.rain(game.env.weather.rain); }
   audio.listen(camera);
   if (confT > 0) {
     confT -= dt; const a = confGeo.attributes.position.array;
@@ -862,4 +885,4 @@ game.phase = 'menu'; syncUi();
 startLoop();
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 700);
 if (MP && params.get('room')) { settings.room = clamp(parseInt(params.get('room')) || 1, 1, 99); net.join(String(settings.room), settings.name, '#' + new THREE.Color(BALLS[settings.ball][1]).getHexString()); }
-window.__game = { scene, game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };
+window.__game = { scene, camera, sand, SURF, game, ball, hit, nextHole, startCourse, gotoHole, orbit, settings, net, openMenu, closeMenu, gov, panel, tips, putter, renderer, fitCard, get putterL() { return putterL; }, startCharge, endCharge, get power() { return power; } };

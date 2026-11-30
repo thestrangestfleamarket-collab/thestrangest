@@ -130,7 +130,7 @@ function emShow(events, path) {
     else if (ev.t === 'rout') at(t, () => UI.banner(ev.owner === 0 ? 'Your captain has fallen' : 'Their captain has fallen', 2.2, false));
     else if (ev.t === 'wave') {
       const n = ev.n, ids = ev.ids.slice(); t += H ? 0 : .7;
-      at(t, () => { EM.wave = n; for (const id of ids) { const u = SK.G.unitById(EM.s, id); if (u && !EM.ents.has(id)) emSpawn(u, true); } if (!H) { UI.banner('Wave ' + n, 2.4, n % 5 === 0); sfx(n % 5 === 0 ? 'hornBoss' : 'horn', CAM.x, CAM.z, 1); } });
+      at(t, () => { EM.wave = n; for (const id of ids) { const u = SK.G.unitById(EM.s, id); if (u && !EM.ents.has(id)) emSpawn(u, true); } if (!H) { UI.banner('Wave ' + n, 2.4, n % 5 === 0); sfx(n % 5 === 0 ? 'hornBoss' : 'horn', CAM.x, CAM.z, 1); } if (n > 1 && !ev.more && !EM.auto) emOffer(); });
       t += H ? 0 : 1.2;
     } else if (ev.t === 'over') at(t + .8, () => emOver());
   }
@@ -138,6 +138,18 @@ function emShow(events, path) {
   EM.busy = H ? G.t : t + .1;
   at(EM.busy, emSync);
 }
+// A wave held earns one of three: what each is, and what it does to the stand (the rules' own state, so the rules go on from it)
+const EM_BOONS = [
+  { id: 'rally', name: 'RALLY', text: () => 'All of yours mend half their wounds', run(s) { for (const u of s.units) if (u.owner === 0) u.hp += Math.ceil((SK.G.stats(u).hp - u.hp) / 2); } },
+  { id: 'recruit', name: 'RECRUIT', text: b => 'A fresh ' + SK.G.TYPES[b.type].name + ' joins your line', make: () => ({ type: ['bulwark', 'lancer', 'strider', 'slinger', 'mender'][Math.floor(Math.random() * 5)] }),
+    run(s, b) { const free = []; for (let y = GR - 3; y < GR; y++) for (let x = 0; x < GC; x++) if (!SK.G.ground(s, x, y).solid && !SK.G.unitAt(s, x, y)) free.push({ x, y }); if (!free.length) return;
+      free.sort((p, q) => Math.abs(p.x - 4) + (GR - 1 - p.y) * 2 - Math.abs(q.x - 4) - (GR - 1 - q.y) * 2); const at = free[free.length - 1 > 0 ? Math.min(2, free.length - 1) : 0];
+      s.units.push({ id: s.units.reduce((a, u) => Math.max(a, u.id), 0) + 1, type: b.type, owner: 0, x: at.x, y: at.y, facing: 'N', hp: SK.G.TYPES[b.type].hp, rec: 0, snare: 0 }); } },
+  { id: 'whet', name: 'WHETSTONES', text: () => '+3 power to every blade and bow of yours', run(s) { for (const u of s.units) if (u.owner === 0 && /melee|line|ranged/.test(SK.G.TYPES[u.type].kind)) u.up = Object.assign({}, u.up, { pow: ((u.up && u.up.pow) || 0) + 3 }); } },
+  { id: 'ward', name: 'WARDS', text: () => '+8 health to every one of yours', run(s) { for (const u of s.units) if (u.owner === 0) { u.up = Object.assign({}, u.up, { hp: ((u.up && u.up.hp) || 0) + 8 }); u.hp += 8; } } },
+];
+function emOffer() { const rest = EM_BOONS.slice(1).sort(() => Math.random() - .5).slice(0, 2); EM.boon = [EM_BOONS[0], ...rest].map(b => Object.assign({ b }, b.make ? b.make() : {})); EM.sel = null; emMarks(); }
+function emTake(i) { const o = EM.boon && EM.boon[i]; if (!o || !EM.s) return false; o.b.run(EM.s, o); EM.boon = null; EM.boons = (EM.boons || 0) + 1; emSync(); sfx('uiClick', CAM.x, CAM.z, .9); return true; }
 function emSync() {
   const s = EM.s; if (!s) return;
   for (const u of s.units) { let ent = EM.ents.get(u.id); if (!ent) ent = emSpawn(u, false); ent.hp = u.hp; ent.maxHp = SK.G.stats(u).hp; ent.c = u.x; ent.r = u.y; }
@@ -164,7 +176,7 @@ function emMarks() {
   if (!(s.active && s.active.moved)) EM.moves = GM.reachable(s, u);
   if (!(s.active && s.active.acted)) EM.acts = GM.targets(s, u);
 }
-function emMine() { return !!EM.s && !EM.over && !EM.auto && G.phase === 'play' && EM.s.turn === 0 && EM.s.winner === null && G.t >= EM.busy; }
+function emMine() { return !!EM.s && !EM.boon && !EM.over && !EM.auto && G.phase === 'play' && EM.s.turn === 0 && EM.s.winner === null && G.t >= EM.busy; }
 function emClick(c, r) {
   const s = EM.s, GM = SK.G; if (!s || EM.over || EM.auto) return false;
   const u = c >= 0 ? GM.unitAt(s, c, r) : null, has = l => l.some(p => p.x === c && p.y === r);
@@ -186,11 +198,11 @@ function emEnd(facing) {
 }
 
 function emThink() {
-  const s = EM.s; if (!s || EM.over || s.winner !== null || G.t < EM.busy) return;
+  const s = EM.s; if (!s || EM.boon || EM.over || s.winner !== null || G.t < EM.busy) return;
   const p = s.turn; if (p === 0 && !EM.auto) return;
   if (!EM.plan || !EM.plan.length) {
     EM.plan = SK.AI.plan(s, p, 'hard', EM.rand);
-    if (p === 1 && (EM.plan[0].type === 'end' || s.quiet >= 8)) EM.plan = SK.AI.plan(s, 1, 'easy', () => 0);
+    if (p === 1 && (EM.plan[0].type === 'end' || s.quiet >= 3)) EM.plan = SK.AI.plan(s, 1, 'easy', () => 0);
   }
   const a = EM.plan.shift(); let res = emDo(p, a);
   if (!res.ok) { EM.plan = null; res = emDo(p, { type: 'end' }); }
@@ -239,6 +251,7 @@ function emPaint() {
 function emBegin() {
   const B = G.B, GM = SK.G, g = EM.grid = emSite(B), br = EM_BRUTE[B.bio.key] || EM_BRUTE.ashen;
   EM_LOOK.cwbrute.mon = br[0]; EM_LOOK.cwbrute.scale = br[1]; GM.TYPES.cwbrute.name = MON[br[0]].name;
+  { const sw = EM_SWARM[B.bio.key] || EM_SWARM.ashen; EM_LOOK.cwskel.mon = sw[0]; EM_LOOK.cwskel.scale = sw[1]; GM.TYPES.cwskel.name = sw[2]; GM.TYPES.cwskel.info = 'Of the horde. Weak alone; +15% damage for each other of its kind beside the target.'; }
   GM.MAPS.ember = { name: B.bio.name, info: 'A stand against the horde on a land that is new each time.', cols: GC, rows: GR, zone: 3, mode: 'horde', foes: EM_FOES, tiles: g.tiles };
   const s = GM.newGame('ember', { setup: true }), free = [], team = [], want = GM.defaultTeam('ember', 0), open = m => free.findIndex(f => f.x === m.x && f.y === m.y);
   for (let y = GR - 3; y < GR; y++) for (let x = 0; x < GC; x++) if (!GM.ground(s, x, y).solid) free.push({ x, y });
@@ -247,7 +260,7 @@ function emBegin() {
   if (GM.setTeam(s, 0, team)) GM.placeTeam(s, 0, team);
   GM.begin(s);
   for (const ent of EM.ents.values()) if (ent.look.mon) removeMonster(ent.e);
-  EM.ents.clear(); EM.s = s; EM.sel = null; EM.over = null; EM.turn = 0; EM.wave = s.horde.wave; EM.plan = null; EM.q.length = 0; EM.floats.length = 0; EM.shots.length = 0; EM.busy = G.t + (EM.haste ? 0 : .8); EM.stands++;
+  EM.ents.clear(); EM.s = s; EM.sel = null; EM.boon = null; EM.over = null; EM.turn = 0; EM.wave = s.horde.wave; EM.plan = null; EM.q.length = 0; EM.floats.length = 0; EM.shots.length = 0; EM.busy = G.t + (EM.haste ? 0 : .8); EM.stands++;
   for (const u of s.units) emSpawn(u, false);
   emOverlay(g); emMarks();
   if (EM.stands > 1 && !EM.haste) { UI.banner('Wave 1', 2.4, false); sfx('horn', CAM.x, CAM.z, 1); }

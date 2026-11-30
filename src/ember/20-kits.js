@@ -1,6 +1,8 @@
 // EMBERFALL: who stands on the field: your company as Cinderwatch's part-built people, each type in its own dress and arms, and the horde's rows in the rules with the Cinderwatch monsters that draw them
 const EMK = {}, EMI = {}, EM_LOOK = {};
 const EM_FOES = ['cwskel', 'cwbow', 'cwbrute'];
+// the swarm by land: which of Cinderwatch's monsters, how big it is drawn, its name in the rules
+const EM_SWARM = { ashen: ['skel', 1, 'Skeleton'], frost: ['wolf', 1, 'Dire Wolf'], fen: ['ghoul', 1, 'Ghoul'], ember: ['spider', 1.25, 'Cave Spider'], dunes: ['knight', .95, 'Skeleton Knight'] };
 const EM_BRUTE = { ashen: ['brute', 1.45], frost: ['jotun', 1.5], fen: ['brute', 1.45], ember: ['golem', 1.3], dunes: ['golem', 1.3] };
 
 function emKit(o) {
@@ -82,6 +84,7 @@ function emInitKits() {
   MON.bonebow = Object.assign({}, MON.skel, { name: 'Skeleton archer', blade: false });
   RIGS.bonebow = m => { m.bow = true; return rigHuman(KIT.skel, SPEC.skel, m); };
   EYES.bonebow = EYES.skel;
+  SK.G.TERRAIN.o = { name: 'Watch stone', cover: 0.5, foot: 'stone', info: 'An old watch stone: arrows do half damage to whoever stands on it.' };
   const T = SK.G.TYPES;
   Object.assign(T, {
     cwskel: Object.assign({}, T.goblin, { name: 'Skeleton', info: 'Of the horde. Weak alone; +15% damage for each other skeleton beside the target.' }),

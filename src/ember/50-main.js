@@ -39,7 +39,7 @@ function boot() {
   window.addEventListener('blur', () => UI.dropTouches());
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(resizeRenderer, 60));
   window.__ember = {
-    G, R, CAM, UI, XR, FX, EM, SK, MON, step, again: emAgain, endTurn: emEnd, pick: emClick,
+    G, R, CAM, UI, XR, FX, EM, SK, MON, step, again: emAgain, offer: emOffer, take: emTake, endTurn: emEnd, pick: emClick,
     get state() { return EM.s; }, get grid() { return EM.grid; },
     ents() { return [...EM.ents.values()].map(n => ({ id: n.id, type: n.type, owner: n.owner, c: n.c, r: n.r, x: n.e.x, y: n.e.y, z: n.e.z, hp: n.hp, scale: n.e.scale, top: n.look.mon ? n.e.def.top * n.e.scale / n.e.def.scale : SPEC.foot.top * n.e.scale, walking: n.path.length > 0 })); },
     tile(c, r) { const g = EM.grid, p = emPos(g, c, r), q = UI.proj(p.x, g.y[r * GC + c] + .05, p.z), d = R.dpr || 1; return { x: q.x / d, y: q.y / d }; },

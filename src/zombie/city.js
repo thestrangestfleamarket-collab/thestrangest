@@ -26,7 +26,9 @@ function facade(cols, rows, o = {}) {
       else if (kind < .58) { k.fillStyle = 'rgba(0,0,0,.8)'; const px = x + rnd(3, w - 9); k.fillRect(px, y + h * .35, 6, h * .65); k.beginPath(); k.arc(px + 3, y + h * .3, 3, 0, 7); k.fill(); }
     } else if (Math.random() < .06) { k.fillStyle = 'rgba(90,140,255,.5)'; k.fillRect(x, y, w, h); }
   }
-  const t = new THREE.CanvasTexture(c), te = new THREE.CanvasTexture(e); for (const x of [t, te]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; x.colorSpace = THREE.SRGBColorSpace; }
+  // towers far off need half the picture: drawn full, then shrunk (a quarter of the memory)
+  let C2 = c, E2 = e; if (o.half) { C2 = canvas(W / 2, H / 2); E2 = canvas(W / 2, H / 2); C2.getContext('2d').drawImage(c, 0, 0, W / 2, H / 2); E2.getContext('2d').drawImage(e, 0, 0, W / 2, H / 2); }
+  const t = new THREE.CanvasTexture(C2), te = new THREE.CanvasTexture(E2); for (const x of [t, te]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; x.colorSpace = THREE.SRGBColorSpace; }
   return { t, te, cols, rows, cw: 3.1, ch: FLOOR };
 }
 // a box with window UVs in metres
@@ -38,9 +40,9 @@ function tower(x0, x1, z0, z1, y0, y1, F) {
 let DOT; function dot() { if (DOT) return DOT; const c = canvas(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); DOT = new THREE.CanvasTexture(c); return DOT; }
 
 function sky() {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, flash: { value: 0 } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, flash: { value: 0 }, moon: { value: new THREE.Vector3(0, -1, 0) }, moonK: { value: 0 } },
     vertexShader: 'varying vec3 vp; void main(){ vp = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vp; uniform float t, flash;
+    fragmentShader: `varying vec3 vp; uniform float t, flash, moonK; uniform vec3 moon;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*n(p); p = p*2.03 + 7.1; a *= .5; } return v; }
@@ -50,13 +52,15 @@ function sky() {
         vec3 col = mix(vec3(.03,.028,.035), vec3(.34,.18,.09), low*.85 + c*.2) * (.5 + .75*c*c2);
         col = mix(col, vec3(.15,.1,.07), smoothstep(.02, -.15, el));
         col += flash * vec3(.55,.6,.78) * (.3 + c*1.3) * smoothstep(-.1,.25,el);
+        float mo = max(dot(d, moon), 0.); col += moonK * vec3(.16,.17,.2) * (pow(mo, 24.) * (.4 + c*c2*1.6) + pow(mo, 4.) * .12) * smoothstep(-.05,.2,el);
         gl_FragColor = vec4(col, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), m); s.frustumCulled = false; s.renderOrder = -10; scene.add(s); CITY.skyM = m;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), m); s.frustumCulled = false; s.renderOrder = 1000; s.userData.dyn = true; scene.add(s); CITY.skyM = m;
 }
 
+const BOARD = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: .6 });
 // a neon sign: letters on a dark board, each with its own temper
 function neon(text, x, y, z, size, color, vertical) {
   const ch = vertical ? text.split('') : [text], W = vertical ? 160 : 110 * text.length + 60, H = vertical ? 150 * text.length : 200, c = canvas(W, H), g = c.getContext('2d');
@@ -66,7 +70,7 @@ function neon(text, x, y, z, size, color, vertical) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const w = size * W / Math.max(W, H), h = size * H / Math.max(W, H), mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); mesh.position.set(x, y, z); scene.add(mesh);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(w + .5, h + .5, .3), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: .6 })); board.position.set(x, y, z - .4); scene.add(board);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(w + .5, h + .5, .3), BOARD); board.position.set(x, y, z - .4); scene.add(board);
   const N = { m, on: 1, k: 1, next: rnd(2, 9), color: new THREE.Color(color), bad: Math.random() < .45 }; CITY.neon.push(N); return N;
 }
 
@@ -103,11 +107,11 @@ function build() {
   wt.position.set(-50, 31, -52); scene.add(wt);
   CITY.signs = [neon('HOTEL', -16, 4, -39.4, 18, '#ff3b7a', true), neon('LIQUORS', -48, -70, -39.4, 9, '#59e8ff')];
   // a hundred and thirty towers out to two and a half kilometres, stepped back the way the zoning law made them
-  const sets = [[facade(32, 48, { wall: '#232327', lit: .1 }), []], [facade(32, 48, { wall: '#2e2624', lit: .13, brick: true }), []], [facade(32, 48, { wall: '#121519', lit: .16 }), []]], beacons = [];
-  for (let i = 0; i < 80; i++) {
-    const a = rnd(-1.25, 1.25), r = i < 8 ? rnd(160, 320) : rnd(340, 2400), cx = Math.sin(a) * r, cz = -Math.cos(a) * r - 40;
+  const sets = [[facade(32, 48, { wall: '#232327', lit: .1, half: true }), []], [facade(32, 48, { wall: '#2e2624', lit: .13, brick: true, half: true }), []], [facade(32, 48, { wall: '#121519', lit: .16, half: true }), []]], beacons = [];
+  for (let i = 0; i < 104; i++) {
+    const a = rnd(-1.55, 1.55), r = i < 8 ? rnd(160, 320) : rnd(340, 2400), cx = Math.sin(a) * r, cz = -Math.cos(a) * r - 40;
     if ((cx > -90 && cx < 40 && cz > -110) || Math.abs(cx - 66) < 18 || Math.abs(cx + 156) < 18 || Math.abs(cz + 424) < 16) continue;
-    const w = rnd(18, 46), d = rnd(18, 46); let top = rnd(-75, 30); if (Math.random() < .16) top = rnd(50, 200); if (Math.random() < .04) top = rnd(220, 330);
+    const w = rnd(18, 46), d = rnd(18, 46); if (Math.abs(cz + 27) < d / 2 + 8) continue; let top = rnd(-75, 30); if (Math.random() < .16) top = rnd(50, 200); if (Math.random() < .04) top = rnd(220, 330);
     const S = pick(sets), F = S[0]; let y0 = STREET, tw = w, td = d; const tiers = 1 + (top > 20 ? (Math.random() * 3 | 0) : 0);
     for (let k = 0; k < tiers; k++) { const y1 = k === tiers - 1 ? top : y0 + (top - y0) * rnd(.55, .8); S[1].push(tower(cx - tw / 2, cx + tw / 2, cz - td / 2, cz + td / 2, y0, y1, F)); y0 = y1; tw *= rnd(.6, .82); td *= rnd(.6, .82); }
     if (top > 140 && Math.random() < .5) { const sp = new THREE.ConeGeometry(Math.min(tw, td) * .3, top * .18, 4); sp.rotateY(Math.PI / 4); sp.translate(cx, top + top * .09, cz); S[1].push(sp); beacons.push([cx, top + top * .18 + 1, cz]); }
@@ -117,8 +121,8 @@ function build() {
   for (const [F, gs] of sets) if (gs.length) scene.add(new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ map: F.t, emissiveMap: F.te, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: .85 })));
   const BI = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: dot(), color: 0xff1a10, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), beacons.length);
   BI.userData.p = beacons; BI.userData.ph = beacons.map(() => Math.random()); BI.frustumCulled = false; scene.add(BI); CITY.beaconI = BI;
-  const far = facade(40, 60, { wall: '#16141a', lit: .08 }), fg = [];
-  for (let i = 0; i < 50; i++) { const a = rnd(-1.4, 1.4), r = rnd(2700, 3300), w = rnd(30, 90), h = rnd(-40, 120), p = new THREE.PlaneGeometry(w, h - STREET), uv = p.attributes.uv, ox = Math.random();
+  const far = facade(40, 60, { wall: '#16141a', lit: .08, half: true }), fg = [];
+  for (let i = 0; i < 64; i++) { const a = rnd(-1.65, 1.65), r = rnd(2700, 3300), w = rnd(30, 90), h = rnd(-40, 120), p = new THREE.PlaneGeometry(w, h - STREET), uv = p.attributes.uv, ox = Math.random();
     for (let k = 0; k < 4; k++) uv.setXY(k, ox + uv.getX(k) * w / (far.cols * far.cw), uv.getY(k) * (h - STREET) / (far.rows * far.ch)); p.rotateY(-a); p.translate(Math.sin(a) * r, (h + STREET) / 2, -Math.cos(a) * r); fg.push(p); }
   scene.add(new THREE.Mesh(mergeGeometries(fg), new THREE.MeshBasicMaterial({ map: far.te })));
   traffic(); rain();

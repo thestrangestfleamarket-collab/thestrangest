@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOM } from './garage.js';
 import { model, plain, canvasTex } from './assets.js';
+import { buildArms } from './arms.js';
 
 const TUBE = 5, PELLETS = 9, SPREAD = 0.035, STROKE = 0.09, PORT = new THREE.Vector3(0, -0.03, -0.1), FORE = 0.36, MUZZLE = 0.66;
 export const RACK = new THREE.Vector3(0.95, 1.55, ROOM.z1 - 0.1), BOX = new THREE.Vector3(-1.2, 0.5, ROOM.z1 - 0.34), CANS = [-5, ROOM.z0 - 6];
@@ -54,37 +55,40 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
   const load = () => { if (!S.shell || S.tube >= TUBE) return false; S.shell = false; S.tube++; sound.action('shell'); hooks.pulse('left', 0.5, 25); hooks.pulse('right', 0.3, 20); status(); return true; };
   const takeBox = () => { if (S.pouch >= 25) return; S.pouch = 25; sound.action('shell'); say('25 SHELLS ON YOUR BELT'); };
 
+  // one pellet or bullet from o along d: what it meets first is holed, rung, knocked over or killed
+  function land(o, d) {
+    if (!solidList) { solidList = []; for (const root of [garage.group, street.group]) root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && m.material && !(m.material.transparent && !m.material.depthWrite) && !m.material.isMeshBasicMaterial) solidList.push(m); }); }
+    const X = hooks.loose; if (X) X.glass(o, d, 60);
+    let best = 90, what = null;
+    for (const b of cans) { _d.copy(b.mesh.position).sub(o); const t = _d.dot(d); if (t > 0 && t < best && _d.addScaledVector(d, -t).length() < 0.09) { best = t; what = b; } }
+    for (const p of kit.pieces) { _d.copy(o).applyMatrix4(p.inv); const dl = _q.set(0, 0, 0, 1) && _c.copy(d).transformDirection(p.inv); if (Math.abs(dl.y) < 1e-4) continue; const t = -_d.y / dl.y; if (t <= 0 || t >= best) continue; _d.addScaledVector(dl, t); const rho = Math.hypot(_d.x, _d.z); if (rho <= p.radius) { best = t; what = { piece: p, rho }; } }
+    { _d.copy(garage.tv.at).sub(o); const t = _d.dot(d); if (t > 0 && t < best && _d.addScaledVector(d, -t).length() < 0.2) { best = t; what = 'tv'; } }
+    // (something put away, a car waiting its turn, is not there to be hit)
+    ray.set(o, d); const seen = (m) => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }, hit = ray.intersectObjects(solidList, false).find((h) => seen(h.object));
+    if (hit && hit.distance < best) {
+      const h = holes[holeI++ % holes.length]; h.visible = true; h.position.copy(hit.point); if (hit.face) { _d.copy(hit.face.normal).transformDirection(hit.object.matrixWorld); h.position.addScaledVector(_d, 0.004); h.quaternion.setFromUnitVectors(_a.set(0, 0, 1), _d); } S.hits.wall++; if (X) X.struck(hit, d);
+    } else if (what === 'tv') { garage.tvShot(); S.hits.tv++; }
+    else if (what && what.piece) { const p = what.piece, u = what.rho / p.radius; hooks.kit(p.name, 0.75 + Math.random() * 0.25, p.kind === 'cymbal' ? (u < 0.24 ? 'bell' : u > 0.82 ? 'edge' : 'bow') : 'head', u); S.hits.kit++; }
+    else if (what) { what.rest = false; what.v.copy(d).multiplyScalar(5 + Math.random() * 3).add(_d.set((Math.random() - 0.5) * 2, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 2)); what.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20); S.hits.can++; }
+  }
   // eye: on a screen the shot goes where the middle of the picture is, from your eye; in a headset from the muzzle, where the barrel points
   function shoot(eye) {
     if (S.chamber !== 1 || S.pump > 0.15) { sound.action('dry'); return false; }
     S.chamber = 2; S.shots++; S.kick = 1; sound.boom(); hooks.pulse('right', 1, 140); hooks.pulse('left', 0.8, 120);
     const mz = _a.set(0, 0.045, -MUZZLE).applyQuaternion(g.quaternion).add(g.position).clone(), o = eye ? eye.pos.clone() : mz, fwd = _b.set(0, 0, -1).applyQuaternion(eye ? eye.quat : g.quaternion).clone();
     flash.position.copy(mz); flash.intensity = 60; fire.visible = true;
-    if (!solidList) { solidList = []; for (const root of [garage.group, street.group]) root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && m.material && !(m.material.transparent && !m.material.depthWrite) && !m.material.isMeshBasicMaterial) solidList.push(m); }); }
-    for (let i = 0; i < PELLETS; i++) {
-      const d = _c.copy(fwd).add(_d.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2).multiplyScalar(SPREAD)).normalize().clone();
-      let best = 90, what = null;
-      for (const b of cans) { _d.copy(b.mesh.position).sub(o); const t = _d.dot(d); if (t > 0 && t < best && _d.addScaledVector(d, -t).length() < 0.09) { best = t; what = b; } }
-      for (const p of kit.pieces) { _d.copy(o).applyMatrix4(p.inv); const dl = _q.set(0, 0, 0, 1) && _c.copy(d).transformDirection(p.inv); if (Math.abs(dl.y) < 1e-4) continue; const t = -_d.y / dl.y; if (t <= 0 || t >= best) continue; _d.addScaledVector(dl, t); const rho = Math.hypot(_d.x, _d.z); if (rho <= p.radius) { best = t; what = { piece: p, rho }; } }
-      { _d.copy(garage.tv.at).sub(o); const t = _d.dot(d); if (t > 0 && t < best && _d.addScaledVector(d, -t).length() < 0.2) { best = t; what = 'tv'; } }
-      // (something put away, a car waiting its turn, is not there to be hit)
-      ray.set(o, d); const seen = (m) => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }, hit = ray.intersectObjects(solidList, false).find((h) => seen(h.object));
-      if (hit && hit.distance < best) {
-        const h = holes[holeI++ % holes.length]; h.visible = true; h.position.copy(hit.point); if (hit.face) { _d.copy(hit.face.normal).transformDirection(hit.object.matrixWorld); h.position.addScaledVector(_d, 0.004); h.quaternion.setFromUnitVectors(_a.set(0, 0, 1), _d); } S.hits.wall++;
-      } else if (what === 'tv') { garage.tvShot(); S.hits.tv++; }
-      else if (what && what.piece) { const p = what.piece, u = what.rho / p.radius; hooks.kit(p.name, 0.75 + Math.random() * 0.25, p.kind === 'cymbal' ? (u < 0.24 ? 'bell' : u > 0.82 ? 'edge' : 'bow') : 'head', u); S.hits.kit++; }
-      else if (what) { what.rest = false; what.v.copy(d).multiplyScalar(5 + Math.random() * 3).add(_d.set((Math.random() - 0.5) * 2, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 2)); what.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20); S.hits.can++; }
-    }
+    for (let i = 0; i < PELLETS; i++) land(o, _c.copy(fwd).add(_d.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2).multiplyScalar(SPREAD)).normalize().clone());
     return true;
   }
 
   // inp: { vr, R: {pos, quat, grip, gripDown, gripUp, trigDown}, L: {...}, head: {pos, quat}, feet: Vector3, screen: {fire, reload, pump, use} }
   S.update = (dt, time, inp) => {
     const R = inp.R, L = inp.L; S.eye = inp.head;
+    arms.update(dt, inp, S.held);
     flash.intensity = Math.max(0, flash.intensity - dt * 700); if (flash.intensity <= 0) fire.visible = false;
     S.kick = Math.max(0, S.kick - dt * 6);
     if (inp.vr) {
-      if (!S.held && R.gripDown && R.pos.distanceTo(g.position) < 0.4) { S.held = true; S.where = 'hand'; status(); }
+      if (!S.held && arms.held === null && R.gripDown && R.pos.distanceTo(g.position) < 0.4) { S.held = true; S.where = 'hand'; status(); }
       else if (S.held && R.gripUp) { S.held = false; S.fore = false; if (R.pos.distanceTo(RACK) < 0.6) S.where = 'rack'; else { S.where = 'floor'; S.floor.set(R.pos.x, 0.03, R.pos.z); } }
       if (S.held) {
         g.position.copy(R.pos);
@@ -103,7 +107,7 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
       inHand.visible = S.shell; if (S.shell) { inHand.position.copy(L.pos); inHand.quaternion.copy(L.quat); }
     } else if (inp.screen) {
       const sc = inp.screen, near = (p, r) => Math.hypot(inp.feet.x - p.x, inp.feet.z - p.z) < r;
-      if (sc.use) { if (!S.held && (S.where === 'rack' ? near(RACK, 1.4) : near(S.floor, 1.4))) { S.held = true; S.where = 'hand'; status(); } else if (S.held && near(RACK, 1.4)) { S.held = false; S.where = 'rack'; } else if (near(BOX, 1.4)) takeBox(); else if (near(garage.tv.at, 1.6)) garage.tvToggle(); }
+      if (sc.use && arms.held === null && !arms.near) { if (!S.held && (S.where === 'rack' ? near(RACK, 1.4) : near(S.floor, 1.4))) { S.held = true; S.where = 'hand'; status(); } else if (S.held && near(RACK, 1.4)) { S.held = false; S.where = 'rack'; } else if (near(BOX, 1.4)) takeBox(); else if (near(garage.tv.at, 1.6)) garage.tvToggle(); }
       if (S.held) {
         g.quaternion.copy(inp.head.quat).multiply(_q.setFromAxisAngle(_b.set(1, 0, 0), S.kick * 0.22));
         g.position.copy(_a.set(0.17, -0.2 - (S.act ? 0.03 : 0), -0.28).applyQuaternion(inp.head.quat).add(inp.head.pos));
@@ -122,7 +126,12 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
     }
   };
   // the cans stood up again (each new day, and when asked)
-  S.reset = () => { for (const b of cans) { b.mesh.position.copy(b.home); b.mesh.rotation.set(0, 0, 0); b.v.set(0, 0, 0); b.rest = true; } for (const h of holes) h.visible = false; };
+  S.reset = () => { arms.reset(); for (const b of cans) { b.mesh.position.copy(b.home); b.mesh.rotation.set(0, 0, 0); b.v.set(0, 0, 0); b.rest = true; } for (const h of holes) h.visible = false; };
+  S.hooks = hooks;
   S.shoot = (fromEye) => shoot(fromEye ? S.eye : undefined); S.cans = cans;
+  // the five on the board: a hand holds one gun at a time
+  const arms = buildArms(scene, sound, { wood, steel, land, say, rack: RACK, pulse: hooks.pulse, takeShells: () => takeBox(), flash: (mz) => { flash.position.copy(mz); flash.intensity = 45; } });
+  S.arms = arms; Object.defineProperty(S, 'any', { get: () => S.held || arms.held !== null });
+  S.drop = () => { if (S.held) { S.held = false; S.where = 'rack'; } arms.drop(); };
   return S;
 }

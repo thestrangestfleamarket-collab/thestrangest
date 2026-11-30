@@ -243,6 +243,21 @@ export class Sound {
     g.gain.setValueAtTime(1.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g).connect(this.bus); o.start(t); o.stop(t + 0.42);
     this._noise(0.5, 1.5, 'lowpass', 5200, 220); this._noise(1.6, 0.35, 'lowpass', 1400, 160, 0.05); this._noise(0.05, 0.8, 'highpass', 2500, 5000);
   }
+  // a rifle or pistol shot: how loud, how low its thump, how long it rings
+  shot(gain, f0, dur) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(40, t + dur * 0.7);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.02);
+    this._noise(dur * 1.2, gain * 1.3, 'lowpass', 6500, 400); this._noise(0.03, gain * 0.8, 'highpass', 3000, 6000); this._noise(dur * 3, gain * 0.25, 'lowpass', 1200, 200, 0.04);
+  }
+  // k: 'glass' a pane breaking, 'thud' something landing, 'knock' a hammer on a nail
+  fx(k) {
+    if (!this.ctx) return;
+    if (k === 'glass') { this._noise(0.09, 0.9, 'highpass', 2600, 7000); for (let i = 0; i < 6; i++) this._noise(0.05, 0.25, 'bandpass', 4200 + Math.random() * 3800, 5000, 0.06 + Math.random() * 0.5); }
+    else if (k === 'knock') { this._noise(0.035, 0.9, 'bandpass', 2300, 1200); this._noise(0.08, 0.6, 'lowpass', 420, 140); }
+    else this._noise(0.09, 0.5, 'lowpass', 380, 90);
+  }
   // k: 'back' the fore-end pulled, 'fwd' pushed home, 'shell' one pushed into the tube, 'dry' a hammer on nothing
   action(k) {
     if (!this.ctx) return;

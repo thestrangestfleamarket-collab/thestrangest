@@ -5,7 +5,7 @@ const XR = (() => {
   const X = {
     on: false, ar: false, session: null, rig: null, cam: null, placed: false, scale: 1 / 40, yaw: 0, pos: new THREE.Vector3(0, .8, -.8), clipR: 22,
     ray: { has: false, o: new THREE.Vector3(), d: new THREE.Vector3() }, ctrl: [], panel: null, tex: null, can: { vr: false, ar: false }, W: 1600, H: 900, PW: 1.2, PH: .675,
-    move: new THREE.Vector2(), fire1: false, fire2: false, jump: false,
+    move: new THREE.Vector2(), fire1: false, fire2: false, alpha: false, jump: false,
   };
   const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3(), _head = new THREE.Vector3(), _c = new THREE.Color();
   function placeRig() {
@@ -67,7 +67,7 @@ const XR = (() => {
       _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize();
       X.pos.copy(_head).addScaledVector(_f, .85); X.pos.y = Math.max(.3, _head.y - .6); X.yaw = PI - Math.atan2(-_f.x, -_f.z); X.placed = true; X.panelAt = null;
     }
-    X.move.set(0, 0); X.fire1 = X.fire2 = X.jump = false; X.ray.has = false; let aimC = null;
+    X.move.set(0, 0); X.fire1 = X.fire2 = X.alpha = X.jump = false; X.ray.has = false; let aimC = null;
     for (const c of X.ctrl) {
       const gp = c.src && c.src.gamepad, left = c.hand === 'left';
       if (c.squeeze) { X.pos.add(_v.copy(c.g.position).sub(c.last)); c.last.copy(c.g.position); }
@@ -75,8 +75,8 @@ const XR = (() => {
       if (left) { if (c.sel) X.fire2 = true; } else if (c.sel) X.fire1 = true;
       if (gp) {
         const ax = gp.axes.length >= 4 ? gp.axes[2] : 0, ay = gp.axes.length >= 4 ? gp.axes[3] : 0, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
-        if (left) { if (Math.hypot(ax, ay) > .18) X.move.set(ax, ay); if (b(4) || b(5)) X.jump = true; }
-        else { if (Math.abs(ax) > .3 && Math.abs(ax) > Math.abs(ay)) X.yaw += ax * 1.5 * dt; if (Math.abs(ay) > .3 && Math.abs(ay) > Math.abs(ax)) X.size(Math.exp(-ay * 1.1 * dt)); if (b(4)) X.jump = true; if (b(5) && !c.prev[5]) X.placed = false; c.prev[5] = b(5); }
+        if (left) { if (Math.hypot(ax, ay) > .18) X.move.set(ax, ay); if (b(4)) X.alpha = true; if (b(5) && !c.prev[5] && G.me) mechCoolant(G.me); c.prev[5] = b(5); }
+        else { if (Math.abs(ax) > .3 && Math.abs(ax) > Math.abs(ay)) X.yaw += ax * 1.5 * dt; if (Math.abs(ay) > .3 && Math.abs(ay) > Math.abs(ax)) X.size(Math.exp(-ay * 1.1 * dt)); if (b(4)) X.jump = true; if (b(5) && !c.prev[5] && G.me) mechTarget(G.me); c.prev[5] = b(5); if (b(3) && !c.prev[3]) X.placed = false; c.prev[3] = b(3); }
       }
     }
     placeRig();

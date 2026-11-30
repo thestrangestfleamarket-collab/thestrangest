@@ -62,6 +62,14 @@ export class GameAudio {
     seq.forEach((f, i) => this.bell(f, 0.22, 0.25 + i * 0.13));
   }
 
+  // rain all round you, as loud as it is falling (0 to 1)
+  rain(v) {
+    if (!this.ctx || !this.noise) return;
+    if (!this.rainG) { if (v < 0.01) return; const c = this.ctx, g = this.rainG = c.createGain(); g.gain.value = 0; g.connect(this.amb);
+      for (const [f, q, k] of [[5200, 0.5, 1], [1700, 0.7, 0.5]]) { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const gg = c.createGain(); gg.gain.value = k; s.connect(b); b.connect(gg); gg.connect(g); s.start(0, Math.random()); } }
+    this.rainG.gain.setTargetAtTime(v * 0.16, this.ctx.currentTime, 0.4);
+  }
+
   // running water heard from where it is: the falls loud and near, the brook softer
   water(at) {
     this.waterAt = at; if (!this.ctx || !at) return;

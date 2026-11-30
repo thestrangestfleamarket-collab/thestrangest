@@ -71,6 +71,9 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     const roll = (x, z) => ev(async ([x, z]) => { const g = __game, b = g.ball; g.gotoHole(2); b.x = x; b.z = z; b.y = g.game.hole.world.heightAt(x, z, 5) + b.r + 0.002; b.vx = 1.6; b.vy = 0; b.vz = 0.65; b.atRest = false; g.game.moving = true; await new Promise(r => setTimeout(r, 3500)); return { d: Math.hypot(b.x - x, b.z - z), surf: b.surf, marks: g.sand.marks }; }, [x, z]);
     const onSand = await roll(2.75, -14.2), onGreen = await roll(-0.2, -13.2); await ev(() => __game.gotoHole(0));
     ok(onSand.surf === 1 && onSand.marks > 0 && onSand.d < onGreen.d * 0.6, 'sand: hole three has a stretch of it, a ball stops far sooner there than on the green and leaves its furrow (' + onSand.d.toFixed(2) + ' m against ' + onGreen.d.toFixed(2) + ', ' + onSand.marks + ' marks)'); }
+  { await ev(() => { const w = __game.game.env.weather; w.left = 40; }); await pg.waitForTimeout(5000);
+    const r = await ev(() => { const e = __game.game.env; let vis = false; __game.scene.traverse(o => { if (o.isLineSegments && o.visible && o.geometry.drawRange.count > 50) vis = true; }); return { rain: e.weather.rain, vis }; });
+    ok(r.rain > 0.03 && r.vis, 'a shower comes over: rain falls round you (' + r.rain.toFixed(2) + ')'); await ev(() => { __game.game.env.weather.left = 0; }); }
   // ---- an emulated Quest 3: PLAY IN VR starts the hole with the putter in hand and the first card by the ball; B opens the board
   { const IWER = fs.readFileSync(require.resolve('iwer/build/iwer.min.js'), 'utf8'), q = await b.newPage({ viewport: { width: 960, height: 540 } });
     q.on('pageerror', e => errs.push('vr: ' + e.message.slice(0, 300))); q.on('console', m => { if (m.type() === 'error') errs.push('vr console: ' + m.text().slice(0, 300)); });

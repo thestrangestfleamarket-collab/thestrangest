@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeWater } from '../sushi/ripple.js';
 import { buildLife } from './life.js';
+import { buildWeather } from './weather.js';
 import { mergeStatic } from '../sushi/ctx.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -512,6 +513,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   }
 
   const life = buildLife({ group, groundH, waterAt, pool: POOL, splash, poolWater: poolW, updaters, rnd, clear, amount: (quality.koi ?? 16) >= 12 ? 1 : 0.5 });
+  const q0 = new URLSearchParams(location.search), weather = buildWeather({ group, updaters, pool: POOL, poolWater: poolW, rnd, drops: (quality.koi ?? 16) >= 12 ? 700 : 300, mode: q0.has('rain') ? 'rain' : q0.has('dry') ? 'dry' : '' });
   scene.add(group);
   const out = new V3(POOL.x - LIP.x, 0, POOL.z - LIP.z).normalize();
   // still things of one surface become one mesh (FOURTH & LONG's and RAMEN's way); what moves, is see-through or has its own shader is left
@@ -519,9 +521,9 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   mergeStatic(group);
   return {
     group, sun, focus, lightHole() { },
-    terrainH: (x, z) => groundH(x, z), waterAt, splash, pool: poolW, life, waterY: -1000, deer: garden.deer, koi: garden.koi,
+    terrainH: (x, z) => groundH(x, z), waterAt, splash, pool: poolW, life, weather, waterY: -1000, deer: garden.deer, koi: garden.koi,
     sounds: { falls: LIP.clone().addScaledVector(out, 1.4).setY(POOL.y + 1.5), brook: lower[Math.min(lower.length - 1, 16)].p.clone() },
-    update(dt, t, camPos) { uTime.value = t; if (camPos) { dome.position.copy(camPos); life.eye.copy(camPos); } for (const u of updaters) u(dt, t); },
+    update(dt, t, camPos) { uTime.value = t; if (camPos) { dome.position.copy(camPos); life.eye.copy(camPos); weather.eye.copy(camPos); } for (const u of updaters) u(dt, t); },
     dispose() { scene.remove(group); grass.dispose(); tg.dispose(); },
     setGrass(f) { grass.userData.full ??= grass.count; grass.count = Math.max(1, Math.floor(grass.userData.full * f)); },
   };

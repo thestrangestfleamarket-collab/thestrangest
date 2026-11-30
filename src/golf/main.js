@@ -848,7 +848,7 @@ const startLoop = () => renderer.setAnimationLoop(() => {
   beacon.visible = game.phase === 'play' && Math.hypot(tmpV.x - ball.x, tmpV.z - ball.z) > 3.5;
   beacon.position.set(ball.x, ball.y, ball.z);
   ballMesh.visible = game.phase !== 'menu';
-  if (game.env) game.env.update(dt, t, tmpV);
+  if (game.env) { game.env.update(dt, t, tmpV); audio.rain(game.env.weather.rain); }
   audio.listen(camera);
   if (confT > 0) {
     confT -= dt; const a = confGeo.attributes.position.array;

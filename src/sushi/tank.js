@@ -140,7 +140,7 @@ export function buildTank(scene) {
       for (const o of S.fish) { if (o === f) continue; const ax = f.x - o.x, az = f.z - o.z, ay = f.y - o.y, d = Math.hypot(ax, ay, az), r = (f.L + o.L) * 0.42; if (d < r && d > 1e-4) { const k = (r - d) / r * dt * 0.5; f.x += ax / d * k; f.z += az / d * k; f.y += ay / d * k * 0.5; } }
       f.x += Math.cos(f.h) * f.v * dt; f.z -= Math.sin(f.h) * f.v * dt; if (f.x < x0 || f.x > x1 || f.z < z0 || f.z > z1) { f.x = Math.max(x0, Math.min(x1, f.x)); f.z = Math.max(z0, Math.min(z1, f.z)); f.t = 0; }
       const vy = (ty - f.y) * Math.min(1, dt * 0.8); f.y = Math.max(yb, Math.min(yt, f.y + vy)); f.pt += (Math.max(-0.4, Math.min(0.4, vy / Math.max(dt, 1e-3) / Math.max(f.v, 0.05))) - f.pt) * Math.min(1, dt * 3);
-      if (f.y > yt - 0.01 && f.v > 0.03 && Math.random() < dt * 8) poke(f.x + Math.cos(f.h) * f.L * 0.4, f.z - Math.sin(f.h) * f.L * 0.4, 0.0015 * f.v / 0.1, 0.03 + f.L * 0.1);
+      if (f.y > yt - 0.01 && f.v > 0.03 && Math.random() < dt * 8) poke(f.x + Math.cos(f.h) * f.L * 0.4, f.z - Math.sin(f.h) * f.L * 0.4, 0.0006 * f.v / 0.1, 0.03 + f.L * 0.1);   // (a koi this size, a gentler ring than the market's small fish make)
       f.ph += dt * (3 + 12 * f.v) * Math.min(1, Math.sqrt(0.16 / f.L));
       const C = S.sch[f.id], i = C.n++; E3.set(0, f.h, f.pt); Q.setFromEuler(E3); Mx.compose(Pv.set(f.x, f.y, f.z), Q, Sv.setScalar(f.L)); C.im.setMatrixAt(i, Mx); C.im.setColorAt(i, WHITE); C.sw.setXYZ(i, f.ph, 0.6 + Math.min(1.4, f.v * 2), 0); }
     for (const k in S.sch) { const C = S.sch[k]; C.im.count = C.n; C.im.instanceMatrix.needsUpdate = true; if (C.im.instanceColor) C.im.instanceColor.needsUpdate = true; C.sw.needsUpdate = true; }

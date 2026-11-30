@@ -36,10 +36,10 @@ export function buildArms(scene, sound, H) {
   scene.add(board, new THREE.Mesh(mergeGeometries(peg), H.steel));
   const guns = KINDS.map((k, i) => { const g = shape(k, H.steel, poly, H.wood); scene.add(g); return { k, i, g, home: new THREE.Vector3(BOARD.x - 0.03, k.at[0], BOARD.z + k.at[1] + (k.len > 0.3 ? -k.len * 0.2 : 0)), mag: -1, chamber: false, where: 'board', floor: new THREE.Vector3(), cool: 0, kick: 0, fore: false, shots: 0 }; });
   // the bookshelf's middle shelf: a stack of five boxes for each gun, and five of shells
-  const boxG = new THREE.BoxGeometry(0.15, 0.048, 0.1), stacks = [{ id: 'shells', cal: '12 GA', per: '25 SHELLS', col: '#9c1f1a' }, ...KINDS].map((k, s) => {
+  const boxG = new THREE.BoxGeometry(0.15, 0.038, 0.1), stacks = [{ id: 'shells', cal: '12 GA', per: '25 SHELLS', col: '#9c1f1a' }, ...KINDS].map((k, s) => {
     const label = canvasTex(96, 32, (c) => { c.fillStyle = k.col; c.fillRect(0, 0, 96, 32); c.fillStyle = '#f1e2b0'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.fillText(k.cal, 48, 15); c.font = '8px sans-serif'; c.fillText(k.per, 48, 26); });
     const mat = new THREE.MeshStandardMaterial({ map: label, roughness: 0.8 }), x = SHELF.x - 0.44 + s * 0.176, boxes = [];
-    for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(boxG, mat); m.position.set(x + ((j * 7 + s) % 3 - 1) * 0.004, SHELF.y + 0.024 + j * 0.049, SHELF.z + 0.03); m.rotation.y = ((j * 5 + s) % 3 - 1) * 0.03; m.castShadow = true; scene.add(m); boxes.push(m); }
+    for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(boxG, mat); m.position.set(x + ((j * 7 + s) % 3 - 1) * 0.004, SHELF.y + 0.019 + j * 0.039, SHELF.z + 0.03); m.rotation.y = ((j * 5 + s) % 3 - 1) * 0.03; m.castShadow = true; scene.add(m); boxes.push(m); }
     return { id: k.id, boxes, left: 5, at: new THREE.Vector3(x, SHELF.y + 0.14, SHELF.z + 0.03) };
   });
   const magG = new THREE.BoxGeometry(0.02, 0.11, 0.034), inHand = new THREE.Mesh(magG, poly); inHand.visible = false; scene.add(inHand);

@@ -1,7 +1,7 @@
 // THE GARAGE's loose things: window glass that a shot breaks into falling shards, dust where a shot lands, the small things on the shelves and floor knocked flying by a shot or picked up and thrown, and a stack of 2x4s with a hammer and a box of nails to board the two windows shut
 import * as THREE from 'three';
 import { ROOM } from './garage.js';
-import { model, plain, pbr, canvasTex } from './assets.js';
+import { model, plain, canvasTex } from './assets.js';
 
 const LOOSE = new Set(['metal_toolbox', 'drill_01', 'adjustable_wrench', 'combination_wrench', 'handsaw_wood', 'pipe_wrench', 'ratchet_wrench', 'boombox', 'cardboard_box_01', 'plastic_crate_01', 'plastic_crate_02', 'metal_jerrycan', 'plastic_jerrycan', 'propane_tank', 'spray_paint_bottles', 'lubricant_spray', 'small_oil_can_01', 'tire_pump', 'metal_trash_can', 'trashbag', 'bleach_bottle', 'plastic_bottle_gallon', 'watering_can_metal_01', 'american_football', 'multi_cleaner_bottle', 'cassette_player', 'potted_plant_04', 'metal_stool_01', 'desk_lamp_arm_01', 'old_military_crate', 'wooden_crate_02', 'korean_fire_extinguisher_01', 'plastic_broom']);
 const PLANKS = 10, LEN = 1.3, NEED = 3, STACK = new THREE.Vector3(ROOM.x0 + 0.3, 0, -1.35), KIT = new THREE.Vector3(ROOM.x0 + 0.62, 0, -0.95);
@@ -42,12 +42,12 @@ export function buildLoose(scene, garage, sound, H) {
   X.struck = (hit, d) => { if (hit.face) X.puff(hit.point, _b.copy(hit.face.normal).transformDirection(hit.object.matrixWorld)); const t = thingOf(hit.object); if (t && !t.held) { fling(t, _a.copy(d).multiplyScalar(Math.min(7, 2.2 / t.mass + 1.5)).add(_b.set(Math.random() - 0.5, 1.5 + Math.random(), Math.random() - 0.5))); sound.fx('thud'); return true; } return false; };
 
   // ---- the 2x4s, the hammer and the nails ----
-  const wood = pbr('fence', { tile: 1.1, env: 0.15, color: 0xe2c79c }), steel = plain(0x8a8f96, { rough: 0.4, metal: 0.85 }), plankG = new THREE.BoxGeometry(0.04, 0.09, LEN), nailG = new THREE.CylinderGeometry(0.007, 0.007, 0.012, 6).rotateZ(Math.PI / 2);
+  const wood = plain(0xd6b582, { rough: 0.85 }), steel = plain(0x8a8f96, { rough: 0.4, metal: 0.85 }), plankG = new THREE.BoxGeometry(0.04, 0.09, LEN), nailG = new THREE.CylinderGeometry(0.007, 0.007, 0.012, 6).rotateZ(Math.PI / 2);
   const planks = []; for (let i = 0; i < PLANKS; i++) { const m = new THREE.Mesh(plankG, wood); m.castShadow = true; m.receiveShadow = true; scene.add(m); const heads = [-1, 1].map((s) => { const h = new THREE.Mesh(nailG, steel); h.position.set(0.024, 0, s * (LEN / 2 - 0.1)); h.visible = false; m.add(h); return h; }); planks.push({ i, m, heads, at: 'stack', hits: [0, 0], win: -1, v: 0 }); }
   const home = (p, k) => { p.m.position.set(STACK.x + (k % 2) * 0.1 - 0.05, 0.045 + Math.floor(k / 2) * 0.092, STACK.z); p.m.rotation.set(0, (k * 7 % 5 - 2) * 0.012, Math.PI / 2); };
   const restack = () => { let k = 0; for (const p of planks) if (p.at === 'stack') home(p, k++); };
   restack();
-  const hammer = model('cross_pein_hammer', KIT.x, 0.02, KIT.z, 0.6, { w: 0.32 }, scene), ham = { g: hammer, held: null, at: new THREE.Vector3(KIT.x, 0.02, KIT.z), head: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), cool: 0 };
+  const hammer = model('cross_pein_hammer', KIT.x, 0.03, KIT.z, 0, { h: 0.32, rx: Math.PI / 2, rz: 0.6 }, scene), ham = { g: hammer, held: null, at: new THREE.Vector3(KIT.x, 0.03, KIT.z), head: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), cool: 0 };
   const nlabel = canvasTex(96, 48, (c) => { c.fillStyle = '#c9a25a'; c.fillRect(0, 0, 96, 48); c.fillStyle = '#2a2116'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('NAILS', 48, 22); c.font = '10px sans-serif'; c.fillText('3 INCH · 1 LB', 48, 38); });
   const nbox = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.09), new THREE.MeshStandardMaterial({ map: nlabel, roughness: 0.85 })); nbox.position.set(KIT.x + 0.05, 0.035, KIT.z + 0.3); nbox.castShadow = true; scene.add(nbox);
   // where a plank goes over each window: against the wall's inner face, across the opening
@@ -90,11 +90,11 @@ export function buildLoose(scene, garage, sound, H) {
           if (!I.grip) { hs.plank = null; if (wn) place(p, wn, I.pos.y); else { p.at = 'floor'; p.v = 0; } } }
         if (hs.thing) { const t = hs.thing; t.g.position.copy(I.pos).add(t.off); if (!I.grip) { hs.thing = null; t.held = null; fling(t, hs.vel); t.w.multiplyScalar(0.4); X.knocked--; } }
         if (ham.held === side) {
-          ham.g.position.copy(I.pos); ham.g.quaternion.copy(I.quat).multiply(_q.setFromEuler(_e.set(-0.9, 0, Math.PI / 2)));
-          ham.head.copy(_a.set(0, 0.06, -0.24).applyQuaternion(I.quat).add(I.pos)); ham.vel.copy(ham.head).sub(ham.prev).divideScalar(Math.max(dt, 0.004)); ham.prev.copy(ham.head);
+          ham.g.position.copy(I.pos); ham.g.quaternion.copy(I.quat).multiply(_q.setFromEuler(_e.set(-Math.PI / 2 + 0.6, 0, 0)));
+          ham.head.copy(_a.set(0, 0.17, -0.25).applyQuaternion(I.quat).add(I.pos)); ham.vel.copy(ham.head).sub(ham.prev).divideScalar(Math.max(dt, 0.004)); ham.prev.copy(ham.head);
           // the head brought down on an end of a plank held over a window drives a nail there: two blows to an end
           if (ham.cool <= 0 && ham.vel.x < -0.9) for (const p of planks) { if (p.at !== 'placed') continue; for (const end of [0, 1]) { _b.set(p.m.position.x + 0.03, p.m.position.y, p.m.position.z + (end ? 1 : -1) * (LEN / 2 - 0.1)); if (ham.head.distanceTo(_b) < 0.13 && drive(p, end)) { ham.cool = 0.22; H.pulse(side, 1, 60); } } }
-          if (!I.grip) { ham.held = null; ham.at.set(I.pos.x, 0.02, I.pos.z); ham.g.rotation.set(0, 0.6, 0); ham.g.position.copy(ham.at); }
+          if (!I.grip) { ham.held = null; ham.at.set(I.pos.x, 0.03, I.pos.z); ham.g.rotation.set(Math.PI / 2, 0, 0.6); ham.g.position.copy(ham.at); }
         }
       }
     } else if (inp.screen) {

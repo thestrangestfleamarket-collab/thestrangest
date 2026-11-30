@@ -152,7 +152,7 @@ function frame(now) {
   if (!G.started) { netTick(rdt); return; }
   if (G.paused && !NET.on && !XR.on) { applyCamera(); renderFrame(); HUD.draw(0); return; }
   step(rdt); R.fade = Math.min(1, R.fade + rdt * 1.6);
-  if (XR.on) { XR.update(rdt); HUD.draw(rdt); XR.render(); return; }
+  if (XR.on) { XRP.budget(raw); XR.update(rdt); XR.hud(rdt); XR.render(); return; }
   applyCamera(); renderFrame(); HUD.draw(rdt);
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
   _acc += raw; _frames++;

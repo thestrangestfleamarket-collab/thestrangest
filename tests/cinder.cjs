@@ -9,6 +9,19 @@ const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content
   const errs = [], watch = pg => pg.on('pageerror', e => errs.push(e.message.slice(0, 300)));
   const until = (pg, fn, arg) => pg.waitForFunction(fn, arg, { polling: 50, timeout: 90000 }).then(() => true, () => false);
   const shot = async (pg, n) => { if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await pg.screenshot({ path: path.join(OUT, n + '.png') }); } };
+  // a dozen headset frames with the head leant and turned: how often the board goes to the GPU, the point lights and shadow casters, the most shadow maps drawn in a frame, how far the board moved in the room
+  const xrFrames = (pg, g) => pg.evaluate(async g => {
+    const W = window[g], r = W.R.renderer, gl = r.getContext(), hud = document.getElementById('hud'), s = r.xr.getSession(), X = W.XR, p0 = X.panel.position.clone(), ti = gl.texImage2D, ts = gl.texSubImage2D, sr = r.shadowMap.render;
+    let ups = 0, frames = 0, sh = 0, maxSh = 0;
+    gl.texImage2D = function (...a) { if (a.includes(hud)) ups++; return ti.apply(this, a); }; gl.texSubImage2D = function (...a) { if (a.includes(hud)) ups++; return ts.apply(this, a); };
+    r.shadowMap.render = function (ls) { for (const l of ls) if (l.castShadow && l.visible && l.shadow.needsUpdate && l.intensity > 0) sh += l.isPointLight ? 6 : 1; return sr.apply(this, arguments); };
+    __xrd.position.set(.2, 1.55, .1); __xrd.quaternion.set(0, .2588, 0, .9659);
+    await new Promise(done => { const f = () => { maxSh = Math.max(maxSh, sh); sh = 0; if (++frames < 13) s.requestAnimationFrame(f); else done(); }; s.requestAnimationFrame(f); });
+    gl.texImage2D = ti; gl.texSubImage2D = ts; r.shadowMap.render = sr; __xrd.position.set(0, 1.6, 0); __xrd.quaternion.set(0, 0, 0, 1);
+    let pl = 0, cast = 0; W.R.scene.traverseVisible(o => { if (o.isPointLight) pl++; if (o.isLight && o.castShadow) cast++; });
+    return { ups, frames: frames - 1, maxSh, pl, cast, moved: X.panel.position.distanceTo(p0) };
+  }, g);
+  const xrCheap = (h, mode) => ok(h.ups <= h.frames / 2 && h.maxSh <= 1 && h.pl <= 7 && h.cast <= 2 && h.moved < 1e-3, mode + ': a headset frame stays cheap and steady (the board sent to the GPU ' + h.ups + ' times in ' + h.frames + ' frames, ' + h.pl + ' point lights, ' + h.cast + ' shadow casters, at most ' + h.maxSh + ' shadow map a frame) and the board stays put as the head leans and turns (' + h.moved.toFixed(4) + ' m)');
 
   const pg = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(pg);
   await pg.goto(URL + '#seed=4&ff=40'); ok(await until(pg, () => window.__cw && __cw.G.t > 40.2), 'the page starts and the battle runs');
@@ -43,6 +56,7 @@ const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content
     const s0 = await vr.evaluate(() => __cw.XR.scale); await vr.evaluate(() => __xrd.controllers.right.updateAxis('thumbstick', 'y-axis', -1));
     ok(await until(vr, s => __cw.XR.scale > s * 1.2, s0), mode + ': the stick pushed forward makes the table larger'); await vr.evaluate(() => __xrd.controllers.right.updateAxis('thumbstick', 'y-axis', 0));
     ok(await vr.evaluate(() => __cw.XR.bars.geometry.drawRange.count >= 0 && __cw.G.lives > 0), mode + ': the battle goes on'); await shot(vr, '02-' + mode);
+    xrCheap(await xrFrames(vr, '__cw'), mode);
     await vr.evaluate(() => __cw.XR.leave()); ok(await until(vr, () => !__cw.XR.on && __cw.R.dw === 640 && !__cw.R.renderer.xr.isPresenting), mode + ': leaving gives the screen back');
     await vr.close();
   }

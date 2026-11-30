@@ -3,7 +3,7 @@
 // A is the jets, a grip carries the table, the right stick turns and sizes it. The instruments are a board behind the table.
 const XR = (() => {
   const X = {
-    on: false, ar: false, session: null, rig: null, cam: null, placed: false, scale: 1 / 52, yaw: 0, pos: new THREE.Vector3(0, .8, -.8), clipR: 65, clipM: 1.25,
+    on: false, ar: false, session: null, rig: null, cam: null, placed: false, scale: 1 / 52, yaw: 0, pos: new THREE.Vector3(0, .8, -.8), clipR: 50, clipM: 1.25,
     ray: { has: false, o: new THREE.Vector3(), d: new THREE.Vector3() }, ctrl: [], panel: null, tex: null, can: { vr: false, ar: false }, W: 1600, H: 900, PW: 1.2, PH: .675,
     move: new THREE.Vector2(), fire1: false, fire2: false, alpha: false, jump: false,
   };
@@ -13,8 +13,8 @@ const XR = (() => {
     _m.makeTranslation(F.x, F.y, F.z).multiply(_t.makeRotationY(X.yaw)).scale(_v.set(k, k, k)).multiply(_t.makeTranslation(-X.pos.x, -X.pos.y, -X.pos.z));
     X.rig.matrix.copy(_m); X.rig.updateMatrixWorld(true);
   }
-  // the land shown is a disc of one size in the room, so making things smaller brings more of the land in; it never shows less than 30 units round you
-  X.size = f => { X.scale = clamp(X.scale * f, 1 / 64, 1 / 8); X.clipR = clamp(X.clipM / X.scale, 30, 80); };
+  // the whole land is always there, coarse and hazed far off; clipR is how far round you it is drawn in full
+  X.size = f => { X.scale = clamp(X.scale * f, 1 / 420, 1 / 8); X.clipR = clamp(X.clipM / X.scale, 28, 50); };
   function init() {
     THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
       'vec3 CustomToneMapping( vec3 color ) { color = max(color * toneMappingExposure, 0.0); return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0); }');
@@ -80,7 +80,7 @@ const XR = (() => {
         else { if (Math.abs(ax) > .3 && Math.abs(ax) > Math.abs(ay)) X.yaw += ax * 1.5 * dt; if (Math.abs(ay) > .3 && Math.abs(ay) > Math.abs(ax)) X.size(Math.exp(-ay * 1.1 * dt)); if (b(4)) X.jump = true; if (b(5) && !c.prev[5] && G.me) mechTarget(G.me); c.prev[5] = b(5); if (b(3) && !c.prev[3]) X.placed = false; c.prev[3] = b(3); }
       }
     }
-    X.clipR = clamp(X.clipM / X.scale, 30, 80);
+    X.clipR = clamp(X.clipM / X.scale, 28, 50);
     placeRig();
     // the stick is read against where you face: forward on the stick is away from you across the table
     if (X.move.lengthSq() > 0) { _f.set(0, 0, -1).transformDirection(hc.matrixWorld); _f.y = 0; _f.normalize(); const sx = X.move.x, sy = -X.move.y; X.move.set(_f.x * sy - _f.z * sx, _f.z * sy + _f.x * sx); }

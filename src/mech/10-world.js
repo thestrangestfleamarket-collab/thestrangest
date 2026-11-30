@@ -2,6 +2,8 @@
 // thirty places, and what stands in each 8-unit chunk. A chunk is planned (what stands where: cheap, kept for everyone's collisions)
 // and, only round the eye, built (Cinderwatch's terrain triangles and props in one mesh).
 const MW = { W: 320, CH: 8, NC: 80, CELL: .5, WL: -3.1, RW: 1.7, uClip: { value: new THREE.Vector3(0, 0, 0) }, uWx: { value: new THREE.Vector3(0, 0, 24) } };
+MW.shown = new Uint8Array(80 * 80); MW.fog = new Uint8Array(160 * 160);
+{ const t1 = new THREE.DataTexture(MW.shown, 80, 80, THREE.RedFormat), t2 = new THREE.DataTexture(MW.fog, 160, 160, THREE.RedFormat); t2.magFilter = t2.minFilter = THREE.LinearFilter; t1.needsUpdate = t2.needsUpdate = true; MW.uShownT = { value: t1 }; MW.uFogT = { value: t2 }; MW.uHaze = { value: new THREE.Vector3(.06, .09, .15) }; MW.uFoc = { value: new THREE.Vector2() }; }
 let WLD = null;
 const MW_PAL = [], MW_STRATA = [];
 function mwInitPalettes() {
@@ -9,15 +11,61 @@ function mwInitPalettes() {
   applyBiomePalette(BIOMES[0]);
 }
 // Cinderwatch's lit material, cut off past a distance from the eye's centre (the table's edge in a headset)
-function mwMat(kind, params) {
-  const m = litMaterial(kind, params), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'mw-' + kind;
+function mwMat(kind, params, far) {
+  const m = litMaterial(kind, params), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'mw-' + kind + (far ? '-far' : '');
   m.onBeforeCompile = sh => {
     base(sh); sh.uniforms.uClip = MW.uClip;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMW;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvMW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#else\nvMW = (modelMatrix * vec4(transformed, 1.0)).xz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMW; uniform vec3 uClip;').replace('void main() {', 'void main() {\nif (uClip.z > 0.0 && length(vMW - uClip.xy) > uClip.z) discard;');
+    if (far) {
+      // the whole land, coarse: not drawn where a built chunk is shown; what you have not been near lies under a drifting haze, and all of it thins into the air with distance
+      sh.uniforms.uShownT = MW.uShownT; sh.uniforms.uFogT = MW.uFogT; sh.uniforms.uHaze = MW.uHaze; sh.uniforms.uFoc = MW.uFoc;
+      sh.fragmentShader = sh.fragmentShader.replace('varying vec2 vMW;', 'varying vec2 vMW; uniform sampler2D uShownT; uniform sampler2D uFogT; uniform vec3 uHaze; uniform vec2 uFoc;')
+        .replace('void main() {', 'void main() {\nvec2 mwUv = (vMW + ' + MW.W.toFixed(1) + ') / ' + (MW.W * 2).toFixed(1) + ';\nif (texture2D(uShownT, mwUv).r > 0.5) discard;')
+        .replace('if (uCover.x > 0.001) {', 'if (false) {')
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+{ float fg = texture2D(uFogT, mwUv).r, hz = cwN(vMW * 0.045 + uTime * 0.03) * 0.6 + cwN(vMW * 0.12 - uTime * 0.05) * 0.4;
+  float k = (1.0 - fg) * (0.42 + 0.38 * hz) + fg * smoothstep(70.0, 460.0, length(vMW - uFoc)) * 0.4;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze * (0.5 + 0.7 * hz), clamp(k, 0.0, 0.96)); }`);
+    }
   };
   return m;
 }
+// the whole land as one coarse mesh (4-unit cells), each triangle its land's colours, snow or ash laid on by slope, water as flat sheets in each land's own colour
+function mwFar() {
+  const w = WLD, W = w.W, N = 160, st = 4, S = new Soup(), H = new Float32Array((N + 1) * (N + 1)), WL = MW.WL, sd = w.sd;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[j * (N + 1) + i] = w.hAt(-W + i * st, -W + j * st);
+  soupRng = makeRng(99);
+  const wat = [[.02, .035, .06], [.2, .28, .36], [.02, .05, .025], [.9, .22, .03], [.015, .07, .08]];
+  const col = (bi, x, z, ny, h) => {
+    const P = MW_PAL[bi], b = BIOMES[bi], n1 = fbm(x * .08 + sd, z * .08, 3, 2); let c, l = L_DIRT;
+    if (ny < .82) { c = mixC(mixC(P.stoneD, P.stone, n1), MW_STRATA[bi][((Math.floor(h / .85) % 8) + 8) % 8], .5); l = L_ROCK; }
+    else if (h > WL - .2 && w.dRoad(x, z) < 2.8) c = mixC(P.roadD, P.road, n1);
+    else if (h < WL + .4) c = mulC(mixC(P.mud, P.earthD, n1), .7);
+    else c = mixC(P.earth, P.grass, smooth(.4, .62, n1));
+    const cv = b.cover[0] * smooth(b.cover[1], b.cover[1] + .2, ny); if (cv > .01 && l === L_DIRT) c = mixC(c, mulC(b.coverCol, 1.55), cv * .92);
+    return [c, l];
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const o = j * (N + 1) + i, x = -W + i * st, z = -W + j * st, a = [x, H[o], z], b = [x + st, H[o + 1], z], c = [x + st, H[o + N + 2], z + st], d = [x, H[o + N + 1], z + st];
+    for (const t of ((i + j) & 1) ? [[a, d, c], [a, c, b]] : [[a, d, b], [b, d, c]]) {
+      _sa.set(t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]); _sb.set(t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]); _sn.crossVectors(_sa, _sb).normalize();
+      const mx = (t[0][0] + t[1][0] + t[2][0]) / 3, mz = (t[0][2] + t[1][2] + t[2][2]) / 3, my = (t[0][1] + t[1][1] + t[2][1]) / 3, q = w.bio2(mx, mz), qa = q.a, qb = q.b, wa = q.wa;
+      let m = col(qa, mx, mz, _sn.y, my); if (wa < .99) m = [mixC(col(qb, mx, mz, _sn.y, my)[0], m[0], wa), m[1]];
+      S.tri(t[0], t[1], t[2], mulC(m[0], .86 + .26 * h2(i, j, sd + 4)), m[1], .96, { uvs: .06 });
+    }
+    if (Math.min(H[o], H[o + 1], H[o + N + 1], H[o + N + 2]) < WL) { const bi = w.bioAt(x + 2, z + 2), y = WL - .03, k = .8 + .4 * h2(i, j, sd + 8); S.quad([x, y, z], [x, y, z + st], [x + st, y, z + st], [x + st, y, z], mulC(wat[bi], k), L_PLAIN, bi === 1 ? .35 : .14, bi === 3 ? { emis: .22, uvs: .06 } : { uvs: .06 }); }
+  }
+  const mesh = new THREE.Mesh(S.build(), MW.matFar); mesh.frustumCulled = false; mesh.position.y = -.12; mesh.updateMatrixWorld(true); w.group.add(mesh); w.far = mesh;
+  MW.shown.fill(0); MW.fog.fill(0); MW.uShownT.value.needsUpdate = true; MW.uFogT.value.needsUpdate = true;
+}
+// what you have been near is cleared of haze for good (160 x 160 cells of 4 units)
+function mwReveal(x, z, r) {
+  const W = WLD.W, ci = Math.floor((x + W) / 4), cj = Math.floor((z + W) / 4), n = Math.ceil(r / 4), F = MW.fog; let ch = false;
+  for (let j = Math.max(0, cj - n); j <= Math.min(159, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(159, ci + n); i++) { const d = Math.hypot(i - ci, j - cj) * 4, v = Math.round(255 * smooth(r, r * .6, d)), o = j * 160 + i; if (v > F[o]) { F[o] = v; ch = true; } }
+  if (ch) MW.uFogT.value.needsUpdate = true;
+}
+function mwSeen(x, z) { const W = WLD.W; return MW.fog[clamp(Math.floor((z + W) / 4), 0, 159) * 160 + clamp(Math.floor((x + W) / 4), 0, 159)] > 90; }
 
 const MW_POI = {
   base: 11, town: 15, fort: 12, depot: 12, airfield: 14, ruin: 10, camp: 7, farm: 11, shrine: 7, outpost: 9,
@@ -338,6 +386,9 @@ function mwBuild(pl) {
       for (const [dx, dz] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) WS.v(xa + dx * CELL, WL, za + dz * CELL, 0, 1, 0, 1, 1, 1, (xa + dx * CELL) * .8, (za + dz * CELL) * .8, 0, .16, fl, 0);
     }
   }
+  // a skirt down each edge, so no sliver of nothing shows between this chunk and the coarse land beside it
+  { const kc = mulC(MW_PAL[pl.bi].earthD, .8), sk = (o1, o2) => { const a = vtx(o1), b = vtx(o2), a2 = [a[0], a[1] - 3.5, a[2]], b2 = [b[0], b[1] - 3.5, b[2]]; S.quad(a, b, b2, a2, kc, L_DIRT, 1); S.quad(a, a2, b2, b, kc, L_DIRT, 1); };
+    for (let i = 0; i < NV - 1; i++) { sk(i, i + 1); sk((NV - 1) * NV + i, (NV - 1) * NV + i + 1); sk(i * NV, (i + 1) * NV); sk(i * NV + NV - 1, (i + 1) * NV + NV - 1); } }
   const hLoc = (x, z) => { const fx = clamp((x - x0) / CELL, 0, NV - 1.001), fz = clamp((z - z0) / CELL, 0, NV - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * NV + i; return (HG[o] * (1 - u) + HG[o + 1] * u) * (1 - v) + (HG[o + NV] * (1 - u) + HG[o + NV + 1] * u) * v; };
   applyBiomePalette(BIOMES[pl.bi]);
   for (const it of pl.items) {
@@ -381,18 +432,18 @@ function mwNear(x, z, r) {
 function mwStream(fx, fz, rad, budget) {
   const w = WLD, CH = MW.CH, ci = Math.floor((fx + w.W) / CH), cj = Math.floor((fz + w.W) / CH), n = Math.ceil(rad / CH) + 1, want = []; w.tick = (w.tick || 0) + 1;
   for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
-    if (i < -1 || j < -1 || i > MW.NC || j > MW.NC) continue;
+    if (i < 0 || j < 0 || i >= MW.NC || j >= MW.NC) continue;
     const d = Math.hypot(-w.W + (i + .5) * CH - fx, -w.W + (j + .5) * CH - fz); if (d > rad + CH * .75) continue;
-    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (c.mesh.frustumCulled === XR.on) c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); if (!c.shown) { c.shown = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
+    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (c.mesh.frustumCulled === XR.on) c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); if (!c.shown) { c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
   }
   want.sort((a, b) => a[0] - b[0]); let left = want.length;
   const t0 = performance.now();
-  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 9 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
+  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 9 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
   if (w.tick % 20 === 0) {
     w.shown.length = 0;
     for (const c of w.chunks.values()) {
       if (c.used === w.tick) { w.shown.push(c); continue; }
-      if (c.shown) { c.shown = false; w.group.remove(c.mesh); for (const f of c.flames) removeFlame(f); c.flames.length = 0; }
+      if (c.shown) { c.shown = false; MW.shown[c.key] = 0; MW.uShownT.value.needsUpdate = true; w.group.remove(c.mesh); for (const f of c.flames) removeFlame(f); c.flames.length = 0; }
       if (w.chunks.size > 900 && w.tick - c.used > 600) { c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.delete(c.key); }
     }
     const src = []; for (const c of w.shown) for (const e of c.pl.env) src.push(e); src.sort((a, b) => dist2(a.x, a.z, fx, fz) - dist2(b.x, b.z, fx, fz)); LT.envSrc = src.slice(0, 3); LT.envK = 1;

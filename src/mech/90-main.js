@@ -10,9 +10,9 @@ function applyCamera() {
   const u = _ct.dot(_cr), v = _ct.dot(_cu), us = Math.round(u / R.px) * R.px, vs = Math.round(v / R.px) * R.px;
   R.sub.set((u - us) / R.px, (v - vs) / R.px); R.ditherOfs.set(((Math.round(us / R.px) % 8) + 8) % 8, ((Math.round(vs / R.px) % 8) + 8) % 8);
   _ct.addScaledVector(_cr, us - u).addScaledVector(_cu, vs - v);
-  cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; cam.far = 260;
+  cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; CAM.dist = Math.max(110, vh * 1.5); cam.far = CAM.dist * 2.3 + 60;
   cam.position.copy(_ct).addScaledVector(_cd, CAM.dist); cam.up.set(0, 1, 0); cam.lookAt(_ct); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
-  R.focusZ = CAM.dist; R.dofD = 70; G.viewR = Math.hypot(vh * aspect, vh / Math.sin(e)) * .5 + 5; G.far = G.viewR + 10;
+  R.focusZ = CAM.dist; R.dofD = 70; G.viewR = Math.hypot(vh * aspect, vh / Math.sin(e)) * .5 + 5; G.detR = Math.min(G.viewR, 76); G.far = Math.min(G.viewR + 10, 150);
 }
 
 // ---- the controls on a screen: keys and a mouse, or two thumbs
@@ -69,7 +69,7 @@ function initInput() {
   cv.addEventListener('mousedown', e => { down(e); UIN.touch = false; if (e.button === 0) UIN.b0 = true; if (e.button === 2) UIN.b2 = true; if (e.button === 1) { UIN.b1 = true; e.preventDefault(); } });
   window.addEventListener('mouseup', e => { if (e.button === 0) UIN.b0 = false; if (e.button === 2) UIN.b2 = false; if (e.button === 1) UIN.b1 = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  cv.addEventListener('wheel', e => { CAM.zoomT = clamp(CAM.zoomT * Math.exp(-e.deltaY * .0012), .62, 2.2); e.preventDefault(); }, { passive: false });
+  cv.addEventListener('wheel', e => { CAM.zoomT = clamp(CAM.zoomT * Math.exp(-e.deltaY * .0012), .085, 2.2); e.preventDefault(); }, { passive: false });
   const tch = e => {
     e.preventDefault(); UIN.touch = true; if (!AU.ready) AU.unlock();
     for (const t of e.changedTouches) {
@@ -126,10 +126,12 @@ function step(dt) {
   if (me && me.alive && UIN.ax !== undefined && !G.over) { const y = mwGround(UIN.ax, UIN.az) + .12, ok = me.shut <= 0, r = 2.2 + .25 * Math.sin(G.t * 6); FX.add.push(UIN.ax, y, UIN.az, r, r, G.t, 0, ok ? 2.4 : 2.6, ok ? 1.5 : .3, ok ? .5 : .2, .9, 4, 0, .62, 1); FX.add.push(UIN.ax, y + .1, UIN.az, .5, .5, 0, 0, 2.6, 1.8, .8, .9, 0, 0, 0, 0); }
   updateDebris(dt, mwGround, () => {}); mwFalls(dt);
   const F = G.focus;
-  if (XR.on) { MW.uClip.value.set(F.x, F.z, XR.clipR); G.viewR = XR.clipR; G.far = XR.clipR + 6; MW.uWx.value.set(F.x, F.z, Math.min(XR.clipR, 40)); }
-  else { MW.uClip.value.z = 0; MW.uWx.value.set(F.x, F.z, 36); }
+  MW.uClip.value.z = 0; MW.uFoc.value.set(F.x, F.z);
+  if (XR.on) { G.viewR = 700; G.detR = XR.clipR; G.far = 110; MW.uWx.value.set(F.x, F.z, Math.min(XR.clipR, 40)); } else MW.uWx.value.set(F.x, F.z, 36);
+  G.fogT = (G.fogT || 0) - dt; if (G.fogT <= 0) { G.fogT = .35; for (const e of G.ents) if (e.alive && e.kind === 'mech' && (e === me || (me && e.team && e.team === me.team))) mwReveal(e.x, e.z, 110); }
+  { const L = LOOK.cur; if (L) MW.uHaze.value.set(L.mAmb[0] * 1.6 + .02, L.mAmb[1] * 1.6 + .02, L.mAmb[2] * 1.6 + .03); }
   if (me && Math.hypot(me.x - F.x, me.z - F.z) > 30) { F.x = me.x; F.z = me.z; F.y = me.y; CAM.x = F.x; CAM.z = F.z; }
-  mwStream(F.x, F.z, 14, 999); G.left = mwStream(F.x, F.z, G.viewR + 4, 40);
+  mwStream(F.x, F.z, 14, 999); G.left = mwStream(F.x, F.z, G.detR + 4, 40);
   CAM.yaw = damp(CAM.yaw, CAM.yawT, 7, dt); CAM.zoom = damp(CAM.zoom, CAM.zoomT, 6, dt);
   const la = me && me.alive && UIN.ax !== undefined && !UIN.touch ? .16 : 0; CAM.x = damp(CAM.x, F.x + (la ? (UIN.ax - F.x) * la : 0), 5, dt); CAM.z = damp(CAM.z, F.z + (la ? (UIN.az - F.z) * la : 0), 5, dt); CAM.y = F.y;
   updateLand(dt); updateLights(dt, G.t, F.x, F.z);
@@ -177,7 +179,7 @@ function startGame(o) {
   if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : o.bots); i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
   G.focus.x = CAM.x = me.x; G.focus.z = CAM.z = me.z; G.focus.y = me.y; me.in.ax = me.x; me.in.az = me.z + 5;
   LOOKS.bi = -1; updateLand(0, true); applyCamera();
-  mwStream(me.x, me.z, (XR.on ? XR.clipR : G.viewR) + 4, 999); G.left = 0;
+  mwFar(); mwReveal(me.x, me.z, 110); mwStream(me.x, me.z, (XR.on ? XR.clipR : G.detR) + 4, 999); G.left = 0;
   G.started = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : 'FIRST TO ' + G.limit, 3); HUD.hint = 16;
   if (ld) ld.remove(); document.getElementById('menu').hidden = true; document.getElementById('xr').hidden = !(XR.can.ar || XR.can.vr); _last = performance.now();
 }
@@ -227,7 +229,7 @@ function initMenu() {
 function boot() {
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !HASH.noscale) R.quality = .85;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) FX.shakeK = .25;
-  initRenderer(); initMaterials(); MAT.inst = mwMat('inst'); MW.matWorld = mwMat('world'); MW.matWater = mwMat('water', { color: new THREE.Color(0.012, 0.02, 0.03), roughness: 0.1 });
+  initRenderer(); initMaterials(); MAT.inst = mwMat('inst'); MW.matWorld = mwMat('world'); MW.matFar = mwMat('world', {}, true); MW.matWater = mwMat('water', { color: new THREE.Color(0.012, 0.02, 0.03), roughness: 0.1 });
   resizeRenderer(); initLights(); initFX(); initWeather(); mwInitPalettes(); LT.beaconOn = 0;
   { const sc = LT.moon.shadow.camera; sc.left = -56; sc.right = 56; sc.top = 56; sc.bottom = -56; sc.near = 5; sc.far = 190; sc.updateProjectionMatrix(); }
   // the sprites and the weather stop at the table's edge too, and the weather follows the eye
@@ -238,7 +240,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault()); R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });
   window.addEventListener('pagehide', () => netClose());
-  window.__mw = { touchBtn, refitMech, netTick, spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
+  window.__mw = { mwReveal, touchBtn, refitMech, netTick, spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
   return mwFetchModels().then(() => {
     initKits(); initMechKits(); HUD.init(); XR.init(); initInput(); initMenu();
     const ld = document.getElementById('load'); if (ld && !G.started) ld.hidden = true;

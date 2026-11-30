@@ -1,7 +1,7 @@
 // THE ALLEY'S PEOPLE, THE SAME ON EVERY PAGE: one page in the alley is its world's authority (a cook working the first cart, else the first guest in); it runs the passers-by and the beat cop and tells where each is and what they do ten times a second; every cook tells their own customers; every other page draws those same people there, eased between words
 import * as THREE from 'three';
 import { G } from './ctx.js';
-import { makePerson } from './avatars.js';
+import { makePerson, ready, want } from './avatars.js';
 
 const POSES = ['stand', 'walk', 'sit', 'eat'], GEST = ['', 'wave', 'nod', 'no', 'laugh', 'shrug', 'think'];
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -9,7 +9,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const better = (a, b) => { for (let i = 0; i < 3; i++) { if (a[i] < b[i]) return true; if (a[i] > b[i]) return false; } return false; };
 
 export function buildShare(live) {
-  const S = { lead: true, by: '', lanes: new Map(), drawn: new Map(), since: Date.now(), sent: 0, t: 0, seq: 0 }; live.share = S;
+  const S = { lead: true, by: '', lanes: new Map(), drawn: new Map(), asked: new Set(), since: Date.now(), sent: 0, t: 0, seq: 0 }; live.share = S;
   const B = G.block;
   // what a person is doing, in a few numbers: where, which way, how (stand, walk, sit, eat, knocked down), their last gesture and whether their hands are talking
   const watch = (p) => { if (p._gw || !p.gesture) return; p._gw = 1; const g0 = p.gesture.bind(p); p._gs = 0; p.gesture = (n) => { p._gs++; p._gn = n; g0(n); }; };
@@ -17,9 +17,8 @@ export function buildShare(live) {
   const pose = (p) => (p.down && p.down() ? 4 : Math.max(0, POSES.indexOf(p.pose)));
   const look = (p) => (p.look ? [r2(p.look.x), r2(p.look.y), r2(p.look.z)] : 0);
   const say = (p) => [r2(p.root.position.x), r2(p.root.position.z), r2(p.root.rotation.y), pose(p), code(p), p.talkT > 0 ? 1 : 0, look(p)];
-  if (B) for (const h of B.people) watch(h.p);
   const mine = () => { const cs = []; for (const c of G.game.customers) { if (c.guest || !c.p || !c.p.root.parent) continue; watch(c.p); const k = c.nb ? 'b' + c.nb.n : (c._sk ||= 'c' + (++S.seq).toString(36)); cs.push([k, String(c.p.style || ''), ...say(c.p), c.seat]); } return cs; };
-  const out = () => { const w = { r: S.rank, sx: live.sx, t: r2(G.t) }; if (S.lead && B) w.p = B.people.filter((h) => !h.taken && !h.hidden && h.p.root.visible).map((h) => [h.n, ...say(h.p)]); if (live.slot >= 0 && !G.guest) w.c = mine(); return w; };
+  const out = () => { const w = { r: S.rank, sx: live.sx, t: r2(G.t) }; if (S.lead && B) w.p = B.people.filter((h) => !h.taken && !h.hidden && h.p.root.visible).map((h) => (watch(h.p), [h.n, ...say(h.p)])); if (live.slot >= 0 && !G.guest) w.c = mine(); return w; };
 
   // the rest of the line: the cooks the section knows (their cart's slot, since when) and the guests (since when), each heard within a few seconds
   S.rankOf = () => (live.slot >= 0 && !G.guest ? [0, live.slot, live.ks || 0] : [1, S.since, live.me || '~']);
@@ -52,7 +51,8 @@ export function buildShare(live) {
   const draw = (dt, t) => { const seen = new Set();
     for (const [id, L] of S.lanes) { const w = L.w; if (!Array.isArray(w.c) || (w.r && w.r[0] !== 0)) continue; const dx = (+w.sx || 0) - live.sx;
       for (const c of w.c) { if (!Array.isArray(c) || /^b\d+$/.test(String(c[0])) && id === S.by && B) continue; const k = id + '/' + c[0]; seen.add(k); let d = S.drawn.get(k);
-        if (!d) { const p = makePerson(1, String(c[1] || '') || undefined); p.root.traverse((o) => { o.userData.nopick = true; if (o.isMesh) o.castShadow = true; }); (G.peopleRoot || G.scene).add(p.root); d = { p }; S.drawn.set(k, d); }
+        if (!d) { const st = String(c[1] || ''); if (st && !ready(st) && !S.asked.has(st)) { want(st).then(() => S.asked.add(st)); continue; }   // (their body is on its way)
+          const p = makePerson(1, st || undefined); p.root.traverse((o) => { o.userData.nopick = true; if (o.isMesh) o.castShadow = true; }); (G.peopleRoot || G.scene).add(p.root); d = { p }; S.drawn.set(k, d); }
         steer(d.p, d, c.slice(2), dt, t, dx, +w.t || 0); } }
     for (const [k, d] of S.drawn) if (!seen.has(k)) { d.p.root.removeFromParent(); S.drawn.delete(k); } };
 

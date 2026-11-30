@@ -1,7 +1,7 @@
 // the corner's own people: ten regulars who live or work round Market St by the park gate, across from the bodega, their families and friends, and a night's comings and goings; the cart's customers are these same people; they notice the cook (a wave, a word, a greeting of their own), and what the cook does to anyone (react.js) they remember all night and pass on
 import * as THREE from 'three';
 import { G } from './ctx.js';
-import { makePerson } from './avatars.js';
+import { makePerson, want } from './avatars.js';
 import { buildReact } from './react.js';
 import { KERB, FKERB, NZ, GATEX, XWALK, ground } from './plan.js';
 
@@ -57,11 +57,11 @@ export function buildBlock(root, shops, o = {}) {
       if (b === 'far') { along(XWALK); out.push(P(XWALK, KERB + 0.4), at = P(XWALK, FARZ)); out.push(at = P(to.x, FARZ)); } }
     if (b === 'home') { if (to.z > NZ + 1) { along(GATEX, Math.min(lz, -3)); } else along(to.x); }
     if (at.distanceTo(to) > 0.3 || !out.length) out.push(to.clone()); return out; };
-  const people = CAST.map((def, n) => {
+  // each of them is made when their body has come (avatars.js want), in the list's order: until then they are not out yet
+  const people = [], by = {}, add = (def, n) => {
     const p = makePerson(700 + n * 13, def.style), h = { def, p, n, i: (n * 3) % def.plan.length, t: 0, path: null, hidden: true, taken: false, lead: null, crew: [], chat: null, cool: 0, at: null };
-    p.root.traverse((o) => { o.userData.nopick = true; }); root.add(p.root); p.cast = def; h.spk = { p, h, passer: true, here: () => !h.taken && !h.hidden && p.root.visible }; h.at = place(def.work, h); p.root.position.copy(h.at); p.root.visible = false; h.t = 5 + n * 9; h.step = 'inside'; return h;
-  });
-  const by = Object.fromEntries(people.map((h) => [h.def.id, h]));
+    p.root.traverse((o) => { o.userData.nopick = true; }); root.add(p.root); p.cast = def; h.spk = { p, h, passer: true, here: () => !h.taken && !h.hidden && p.root.visible }; h.at = place(def.work, h); p.root.position.copy(h.at); p.root.visible = false; h.t = 5 + n * 9; h.step = 'inside'; people.push(h); by[def.id] = h;
+  };
   const abed = (h) => { const hr = G.clock ? G.clock.hour : 12, a = h.def.age; return (a < 14 && hr > 21.5) || (a >= 65 && hr > 24.5 && hr < 28.5); };   // children are indoors from half past nine till the morning, the old in the small hours
   const next = (h) => { // begin the next thing on their list
     if (abed(h)) { h.step = 'inside'; h.hidden = true; h.t = 40; h.run = 0; return; }
@@ -129,7 +129,8 @@ export function buildBlock(root, shops, o = {}) {
     if (h.hidden || Math.abs(h.p.root.position.x) > 30 || side(h.p.root.position) !== 'home' || h.p.root.position.z > NZ) { if (Math.random() < 0.5) h.p.root.position.set(16, 0, NEAR + 0.25); else h.p.root.position.set(-6.7, 0, NEAR + 0.25); } h.taken = true; h.hidden = false; h.p.root.visible = true; h.p.cast = h.def; h.p.neighbour = h; return h; };
   block.give = (h) => { h.taken = false; h.hidden = false; root.add(h.p.root); h.p.pose = 'walk'; h.p.look = null; h.i = h.def.plan.findIndex((s) => s === 'go work'); if (h.i < 0) h.i = 0; h.i -= 1; next(h); };
   // who someone is to the rest of the street, for what they say at the counter
-  block.story = (def) => { const rel = Object.entries(def.knows).map(([id, r]) => `${by[id].def.name.split(' ')[0]} is ${r}`).join('; '); const m = block.mad[def.id], tl = block.told[def.id]; return `You live or work on Market St in New York in 1985, and know the ramen cart on the sidewalk before THE PLAYHOUSE, across the street from the bodega. Tonight you are ${def.tonight}. ${rel}.${m ? ` Earlier tonight the cook at the cart ${m.you}; you are angry and will not eat there again.` : tl ? ` Earlier tonight ${tl.from} told you the cook at the cart ${tl.them}.` : ''}`; };
+  block.story = (def) => { const rel = Object.entries(def.knows).map(([id, r]) => `${CAST.find((d) => d.id === id).name.split(' ')[0]} is ${r}`).join('; '); const m = block.mad[def.id], tl = block.told[def.id]; return `You live or work on Market St in New York in 1985, and know the ramen cart on the sidewalk before THE PLAYHOUSE, across the street from the bodega. Tonight you are ${def.tonight}. ${rel}.${m ? ` Earlier tonight the cook at the cart ${m.you}; you are angry and will not eat there again.` : tl ? ` Earlier tonight ${tl.from} told you the cook at the cart ${tl.them}.` : ''}`; };
   G.react = buildReact(block);
+  block.ready = CAST.reduce((q, def, n) => q.then(() => want(def.style)).then(() => add(def, n)), Promise.resolve()).then(() => { block.full = true; });
   G.block = block; return block;
 }

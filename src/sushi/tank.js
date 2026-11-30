@@ -67,6 +67,8 @@ export function buildTank(scene) {
   // the water: shafts of light and motes through its depth, its open top a live surface, the glass round it
   IN(FX.rays(SW, SD, SH, WY, U), 2); S.surf = IN(FX.surface(SW, SD, WY, U), 3, WY);
   { const gg = merge([[B(TW, TH, GL), [255, 255, 255], 0, SH + TH / 2, -TD / 2 + GL / 2], [B(TW, TH, GL), [255, 255, 255], 0, SH + TH / 2, TD / 2 - GL / 2], [B(GL, TH, TD), [255, 255, 255], -TW / 2 + GL / 2, SH + TH / 2, 0], [B(GL, TH, TD), [255, 255, 255], TW / 2 - GL / 2, SH + TH / 2, 0]]); gg.deleteAttribute('color'); IN(FX.glass(gg, U), 4); }
+  // what THE MARKET's copy of the cart shows of the tank (tools/ramen-cart.cjs shows it while it reads the cart): the lit water as one plain block; never drawn here
+  { const far = P(B(SW, WY - SH - 0.03, SD), mat({ color: 0x5fa8a4, emissive: 0x5fa8a4, emissiveIntensity: 0.9 }), 0, (WY + SH) / 2 + 0.015, 0); far.visible = false; tank.far = far; }
   // the bubbles and the food: small instanced spheres
   const bub = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), FX.bubble(U), 72); bub.count = 0; bub.frustumCulled = false; bub.instanceMatrix.setUsage(THREE.DynamicDrawUsage); bub.userData.nopick = true; tg.add(bub); bub.renderOrder = 3;
   const food = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xa0602a, roughness: 0.9 }), 16); food.count = 0; food.frustumCulled = false; food.instanceMatrix.setUsage(THREE.DynamicDrawUsage); food.userData.nopick = true; tg.add(food);

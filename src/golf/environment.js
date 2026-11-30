@@ -16,7 +16,7 @@ const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 const ROT = 2.492;
 const SUN_SKY = new V3(0.814, 0.058, 0.577).normalize().applyAxisAngle(UP, ROT);
 const SUN = new V3(SUN_SKY.x, 0, SUN_SKY.z).normalize().multiplyScalar(Math.cos(0.14)).setY(Math.sin(0.14));
-const AIR = new THREE.Color('#626e83'), GLOW = new THREE.Color('#bcb0a8');
+const AIR = new THREE.Color('#5f7468'), GLOW = new THREE.Color('#bcb0a8');
 const f3 = (v) => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`, c3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 
 // Thick air for every built-in material: distance haze that never quite closes, mist that pools low in the vale,
@@ -179,7 +179,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const dome = new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({ map: A.sky, fog: false, depthWrite: false }));
   dome.rotation.y = Math.PI + ROT; dome.renderOrder = -100; dome.frustumCulled = false; group.add(dome);
   scene.environment = A.env; scene.environmentIntensity = 0.42; scene.environmentRotation.set(0, ROT, 0);
-  scene.fog = new THREE.FogExp2(AIR.getHex(), 0.001);
+  scene.fog = new THREE.FogExp2(AIR.getHex(), 0.0024);   // jungle air: the far ridges are shapes in it
   renderer.toneMappingExposure = 1.18;
 
   const sun = new THREE.DirectionalLight(0xffcfa6, 1.65);
@@ -217,9 +217,9 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const baseH = (x, z) => {
     const r = Math.hypot(x, z);
     let h = (fbm(x * 0.03 + 11, z * 0.03 + 5, 4) - n0) * 2.2 * smoothstep(4, 40, r);
-    h += Math.pow(fbm(x * 0.0075 + 3, z * 0.0075 + 8, 5), 1.7) * 46 * smoothstep(30, 170, r);
+    h += Math.pow(fbm(x * 0.0075 + 3, z * 0.0075 + 8, 5), 1.7) * 58 * smoothstep(30, 170, r);
     const rid = 1 - Math.abs(fbm(x * 0.0016 + 1.7, z * 0.0016 + 9.1, 4) * 2 - 1);
-    h += (Math.pow(rid, 1.6) * 0.6 + fbm(x * 0.003 + 4, z * 0.003, 4) * 0.5) * 230 * smoothstep(240, 1300, r);
+    h += (Math.pow(rid, 1.6) * 0.6 + fbm(x * 0.003 + 4, z * 0.003, 4) * 0.5) * 330 * smoothstep(130, 640, r);   // the mountains stand close enough to be seen through the fog
     h += fbm(x * 0.0008 + 5, z * 0.0008, 3) * 160 * smoothstep(700, 2000, r);
     const dp = Math.hypot(x - PLATEAU[0], z - PLATEAU[1]);          // the ledge the waterfall drops from
     h = Math.max(h, 7.4 * smoothstep(8.2, 5.4, dp) + (fbm(x * 0.4, z * 0.4, 3) - 0.5) * 0.6 * smoothstep(9, 5, dp));
@@ -262,7 +262,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   }
   tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.computeVertexNormals();
   const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({
-    map: A.grass.map, normalMap: A.grass.normalMap, roughnessMap: A.grass.arm, aoMap: A.grass.arm, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5,
+    map: A.grass.map, normalMap: A.grass.normalMap, roughnessMap: A.grass.arm, aoMap: A.grass.arm, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5, color: 0xa8d090,
   }));
   terrain.receiveShadow = true; group.add(terrain);
 
@@ -369,7 +369,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const presets = ['Oak Medium', 'Ash Medium', 'Aspen Medium', 'Oak Large', 'Pine Medium'];
   const protos = presets.slice(0, Math.max(2, quality.treeKinds)).map((p, i) => {
     const t = new Tree(); t.loadPreset(p); lean(t); t.options.seed = 2024 + i * 77;
-    if (t.options.leaves) t.options.leaves.tint = 0x9a9f78;
+    if (t.options.leaves) t.options.leaves.tint = 0x6fae4e;
     t.generate();
     const h = new THREE.Box3().setFromObject(t).getSize(new V3()).y;
     updaters.push((dt, time) => t.update(time));
@@ -417,19 +417,19 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
       const q1 = new THREE.PlaneGeometry(aspect, 1).translate(0, 0.5, 0), q2 = q1.clone().rotateY(Math.PI / 2);
       const geo = new THREE.BufferGeometry().copy(q1); { const m = [q1, q2]; const pos = [], uvs = [], idx = []; let o = 0; for (const g of m) { pos.push(...g.attributes.position.array); uvs.push(...g.attributes.uv.array); idx.push(...Array.from(g.index.array, v => v + o)); o += g.attributes.position.count; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals(); }
-      const mat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x8b8e80 });
+      const mat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x86b070 });
       return { geo, mat };
     });
+    // jungle: the cards stand thicker the further out they are, with undergrowth of the same cards, small, among them near the garden
     const N = quality.farTrees, per = Math.ceil(N / cards.length), d = new THREE.Object3D();
-    const ims = cards.map(c => { const im = new THREE.InstancedMesh(c.geo, c.mat, per); im.count = 0; im.castShadow = true; im.receiveShadow = false; group.add(im); return im; });
-    for (let tries = 0, n = 0; n < N && tries < N * 30; tries++) {
-      const a = rnd() * 6.283, r = 42 + Math.pow(rnd(), 1.6) * 760, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const wood = fbm(x * 0.006 + 7, z * 0.006 + 2, 4);
-      if (wood < 0.5 && rnd() > 0.08) continue;
-      if (clear(x, z) < 3) continue;
+    const ims = cards.map(c => { const im = new THREE.InstancedMesh(c.geo, c.mat, per); im.count = 0; im.castShadow = false; im.receiveShadow = false; group.add(im); return im; });
+    for (let tries = 0, n = 0; n < N && tries < N * 12; tries++) {
+      const low = n % 5 === 0, a = rnd() * 6.283, r = low ? 17 + rnd() * 70 : 24 + Math.pow(rnd(), 0.4) * 800, x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r;
+      if (tended(x, z) || clear(x, z) < (low ? 1.2 : 3)) continue;
+      if (!low && fbm(x * 0.006 + 7, z * 0.006 + 2, 4) < 0.3 && rnd() > 0.2) continue;   // a few clearings
       const im = ims[n % ims.length]; if (im.count >= per) { n++; continue; }
-      const h = 9 + rnd() * 9;
-      d.position.set(x, groundH(x, z, false) - 0.3, z); d.rotation.set(0, rnd() * 6.283, 0); d.scale.set(h, h, h); d.updateMatrix();
+      const h = low ? 1.6 + rnd() * 2.6 : 10 + rnd() * 10 + Math.min(10, r * 0.012);
+      d.position.set(x, groundH(x, z, false) - 0.3, z); d.rotation.set(0, rnd() * 6.283, 0); d.scale.set(h * (low ? 1.5 : 1), h, h * (low ? 1.5 : 1)); d.updateMatrix();
       im.setMatrixAt(im.count++, d.matrix); n++;
     }
     ims.forEach(im => { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); });
@@ -452,7 +452,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
   const grass = new THREE.InstancedMesh(bladeGeometry(), gm, N);
-  const d = new THREE.Object3D(), g1 = new THREE.Color(0x4e5a26), g2 = new THREE.Color(0x868a45), g3 = new THREE.Color(0xa49863);
+  const d = new THREE.Object3D(), g1 = new THREE.Color(0x2c5c22), g2 = new THREE.Color(0x4f8a2e), g3 = new THREE.Color(0x7da83a);
   let n = 0;
   for (let tries = 0; n < N && tries < N * 3; tries++) {
     const a = rnd() * 6.283, r = R * Math.pow(rnd(), 0.72);
@@ -484,7 +484,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
     const puff = puffTex(), wisps = [];
     for (let i = 0; i < quality.mist; i++) {
       const a = rnd() * 6.283, r = 6 + Math.pow(rnd(), 0.8) * 70, x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r;
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xb9c2cf, transparent: true, depthWrite: false, opacity: 0.1 + rnd() * 0.12, rotation: rnd() * 6.28 }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xbfd0c4, transparent: true, depthWrite: false, opacity: 0.14 + rnd() * 0.14, rotation: rnd() * 6.28 }));
       const sz = 7 + rnd() * 12; s.scale.set(sz, sz * 0.45, 1);
       s.userData = { x, z, y: groundH(x, z, false) + 0.6 + rnd() * 1.6, v: 0.15 + rnd() * 0.25, ph: rnd() * 100 }; group.add(s); wisps.push(s);
     }
@@ -516,6 +516,26 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const q0 = new URLSearchParams(location.search), weather = buildWeather({ group, updaters, pool: POOL, poolWater: poolW, rnd, drops: (quality.koi ?? 16) >= 12 ? 700 : 300, mode: q0.has('rain') ? 'rain' : q0.has('dry') ? 'dry' : '' });
   scene.add(group);
   const out = new V3(POOL.x - LIP.x, 0, POOL.z - LIP.z).normalize();
+  // ---------- butterflies over the garden: each flutters round its own patch, two wings beating ----------
+  {
+    const NB = quality.butterflies ?? 24, wing = new THREE.BufferGeometry();
+    wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.012, 0.05, 0, -0.035, 0.055, 0, 0.012, 0, 0, 0.02, 0.034, 0, 0.04], 3)); wing.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4]); wing.computeVertexNormals();
+    const wm = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true }), L = new THREE.InstancedMesh(wing, wm, NB), R = new THREE.InstancedMesh(wing, wm, NB), tints = [0xf2a020, 0x4f8fe8, 0xf4f0dc, 0xe8d23a, 0xd9502a, 0x9bd0f0], col = new THREE.Color(), flies = [];
+    for (let i = 0; i < NB; i++) { let x, z, k = 0; do { const an = rnd() * 6.283, r = 2 + rnd() * 15; x = center.x + Math.cos(an) * r; z = center.z + Math.sin(an) * r; } while (clear(x, z) < 0.2 && ++k < 20);
+      col.set(tints[i % tints.length]); L.setColorAt(i, col); R.setColorAt(i, col); flies.push({ x, z, y: groundH(x, z, false) + 0.5 + rnd() * 1.1, r: 0.6 + rnd() * 1.6, sp: 0.5 + rnd() * 0.6, ph: rnd() * 100, s: 0.8 + rnd() * 0.7 }); }
+    L.frustumCulled = R.frustumCulled = false; group.add(L, R);
+    const o = new THREE.Object3D(), w = new THREE.Object3D(); o.add(w); w.rotation.order = 'ZXY';
+    updaters.push((dt, t) => {
+      for (let i = 0; i < NB; i++) { const f = flies[i], a = t * f.sp + f.ph, b = t * f.sp * 0.63 + f.ph * 1.7;
+        const px = f.x + Math.sin(a) * f.r + Math.sin(b * 2.3) * 0.3, pz = f.z + Math.sin(b) * f.r * 0.8 + Math.cos(a * 1.9) * 0.3, py = f.y + Math.sin(a * 2.7) * 0.18 + Math.abs(Math.sin(t * 9 + f.ph)) * 0.05;
+        const vx = Math.cos(a) * f.r * f.sp, vz = Math.cos(b) * f.r * 0.8 * f.sp * 0.63, beat = Math.sin(t * 22 + f.ph) * 1.0 + 0.25;
+        o.position.set(px, py, pz); o.rotation.y = Math.atan2(vx, vz) + Math.PI / 2; o.scale.setScalar(f.s);
+        w.rotation.z = beat; w.scale.x = 1; o.updateMatrixWorld(true); L.setMatrixAt(i, w.matrixWorld);
+        w.rotation.z = -beat; w.scale.x = -1; o.updateMatrixWorld(true); R.setMatrixAt(i, w.matrixWorld); }
+      L.instanceMatrix.needsUpdate = R.instanceMatrix.needsUpdate = true;
+    });
+  }
+
   // still things of one surface become one mesh (FOURTH & LONG's and RAMEN's way); what moves, is see-through or has its own shader is left
   group.traverse((o) => { if (!o.isMesh) return; const m = o.material; if (Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) o.userData.keep = true; });
   mergeStatic(group);

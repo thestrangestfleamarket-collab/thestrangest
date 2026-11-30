@@ -14,7 +14,7 @@
   #top { position: absolute; top: 14px; left: 16px; padding: 10px 16px; border-radius: 14px; background: rgba(10,14,22,.6); font-size: 15px; line-height: 1.45; }
   #top b { font-size: 19px; }
   #top .dim { opacity: .7; }
-  #toast { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); padding: 12px 26px; border-radius: 999px; background: rgba(10,14,22,.75); font-size: 24px; font-weight: 600; opacity: 0; transition: opacity .35s; white-space: nowrap; }
+  #toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: 44vw; overflow: hidden; text-overflow: ellipsis; padding: 9px 20px; border-radius: 999px; background: rgba(10,14,22,.75); font-size: 18px; font-weight: 600; opacity: 0; transition: opacity .35s; white-space: nowrap; }
   #toast.show { opacity: 1; }
   #steps { position: absolute; top: 150px; left: 16px; padding: 14px 22px; border-radius: 16px; background: rgba(10,14,22,.78); font-size: 17px; line-height: 1.7; text-align: left; }
   #steps b { display: inline-block; width: 26px; height: 26px; line-height: 26px; margin-right: 10px; border-radius: 50%; background: #ffb347; color: #141a24; text-align: center; font-size: 15px; }
@@ -60,7 +60,7 @@
   <button class="big" id="bPlay" type="button">PLAY</button>
   <button class="big alt" id="bVR" type="button" hidden>PLAY IN VR</button>
   <div class="row">Graphics <button class="seg" data-q="low" type="button">Low</button><button class="seg" data-q="medium" type="button">Medium</button><button class="seg" data-q="high" type="button">High</button></div>
-  <div class="how"><b>On a screen</b>: drag to aim, hold PUTT or SPACE for power, let go to putt. Wheel zooms.<br><b>In a headset</b>: swing the putter through the ball. A or X takes you to your ball, B or Y opens the menu, push the stick forward to teleport.</div>
+  <div class="how"><b>On a screen</b>: drag to aim, hold PUTT or SPACE for power, let go to putt. Wheel zooms.<br><b>In a headset</b>: swing the putter through the ball. A or X takes you to your ball; turn your other wrist to your face for the menu (B or Y lifts it off); push the stick forward to teleport; a grip moves any card.</div>
 </div></div>
 <div id="pause" class="sheet off"><div class="card">
   <h2>Paused</h2>

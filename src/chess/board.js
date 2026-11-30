@@ -34,9 +34,9 @@ function paint(map, canvas = document.createElement('canvas')) {
   if (!open) { c.fillStyle = '#211e1c'; c.fillRect(e - 3, e - 3, bw + 6, bh + 6); }
   // the bare ground
   c.save(); c.beginPath(); if (open) c.rect(0, 0, W, H); else c.rect(e, e, bw, bh); c.clip();
-  const under = open && { jungle: ['forest', 'rgba(8,16,6,0.3)'], meadow: ['grass', 'rgba(52,96,26,0.26)'], cavern: ['cave', 'rgba(6,8,12,0.46)'] }[map.look.place];   // the place's own ground, under a paved field and round it
+  const under = open && { jungle: ['forest', 'rgba(8,16,6,0.3)'], meadow: ['grass', 'rgba(52,96,26,0.26)'], cavern: ['cave', 'rgba(6,8,12,0.46)'], halls: ['flag', 'rgba(6,8,12,0.55)'] }[map.look.place];   // the place's own ground, under a paved field and round it
   if (base === 'flag' && under) { spread(c, under[0], 0, 0, W, H); c.fillStyle = under[1]; c.fillRect(0, 0, W, H); }
-  if (base === 'flag') { const G = rnd(19); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { if (under && (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) && tiles[y][x] === '.' && G() < 0.34) continue;   // a paved field in a place is a ruin's floor: stones gone from its edge
+  if (base === 'flag') { const G = rnd(19); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { if (under && (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) && tiles[y][x] === '.' && map.look.place !== 'halls' && G() < 0.34) continue;   // a paved field in a place is a ruin's floor: stones gone from its edge
       const px = e + x * PX + 1.5, py = e + y * PX + 1.5, s = PX - 3, st = PICS.flag;   // flagstones: each tile its own piece of the stone
       if (st) c.drawImage(st, R() * (st.width - 150), R() * (st.height - 150), 150, 150, px, py, s, s); else { c.fillStyle = FLAT.flag; c.fillRect(px, py, s, s); }
       c.fillStyle = `rgba(18,16,15,${0.16 + R() * 0.14})`; c.fillRect(px, py, s, s); } }

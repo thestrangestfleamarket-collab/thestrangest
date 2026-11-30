@@ -12,6 +12,7 @@ import * as audio from './audio.js';
 import * as player from './player.js';
 import * as flight from './flight.js';
 import * as net from './net.js';
+import * as perf from './perf.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -39,7 +40,7 @@ window.__app = app;
 window.__its = SYS.interactables; window.__sys = SYS;
 
 async function boot() {
-  for (const [p, m] of Object.entries({ lighting, cabin, cockpit, world, audio, player, flight, net })) {
+  for (const [p, m] of Object.entries({ lighting, cabin, cockpit, world, audio, player, flight, net, perf })) {
     try { if (m.init) await m.init(app); } catch (e) { console.error('module failed', p, e && e.stack || e); }
   }
   lighting.buildHeightMap();
@@ -63,7 +64,7 @@ async function boot() {
     vrBtn.addEventListener('click', async () => {
       try {
         const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
-        await renderer.xr.setSession(s); overlay.classList.add('off'); emit('gesture');
+        renderer.xr.setFramebufferScaleFactor(+(Q.get('scale') || 0.8)); await renderer.xr.setSession(s); overlay.classList.add('off'); emit('gesture');
         s.addEventListener('end', () => { overlay.classList.remove('off'); camera.position.set(0, 1.62, 0); camera.quaternion.identity(); });
       } catch (e) { vrBtn.textContent = 'Could not start VR here. Open this page directly in the headset browser.'; console.warn(e); }
     });

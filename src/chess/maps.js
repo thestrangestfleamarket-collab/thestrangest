@@ -38,7 +38,7 @@ export const POOLS = {
 // and anything that works at range reaches one tile further at targets below it.
 export const CLIMB = 1, REACH = 1;
 
-// A map's `look.base` is its bare ground ('grass' where not given, 'flag', 'forest' or 'cave'), `grow` how overgrown its stone is `ivy` whether vines hang on what stands there, `shade` how much of the light what stands on it is in, `place` what is round the table (the hall where not given, 'jungle': jungle.js, 'cavern': cavern.js or 'meadow': meadow.js, with `variant` its kind; a table with a place has no board: its ground lies on the place's); `budget` and `team` are a small table's own points and standing line-up.
+// A map's `look.base` is its bare ground ('grass' where not given, 'flag', 'forest' or 'cave'), `grow` how overgrown its stone is `ivy` whether vines hang on what stands there, `shade` how much of the light what stands on it is in, `place` what is round the table (the hall where not given, 'jungle': jungle.js, 'cavern': cavern.js or 'meadow': meadow.js, with `variant` its kind; a table with a place has no board: its ground lies on the place's); `budget` and `team` are a small table's own points and standing line-up; `mode: 'horde'` a stand against waves of the computer's goblins (game.js `wave`).
 export const MAPS = {
   board: {
     name: 'The Green', info: 'Open grass: no ground rules, nine by eleven.',
@@ -68,6 +68,11 @@ export const MAPS = {
     name: 'Blackwater Deep', info: 'A shelf of rock far underground: boulders, crystals that stop the axe, black water to wade on both flanks, fungus for cover.',
     cols: 9, rows: 11, zone: 3, look: { base: 'cave', place: 'cavern', shade: 0.5, foot: { '.': 'stone' } },
     tiles: ['.........', '.........', 'r.......r', '.m.c.c.m.', '..r...r..', 'sss.c.sss', '..r...r..', '.m.c.c.m.', 'r.......r', '.........', '.........'],
+  },
+  halls: {
+    name: 'Hollowdeep', info: 'A stand against the horde in the great under-hall: goblins come in waves from the far end, each larger than the last, and they move as many. Hold as long as you can.',
+    cols: 9, rows: 11, zone: 3, mode: 'horde', look: { base: 'flag', place: 'halls', shade: 0.6, foot: { '.': 'stone' } },
+    tiles: ['.........', '.........', '.........', '..p...p..', '.........', 'x.......x', '.........', '..p...p..', '.........', '.........', '.........'],
   },
   pit: {
     name: 'The Pit', info: 'A small table for a short match: seven by seven, twenty points, a fire pit in the middle.',

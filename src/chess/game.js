@@ -45,6 +45,12 @@ export const TYPES = {
               info: 'Fast and weak. +30% damage for each other wolf of its side beside the target.' },
   ogre:     { name: 'Ogre', group: 'creature', cost: 7, limit: 2, hp: 70, pow: 22, armor: 10, block: 10, move: 2, rec: 1, kind: 'melee', min: 1, max: 1, regen: 4, shove: 1,
               info: 'Big and slow. Heals 4 each of its turns; its blow knocks the target back a tile.' },
+  goblin:   { name: 'Goblin', cost: 2, hp: 16, pow: 9, armor: 0, block: 20, move: 4, rec: 1, kind: 'melee', min: 1, max: 1, pack: 0.15,
+              info: 'Of the horde. Weak alone; +15% damage for each other goblin beside the target.' },
+  gobshot:  { name: 'Goblin Archer', cost: 2, hp: 12, pow: 8, armor: 0, block: 10, move: 3, rec: 2, kind: 'ranged', min: 2, max: 4,
+              info: 'Of the horde. Short bow, range 2-4.' },
+  troll:    { name: 'Deep Troll', cost: 7, hp: 60, pow: 20, armor: 10, block: 10, move: 2, rec: 1, kind: 'melee', min: 1, max: 1, regen: 3, shove: 1,
+              info: 'Of the horde. Slow and huge; mends 3 each of its turns, and its blow knocks the target back a tile.' },
   skeleton: { name: 'Skeleton', cost: 2, hp: 14, pow: 10, armor: 0, block: 20, move: 3, rec: 1, kind: 'melee', min: 1, max: 1, takes: { shot: 0.5 },
               info: 'Raised by the Necromancer. Arrows do half damage to it.' },
   ghost:    { name: 'Ghost', group: 'creature', cost: 5, limit: 2, hp: 18, pow: 10, armor: 0, block: 0, move: 4, rec: 1, kind: 'melee', min: 1, max: 1, school: 'spell', hop: 1, takes: { blade: 0, shot: 0 },
@@ -236,13 +242,29 @@ export function defaultTeam(map, owner) {
   const m = mapOf(map), ox = m.team ? 0 : Math.floor((m.cols - COLS) / 2), oy = m.team ? 0 : m.rows - ROWS;
   return (m.team || LAYOUT).map(([type, lx, ly]) => ({ type, x: owner === 0 ? lx + ox : m.cols - 1 - lx - ox, y: owner === 0 ? ly + oy : m.rows - 1 - ly - oy }));
 }
+// The horde (a map with mode 'horde'): the next wave comes in on the far rows when the last has fallen, each larger and harder than the one before; those of yours still standing get a fifth of their health back.
+export function wave(s, events, rand = Math.random, more = false) {   // more: the same wave again, when a stand has gone quiet
+  const n = more ? s.horde.wave : ++s.horde.wave, m = mapOf(s.map), free = [], list = [];
+  for (let y = 0; y < m.zone; y++) for (let x = 0; x < s.cols; x++) if (!ground(s, x, y).solid && !unitAt(s, x, y)) free.push({ x, y });
+  const [swarm, shot, brute] = m.foes || ['goblin', 'gobshot', 'troll'];   // a map may name its own horde
+  for (let i = 0; i < Math.min(12, 3 + n); i++) list.push(swarm);
+  for (let i = 0; i < Math.min(4, Math.floor(n / 2)); i++) list.push(shot);
+  for (let i = 0; i < Math.min(2, Math.floor(n / 4)); i++) list.push(brute);
+  const up = n > 1 ? { hp: Math.min(20, 2 * (n - 1)), pow: Math.min(8, Math.floor((n - 1) / 2)) } : null, made = [];
+  let id = s.units.reduce((a, u) => Math.max(a, u.id), 200);
+  for (const type of list) { if (!free.length) break; const at = free.splice(Math.floor(rand() * free.length), 1)[0], u = piece(++id, type, 1, at.x, at.y, up && { ...up }); s.units.push(u); made.push(u.id); }
+  if (n > 1 && !more) for (const u of s.units) if (u.owner === 0) { const top = stats(u).hp, amt = Math.min(top - u.hp, Math.ceil(top / 5)); if (amt > 0) { u.hp += amt; events.push({ t: 'heal', id: u.id, amt }); } }
+  events.push({ t: 'wave', n, ids: made, more });
+}
 // A match starts in play with the standing line-ups; with setup, each side first picks and places its own (setTeam), then begin().
 export function newGame(map = 'board', { setup = false, budget } = {}) {
   if (!MAPS[map]) map = 'board';
   budget ??= MAPS[map].budget ?? BUDGET;
   const m = MAPS[map], units = [];
-  for (const owner of [0, 1]) defaultTeam(map, owner).forEach((u, i) => units.push(piece(owner * 100 + i + 1, u.type, owner, u.x, u.y)));
-  return { map, cols: m.cols, rows: m.rows, phase: setup ? 'setup' : 'play', budget, units, turn: 0, turnNo: 1, active: null, passes: 0, winner: null };
+  for (const owner of m.mode === 'horde' ? [0] : [0, 1]) defaultTeam(map, owner).forEach((u, i) => units.push(piece(owner * 100 + i + 1, u.type, owner, u.x, u.y)));
+  const s = { map, cols: m.cols, rows: m.rows, phase: setup ? 'setup' : 'play', budget, units, turn: 0, turnNo: 1, active: null, passes: 0, winner: null };
+  if (m.mode === 'horde') { s.horde = { wave: 0, acts: 0 }; if (!setup) wave(s, []); }
+  return s;
 }
 
 export const inBounds = (s, x, y) => x >= 0 && y >= 0 && x < s.cols && y < s.rows;
@@ -287,6 +309,7 @@ export function placeTeam(s, owner, team) {
 }
 export function begin(s) {
   s.phase = 'play';
+  if (s.horde && !s.horde.wave) wave(s, []);
   s.fielded = [0, 1].map(o => [...new Set(s.units.filter(u => u.owner === o).map(u => u.type))]);
   s.tally = [{}, {}];
 }
@@ -446,6 +469,8 @@ function strike(s, attacker, target, blockable, rand, events) {
 
 function checkWinner(s, events) {
   const alive = [0, 1].map(p => s.units.some(u => u.owner === p));
+  if (s.horde && alive[0]) { if (!alive[1]) wave(s, events); return; }   // against the horde there is no winning, only the next wave
+  if (s.horde) { s.winner = 1; events.push({ t: 'over', winner: 1, waves: s.horde.wave - 1 }); return; }
   if (alive[0] && alive[1]) return;
   s.winner = alive[0] ? 0 : alive[1] ? 1 : -1;
   events.push({ t: 'over', winner: s.winner });
@@ -477,13 +502,16 @@ function endTurn(s, events, skipped) {
   s.quiet = (s.quiet || 0) + 1;
   if (s.winner === null) checkWinner(s, events);
   if (s.winner !== null) return;
-  if (s.quiet >= QUIET) { s.winner = -1; events.push({ t: 'over', winner: -1 }); return; }
-  if (s.winner === null && s.passes >= MAX_PASSES) {
+  if (s.horde && s.quiet >= 24) { s.quiet = 0; wave(s, events, Math.random, true); }   // nobody hurt for a long while: more of the horde come in
+  if (!s.horde && s.quiet >= QUIET) { s.winner = -1; events.push({ t: 'over', winner: -1 }); return; }
+  if (!s.horde && s.winner === null && s.passes >= MAX_PASSES) {
     s.winner = -1;
     events.push({ t: 'over', winner: -1 });
     return;
   }
   s.turn = 1 - p;
+  if (s.horde && p === 1) { const n = s.units.filter(u => u.owner === 1).length, fresh = s.units.some(u => u.owner === 1 && !u.rec && !u.snare);   // the horde moves as many: a piece for every four of them, three at most, before your turn
+    if (++s.horde.acts < Math.min(3, 1 + Math.floor(n / 4)) && fresh) s.turn = 1; else s.horde.acts = 0; }
   s.turnNo++;
   events.push({ t: 'turn', player: s.turn });
   if (s.skip && s.skip[s.turn] > 0) { s.skip[s.turn]--; events.push({ t: 'skip', player: s.turn }); endTurn(s, events, true); }   // a side that lost its leader stands leaderless for a turn

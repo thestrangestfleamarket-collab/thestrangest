@@ -29,10 +29,10 @@ const XR = (() => {
       r.xr.setReferenceSpaceType('local-floor'); r.xr.setFramebufferScaleFactor(+(HASH.xrs || 1)); r.xr.setFoveation(1); s.addEventListener('end', leave);
       return r.xr.setSession(s).then(() => { X.on = true; R.dw = X.W; R.dh = X.H; R.dpr = 2; const hud = document.getElementById('hud'); hud.width = X.W; hud.height = X.H; hud.style.visibility = 'hidden'; document.getElementById('xr').hidden = true; UI.key = '';
         r.toneMapping = THREE.CustomToneMapping; r.getClearColor(_c); r.setClearColor(_c, X.ar ? 0 : 1); SH.uXR.value.x = 1; X.panel.visible = true; G.pad.x = G.pad.z = 0;
-        if (LT.moon.shadow.mapSize.x > 1024) { LT.moon.shadow.mapSize.set(1024, 1024); if (LT.moon.shadow.map) { LT.moon.shadow.map.dispose(); LT.moon.shadow.map = null; } } });
+        XRP.enter(); });
     }).catch(e => { console.warn('headset session', e); if (X.session) { try { X.session.end(); } catch (_) {} } X.session = null; });
   }
-  function leave() { const r = R.renderer; X.on = false; X.ar = false; X.session = null; SH.uXR.value.x = 0; X.panel.visible = false; r.toneMapping = THREE.NoToneMapping; r.getClearColor(_c); r.setClearColor(_c, 1);
+  function leave() { const r = R.renderer; X.on = false; X.ar = false; X.session = null; SH.uXR.value.x = 0; X.panel.visible = false; XRP.leave(); r.toneMapping = THREE.NoToneMapping; r.getClearColor(_c); r.setClearColor(_c, 1);
     document.getElementById('hud').style.visibility = ''; document.getElementById('xr').hidden = false; UI.mx = UI.my = -1; UI.key = ''; G.pad.x = G.pad.z = 0; G.btn = {}; setTimeout(resizeRenderer, 0); }
   X.enter = enter; X.leave = () => { if (X.session) X.session.end(); };
   // where the active controller points: a spot of the board (the mouse) or a spot of the grass
@@ -57,12 +57,15 @@ const XR = (() => {
     // the left stick moves your man the way you face across the table
     _f.set(0, 0, -1).applyQuaternion(hc.quaternion); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize().applyAxisAngle(UP, X.yaw); G.pad.x = _f.x * sy - _f.z * sx; G.pad.z = _f.z * sy + _f.x * sx; G.pad.sprint = sprint; G.btn = b;
     placeRig();
-    _v.copy(X.pos).sub(_head); _v.y = 0; if (_v.lengthSq() < 1e-4) _v.set(0, 0, -1); _v.normalize(); _w.copy(X.pos).addScaledVector(_v, 15 * X.scale + .1); _w.y = X.pos.y + 6 * X.scale + .08 + X.PH / 2;
-    if (X.scale > .7) { _f.set(0, 0, -1).applyQuaternion(hc.quaternion); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize(); _v.copy(_f); _w.copy(_head).addScaledVector(_f, 1.5); _w.y = _head.y + .28; }
-    const p = X.panel; if (!X.panelAt) { X.panelAt = _w.clone(); X.panelYaw = Math.atan2(-_v.x, -_v.z); } else { const k = 1 - Math.exp(-dt * 2.5); X.panelAt.lerp(_w, k); let d = Math.atan2(-_v.x, -_v.z) - X.panelYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); X.panelYaw += d * k; }
-    p.position.copy(X.panelAt); p.rotation.set(0, X.panelYaw, 0); p.updateMatrixWorld(true); aim();
+    // a table or a giant's view: the board held to the far side of the table (Cinderwatch's xrPanelAt); life size, it drifts after where you look
+    if (X.scale <= .7) { if (X.lifeSize) { X.lifeSize = false; X.panelAt = null; } xrPanelAt(X, _head, 15 * X.scale + .1, 6 * X.scale + .08 + X.PH / 2, dt); }
+    else { X.lifeSize = true; _f.set(0, 0, -1).applyQuaternion(hc.quaternion); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize(); _v.copy(_f); _w.copy(_head).addScaledVector(_f, 1.5); _w.y = _head.y + .28;
+      const p = X.panel; if (!X.panelAt) { X.panelAt = _w.clone(); X.panelYaw = Math.atan2(-_v.x, -_v.z); } else { const k = 1 - Math.exp(-dt * 2.5); X.panelAt.lerp(_w, k); let d = Math.atan2(-_v.x, -_v.z) - X.panelYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); X.panelYaw += d * k; }
+      p.position.copy(X.panelAt); p.rotation.set(0, X.panelYaw, 0); p.updateMatrixWorld(true); }
+    aim();
   }
-  function render() { const r = R.renderer; r.info.reset(); scheduleShadows(true); r.toneMappingExposure = R.exposure * R.fade; SH.uXR.value.y = R.exposure * R.fade; if (UI.fresh) { X.tex.needsUpdate = true; UI.fresh = false; } r.render(R.scene, X.cam); }
+  // the board is drawn only when it changes (UI.key) and sent to the GPU at most every few frames (XRP.hud); the lights and shadows are the headset's (XRP)
+  function render() { const r = R.renderer; r.info.reset(); XRP.lights(); XRP.shadows(false); r.toneMappingExposure = R.exposure * R.fade; SH.uXR.value.y = R.exposure * R.fade; if (XRP.hud((UI.over(UI.mx, UI.my) ? 1 : 0) + (G.menu ? 2 : 0), null, X.tex, UI.fresh)) UI.fresh = false; r.render(R.scene, X.cam); }
   X.buzz = (f, ms) => { if (!X.on) return; for (const c of X.ctrl) { const h = c.src && c.src.gamepad && c.src.gamepad.hapticActuators; if (h && h[0] && h[0].pulse) { try { h[0].pulse(clamp(f, 0, 1), ms); } catch (_) {} } } };
   X.init = init; X.update = update; X.render = render; return X;
 })();

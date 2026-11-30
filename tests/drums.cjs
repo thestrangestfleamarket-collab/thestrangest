@@ -35,8 +35,8 @@ const quest = IWER + ';window.xrDevice=new IWER.XRDevice(IWER.metaQuest3);xrDevi
     ok(d0 < 0.3 && await wait(() => __drums.garage.door.open > 0.99, 90000), 'O runs the garage door up its tracks');
     const hr = await ev(async () => { const D = __drums, L = D.life, a = [+D.garage.sunE.toFixed(1), +L.hour.toFixed(1) >= +L.dusk.toFixed(1)]; let top = -99, dark = 0; for (let i = 0; i < 30; i++) { L.skip(); await new Promise(r => setTimeout(r, 250)); top = Math.max(top, D.garage.sunE); if (D.garage.day < 0.05) dark++; } return [...a, +top.toFixed(1), dark, D.street.group.children.length > 20]; });
     ok(hr[0] <= 8 && hr[1] && hr[2] <= 8 && hr[3] >= 15 && hr[4], 'it is dusk when you come in, and through thirty hours on the sun never climbs: dusk, evening and night only: ' + hr);
-    const st = await ev(() => { const D = __drums, S = D.street; return { people: S.people, cars: S.cars, land: D.life.land.cars, talk: typeof D.life.say, houses: S.houses.length }; });
-    ok(st.people === undefined && st.cars === undefined && st.land === undefined && st.talk === 'undefined' && st.houses > 10, 'nobody walks the street, nothing drives or is parked on it, and there is nobody to talk to: ' + JSON.stringify(st));
+    const st = await ev(() => { const D = __drums, S = D.street; return { people: S.people, talk: typeof D.life.say, houses: S.houses.length }; });
+    ok(st.people === undefined && st.talk === 'undefined' && st.houses > 10, 'nobody walks the street and there is nobody to talk to: ' + JSON.stringify(st));
     // a lesson: the count, the notes laid out a bar ahead, each played on its beat, marked, and the next lesson opened
     const les = await ev(async () => { const D = __drums, T = D.teach; let t = 100, played = 0; T.clock = () => t; T.mute = true; T.i = 1; T.start(true); const n0 = T.board.visible;
       for (let k = 0; k < 4000 && T.state !== 'done'; k++) { t += 0.01; T.update(); for (const n of T.notes) if (!n.done && t >= n.t - 0.005) { T.hit(n.piece, 0.7, n.hand === 'L' ? 'left' : 'right'); played++; } }

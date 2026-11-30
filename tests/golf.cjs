@@ -8,6 +8,11 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 (async () => {
   await new Promise(res => srv.listen(0, '127.0.0.1', res)); const FILE = 'http://127.0.0.1:' + srv.address().port + '/' + path.basename(PAGE);
+  // no hole bends tighter than its own half width (its inner wall would cross itself), measured on the same curve holes.js builds
+  { const THREE = await import('three'), { COURSES } = await import(require('url').pathToFileURL(path.resolve('src/golf/courses.js')));
+    for (const h of COURSES[0].holes) { const c = new THREE.CatmullRomCurve3(h.path.map(p => new THREE.Vector3(p[0], 0, p[2])), false, 'catmullrom', 0.5), w = new THREE.CatmullRomCurve3(h.path.map(p => new THREE.Vector3(p[3], 0, 0)), false, 'catmullrom', 0.5); let worst = 1e9; const N = 400;
+      for (let i = 2; i < N - 2; i++) { const a = c.getPointAt((i - 2) / N), b = c.getPointAt(i / N), d = c.getPointAt((i + 2) / N), A = b.distanceTo(d), B = a.distanceTo(d), C = a.distanceTo(b), q = (A + B + C) / 2, R = A * B * C / (4 * Math.sqrt(Math.max(1e-12, q * (q - A) * (q - B) * (q - C)))); worst = Math.min(worst, R - w.getPointAt(i / N).x / 2); }
+      ok(worst > 0.1, h.name + ': its tightest bend clears the inner wall by ' + worst.toFixed(2) + ' m, ' + c.getLength().toFixed(1) + ' m long'); } }
   const b = await chromium.launch({ ...(process.env.PWCHROME ? { executablePath: process.env.PWCHROME } : {}), args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const pg = await b.newPage({ viewport: { width: 960, height: 540 } }), errs = [], miss = [];
   pg.on('pageerror', e => errs.push(e.message.slice(0, 300))); pg.on('requestfailed', r => miss.push(r.url().split('/').pop()));

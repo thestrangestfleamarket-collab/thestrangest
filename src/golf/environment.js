@@ -1,5 +1,6 @@
 // Halcyon Greens' world: a misty dusk vale (Poly Haven sky, scans and textures, CC0), hills to the horizon in thick air, a stream and waterfall, the garden (garden.js), trees
 import * as THREE from 'three';
+import { makeWater } from '../sushi/ripple.js';
 import { mergeStatic } from '../sushi/ctx.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -283,8 +284,12 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   };
   ribbon(upper, waterMat(1.1, 0.5)); ribbon(lower, waterMat(0.45, 0.5));
   const poolMat = waterMat(0.12, 0.35); poolMat.envMapIntensity = 1.3; poolMat.color.set(0x16201f); poolMat.opacity = 0.68;
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(4.0, 48).rotateX(-Math.PI / 2), poolMat);
+  // the plunge pool is live water (RAMEN's, THE MARKET's way): a wave surface the falls, the koi and a ball set moving
+  const poolW = makeWater(4.0, poolMat, { n: 56, speed: 1.2, damp: 0.986 }), pool = poolW.mesh;
   pool.position.copy(POOL).y += 0.01; pool.receiveShadow = true; pool.renderOrder = 2; group.add(pool);
+  { const fo = new V3(POOL.x - LIP.x, 0, POOL.z - LIP.z).normalize(), fx = LIP.x + fo.x * 1.45 - POOL.x, fz = LIP.z + fo.z * 1.45 - POOL.z;
+    updaters.push((dt) => { for (let k = 0; k < 2; k++) poolW.poke(fx + (rnd() - 0.5) * 1.6, fz + (rnd() - 0.5) * 0.7, (rnd() - 0.3) * 0.006, 0.16); poolW.update(dt); }); }
+  const splash = (x, z, a = 0.05) => { const dx = x - POOL.x, dz = z - POOL.z; if (Math.hypot(dx, dz) < 3.9) poolW.poke(dx, dz, a, 0.14); };
 
   // the waterfall: two sheets of falling streaks curving off the lip, white water and spray where it lands
   {
@@ -469,7 +474,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   const glow = glowTex();
   const ridge = (() => { const dir = new V3(SUN.x, 0, SUN.z).normalize().applyAxisAngle(UP, -0.3), p = dir.multiplyScalar(300); let best = p.clone(), by = -1e9;
     for (let i = 0; i < 50; i++) { const q = p.clone().add(new V3((rnd() - 0.5) * 100, 0, (rnd() - 0.5) * 100)); const y = groundH(q.x, q.z, false); if (y > by) { by = y; best = q; } } return best.setY(by - 0.6); })();
-  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge, lamps: quality.lamps ?? 3, koi: quality.koi ?? 16,
+  const garden = buildGarden({ group, groundH, rnd, mats, A, updaters, glow, lower, pool: POOL, ridgeSpot: ridge, lamps: quality.lamps ?? 3, koi: quality.koi ?? 16, splash,
     streamAt: (x, z) => { let bi = 0, bd = 1e9; for (let i = 0; i < lower.length; i++) { const q = lower[i].p, d = (x - q.x) ** 2 + (z - q.z) ** 2; if (d < bd) { bd = d; bi = i; } } const a = lower[Math.max(0, bi - 1)].p, b = lower[Math.min(lower.length - 1, bi + 1)].p, q = lower[bi].p, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, st = nearStream(q.x, q.z); return { d: Math.sqrt(bd), x: q.x, z: q.z, y: q.y, hw: st ? st[2] : 1.2, tx: (b.x - a.x) / l, tz: (b.z - a.z) / l }; } });
 
   // ---------- mist, fireflies ----------
@@ -512,7 +517,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
   mergeStatic(group);
   return {
     group, sun, focus, lightHole() { },
-    terrainH: (x, z) => groundH(x, z), waterAt, waterY: -1000, deer: garden.deer, koi: garden.koi,
+    terrainH: (x, z) => groundH(x, z), waterAt, splash, pool: poolW, waterY: -1000, deer: garden.deer, koi: garden.koi,
     sounds: { falls: LIP.clone().addScaledVector(out, 1.4).setY(POOL.y + 1.5), brook: lower[Math.min(lower.length - 1, 16)].p.clone() },
     update(dt, t, camPos) { uTime.value = t; if (camPos) dome.position.copy(camPos); for (const u of updaters) u(dt, t); },
     dispose() { scene.remove(group); grass.dispose(); tg.dispose(); },

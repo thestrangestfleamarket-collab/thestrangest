@@ -50,6 +50,10 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     ok((await G()).phase === 'play' && await ev(() => { const g = __game; return g.ball.y > g.game.hole.tee.y - 0.3; }), 'the ball stays on hole ' + (n + 1));
     await ev(() => { const g = __game, h = g.game.hole; Object.assign(g.ball, { x: h.cup.x, z: h.cup.z + 0.3, y: h.cup.y + g.ball.r + 0.002, vx: 0, vy: 0, vz: 0, atRest: false, restT: 0 }); });
     await pg.waitForFunction(() => __game.ball.atRest, null, { timeout: 120000 }).catch(() => {}); await ev(() => __game.hit(0, -1, 1)); await pg.waitForFunction(() => __game.ball.holed, null, { timeout: 120000 }).catch(() => {}); ok((await G()).holed, 'hole ' + (n + 1) + ' is holed out'); }
+  { const w = await ev(() => { const e = __game.game.env, W = e.pool, p0 = W.peak; e.splash(14.3, -17.0, 0.05); let n = 0; __game.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aSw) n += o.count; }); return { p0, n, koi: e.koi.length, hid: e.koi.every(k => !k.g.visible) }; }); await pg.waitForTimeout(600);
+    const p1 = await ev(() => __game.game.env.pool.peak);
+    ok(w.p0 > 0 && p1 > w.p0 && p1 > 0.004, 'the plunge pool is live water: the falls keep it moving and a ball makes a wave (' + w.p0.toFixed(4) + ' to ' + p1.toFixed(4) + ' m)');
+    ok(w.n === w.koi && w.hid, 'the koi are THE MARKET\'s own models (' + w.n + ' of ' + w.koi + ')'); }
   { const k0 = await ev(() => __game.game.env.koi.map(k => [k.x, k.z])); await pg.waitForTimeout(8000);
     const k1 = await ev(() => { const e = __game.game.env; return e.koi.map(k => ({ x: k.x, z: k.z, wet: e.waterAt(k.x, k.z) > -100, pool: k.pool })); });
     ok(k1.length >= 8 && k1.every(k => k.wet) && k1.filter((k, i) => Math.hypot(k.x - k0[i][0], k.z - k0[i][1]) > 0.005).length >= k1.length - 1 && k1.some(k => k.pool) && k1.some(k => !k.pool), k1.length + ' koi swim, in the pool and in the stream, and keep to the water'); }

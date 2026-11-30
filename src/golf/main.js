@@ -776,7 +776,7 @@ function physics(dt) {
   // out of bounds
   const wet = game.env.waterAt(ball.x, ball.z), floor = Math.max(game.env.terrainH(ball.x, ball.z), wet);
   if (ball.y - BALL_R < floor || ball.y < h.world.minY - 12) {
-    if (floor === wet) audio.splash(); else audio.knock(2, 'ground');
+    if (floor === wet) { audio.splash(); game.env.splash(ball.x, ball.z); } else audio.knock(2, 'ground');
     game.moving = false;
     resetBall(true, settings.practice ? 'Out of bounds' : 'Out of bounds  +1');
     return;

@@ -5,6 +5,8 @@ import { G, ROOFUP } from './ctx.js';
 // the recordings (tools/sushi-assets.py snd; credits in docs/sushi-sounds.md)
 export const SNDS = ['boil', 'simmer', 'steam', 'rain', 'eaves', 'drip', 'traffic', 'pour', 'drain', 'chop1', 'chop2', 'chop3', 'ceramic1', 'ceramic2', 'metal1', 'metal2', 'clank', 'wood1', 'wood2', 'glass1', 'glass2', 'shatter', 'crash', 'cloth1', 'cloth2', 'coin1', 'coin2', 'plop1', 'plop2', 'ignite', 'knob'];
 // the later ones (tools/sushi-sfx.py: ElevenLabs' sound effects), fetched once the first are in: the rain on the roof and on the pavement, the city's night, a burner's flame, the neon's hum, a car on the wet, footsteps, a stool, the register, chopsticks, a slurp, the counter bell
+// the later sounds: the rain, the city and the cars at once (NOW), a flame when a burner is first lit (FIRE), the customers' and the open cart's when the cart first opens (OPEN), any other at its first use
+const NOW = ['roofrain', 'rainst', 'citynight', 'carwet'], FIRE = ['burner'], OPEN = ['neon', 'bell', 'step1', 'step2', 'step3', 'step4', 'stool', 'register', 'sticks', 'slurp'];
 export const SNDS2 = ['roofrain', 'rainst', 'citynight', 'burner', 'neon', 'carwet', 'step1', 'step2', 'step3', 'step4', 'stool', 'register', 'sticks', 'slurp', 'bell'];
 // how each kind of source carries: the distance at which it is at full level (ref) and how fast it falls after (roll); far is where it stops
 const KIND = { item: { ref: 0.35, roll: 1.4, far: 30 }, pot: { ref: 0.45, roll: 1.3, far: 30 }, voice: { ref: 1, roll: 1.2, far: 40, bus: 'voices' }, radio: { ref: 0.8, roll: 1.1, far: 40, bus: 'music' }, tv: { ref: 0.7, roll: 1.2, far: 40, bus: 'tv' },
@@ -81,7 +83,10 @@ export class GameAudio {
 
   load(base = '/sushi-assets/snd/') {
     return Promise.all(SNDS.map((n) => fetch(base + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => this.ctx.decodeAudioData(ab)).then((bf) => { this.buf[n] = bf; this.loaded++; }).catch(() => { this.missing = (this.missing || 0) + 1; })))
-      .then(() => { this.beds(); return Promise.all(SNDS2.map((n) => fetch(base + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => this.ctx.decodeAudioData(ab)).then((bf) => { this.buf[n] = bf; this.loaded2 = (this.loaded2 || 0) + 1; }).catch(() => { this.missing2 = (this.missing2 || 0) + 1; }))); });
+      .then(() => { this.beds(); return this.want(NOW); });
+  }
+  want(names, base = '/sushi-assets/snd/') { this.asked ||= {};
+    return Promise.all(names.filter((n) => !this.asked[n]).map((n) => { this.asked[n] = 1; return fetch(base + n + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => this.ctx.decodeAudioData(ab)).then((bf) => { this.buf[n] = bf; this.loaded2 = (this.loaded2 || 0) + 1; }).catch(() => { this.missing2 = (this.missing2 || 0) + 1; }); }));
   }
 
   // ---- one chain for every source: gain -> distance -> air (a low-pass that closes with distance, more behind the counter or glass) -> direction; a send to the alley's brick that grows as it goes further
@@ -162,7 +167,8 @@ export class GameAudio {
     if ((name === 'set' || SET[name]) && this.buf.wood1) return this.touch(it || { mat: SET[name] || 'wood', obj: { position: pos } }, pos, 0.35 * k);
     if (name === 'break') name = it && matOf(it) === 'glass' ? 'shatter' : 'crash';
     if (name === 'pour' && this.buf.pour) return this.flow('p' + (pos ? pos.x.toFixed(1) : ''), pos || this.ear(), 0.02);
-    const S = SHOT[name]; if (S && this.buf[S[0][0]]) return this.shot(S[0][(Math.random() * S[0].length) | 0], pos || HOME[name], S[1] * k, S[2] + Math.random() * (S[3] - S[2]));
+    const S = SHOT[name]; if (S && !this.buf[S[0][0]] && SNDS2.includes(S[0][0])) this.want(S[0]);
+    if (S && this.buf[S[0][0]]) return this.shot(S[0][(Math.random() * S[0].length) | 0], pos || HOME[name], S[1] * k, S[2] + Math.random() * (S[3] - S[2]));
     let dest; if (pos) { const e = this.spatial('item', pos.clone()); setTimeout(e.free, 1500); dest = e.input; }   // made here, still from where it happens
     switch (name) {
       case 'patter': break;   // the rain is recorded now
@@ -259,9 +265,11 @@ export class GameAudio {
       let top = 0; for (const q of this.pots) { const k = Math.max(0, Math.min(1, (q.pt.heat - 0.55) / 0.45)) * (q.pt.liqY > 0 ? 1 : 0); q.e.level((q.pt.type ? 0.3 : 0.45) * k * k); if (!q.pt.type) top = k; }
       this.hiss.level(0.05 * top * top);
       // each lit burner's flame under its pot
+      if (!this.buf.burner && this.pots.some((q) => q.pt.on)) this.want(FIRE);
       if (this.buf.burner) for (const q of this.pots) { q.b ||= this.loop('burner', 'pot', new THREE.Vector3(q.pt.x, 0.76, q.pt.z), { rate: 0.94 + Math.random() * 0.12 }); q.b.level(q.pt.on ? 0.13 : 0); }
     }
     // the neon's hum up at the sign while the cart is open, and the city's night under everything, low
+    if (G.cart && G.cart.open && !this.buf.neon) this.want(OPEN);
     if (G.cart && this.buf.neon) { this.neon ||= this.loop('neon', 'sign', new THREE.Vector3(0, 3.9 + ROOFUP, -0.3)); this.neon.level(G.cart.open ? 0.22 : 0); }
     if (this.buf.citynight && !this.city) { const s = c.createBufferSource(), g = (this.city = c.createGain()); s.buffer = this.buf.citynight; s.loop = true; s.loopStart = 0.05; s.loopEnd = s.buffer.duration - 0.05; g.gain.value = 0.16; s.connect(g); g.connect(this.bus('street', true)); s.start(); }
     // a car going by the street's end: its tyres on the wet

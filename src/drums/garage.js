@@ -223,7 +223,7 @@ export function buildGarage(scene, low) {
   for (let i = 0; i < 10; i++) tape(0.105, 0.19, 0.027, tx, 0.055 + 0.095, tz - 0.1 - i * 0.03, i * 3);
   // the bookcase on the back wall: more tapes, games in their boxes, a ball, a plant
   model('wooden_bookshelf_worn', 1.75, 0, z1 - 0.3, Math.PI, { h: 2.0 }, group);
-  for (const [y, n0] of [[0.52, 0], [0.97, 5], [1.42, 9]]) for (let i = 0; i < 26; i++) { if ((i * 7 + n0) % 9 === 0) continue; tape(0.027, 0.19, 0.105, 1.2 + i * 0.041, y + 0.095, z1 - 0.3, i + n0); }
+  for (const [y, n0] of [[0.52, 0], [1.42, 9]]) for (let i = 0; i < 26; i++) { if ((i * 7 + n0) % 9 === 0) continue; tape(0.027, 0.19, 0.105, 1.2 + i * 0.041, y + 0.095, z1 - 0.3, i + n0); }
   model('american_football', 1.75, 1.88, z1 - 0.3, 0.4, { h: 0.16, shadow: false }, group);
   model('potted_plant_04', 2.1, 1.88, z1 - 0.3, 1, { h: 0.27, shadow: false }, group);
   const tm = new THREE.Mesh(mergeGeometries(tapes), tapeM); tm.receiveShadow = true; group.add(tm);

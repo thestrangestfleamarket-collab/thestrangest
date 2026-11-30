@@ -3,7 +3,7 @@ let _last = 0, _acc = 0, _frames = 0, _slow = 0, _fast = 0;
 function frame(now) {
   if (!XR.on && now - _last < 10.5) return; const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
   gameStep(rdt); R.fade = Math.min(1, R.fade + rdt * 1.6); applyCamera();
-  if (XR.on) { XR.update(rdt); UI.draw(); XR.render(); return; }
+  if (XR.on) { XRP.budget(raw); XR.update(rdt); UI.draw(); XR.render(); return; }
   renderFrame(); UI.draw();
   // the small frame it draws is made smaller still when frames run late, as CINDERWATCH does
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; } _acc += raw; _frames++;

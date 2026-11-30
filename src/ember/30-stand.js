@@ -1,13 +1,13 @@
 // EMBERFALL: a stand: SKIRMISH TABLE's rules (the global SK) played on the field, every action shown by Cinderwatch's bodies, sparks and sounds, the horde's turn planned in the page
 const EM = {
   s: null, grid: null, ents: new Map(), sel: null, moves: [], acts: [], hover: null, busy: 0, q: [], floats: [], fires: new Map(), shots: [],
-  plan: null, auto: !!HASH.auto, haste: !!HASH.haste, over: null, turn: 0, wave: 1, rand: Math.random, zoom: 1.3, lines: null, fill: null, stands: 0, best: 0,
+  plan: null, auto: !!HASH.auto, haste: !!HASH.haste, over: null, turn: 0, wave: 1, rand: Math.random, zoom: 1.3, lines: null, fill: null, stands: 0, best: 0, level: 0,
 };
-const _ec = { c: 0, r: 0 }, _ep = { x: 0, z: 0 }, _eq = { x: 0, z: 0 };
+const _ec = { c: 0, r: 0 }, _ep = { x: 0, z: 0 }, _eq = { x: 0, z: 0 }, _em = new THREE.Matrix4(), _ek = new THREE.Color();
 
 function emLater(t, fn) { const q = EM.q; let i = q.length; while (i > 0 && q[i - 1].t > t) i--; q.splice(i, 0, { t, fn }); }
 function emFloat(ent, text, col) { const e = ent.e; EM.floats.push({ x: e.x, y: e.y + (ent.look.mon ? e.def.top * e.scale / e.def.scale : 1.5 * e.scale) + .3, z: e.z, text, col, t0: G.t }); }
-function emIce(x, z) { const g = EM.grid, q = emCell(g, x, z, _ec); return g.wl[clamp(Math.round(q.r), 0, GR - 1) * GC + clamp(Math.round(q.c), 0, GC - 1)]; }
+function emBestKey() { return 'emberfall.best.' + EM_LEVELS[EM.level].id; }
 
 function emSpawn(u, pop) {
   const g = EM.grid, p = emPos(g, u.x, u.y), look = emLookOf(u.type), d = SK.G.DIRS[u.facing];
@@ -159,7 +159,7 @@ function emSync() {
 function emOver() {
   const s = EM.s; if (!s || EM.over) return;
   EM.over = { wave: s.horde.wave, held: s.horde.wave - 1 }; EM.sel = null; emMarks();
-  if (EM.over.wave > EM.best) { EM.best = EM.over.wave; try { localStorage.setItem('emberfall.best', '' + EM.best); } catch (e) {} }
+  if (EM.over.wave > EM.best) { EM.best = EM.over.wave; try { localStorage.setItem(emBestKey(), '' + EM.best); } catch (e) {} }
   if (!EM.haste) { sfx('beaconOut', CAM.x, CAM.z, 1.1); FX.shake = .6; }
 }
 
@@ -210,24 +210,35 @@ function emThink() {
   if (!EM.haste) EM.busy = Math.max(EM.busy, G.t + .6);
 }
 
-function emDropOverlay() { for (const k of ['lines', 'fill']) { const m = EM[k]; if (m) { R.scene.remove(m); m.geometry.dispose(); m.material.dispose(); EM[k] = null; } } }
+function emDropOverlay() { for (const k of ['lines', 'under', 'fill', 'rings']) { const m = EM[k]; if (m) { R.scene.remove(m); m.geometry.dispose(); m.material.dispose(); EM[k] = null; } } }
 function emOverlay(g) {
   emDropOverlay();
-  const B = G.B, TR = SK.G.TERRAIN, P = [], idx = [], open = (c, r) => c >= 0 && r >= 0 && c < GC && r < GR && !TR[g.tiles[r][c]].solid, bright = B.bio.key === 'frost';
-  const strip = (c0, r0, c1, r1) => {
-    const n = 4, w = bright ? .05 : .04; emPos(g, c0, r0, _ep); emPos(g, c1, r1, _eq); const dx = _eq.x - _ep.x, dz = _eq.z - _ep.z, l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, b = P.length / 3;
-    for (let k = 0; k <= n; k++) { const x = _ep.x + dx * k / n, z = _ep.z + dz * k / n, y = emSurf(B, x, z) + .07; P.push(x - nx, y, z - nz, x + nx, y, z + nz); }
+  const B = G.B, TR = SK.G.TERRAIN, P = [], P2 = [], idx = [], open = (c, r) => c >= 0 && r >= 0 && c < GC && r < GR && !TR[g.tiles[r][c]].solid, bright = B.bio.key === 'frost';
+  const same = (c, r, c2, r2) => open(c2, r2) && g.high[r][c] === g.high[r2][c2], top = (x, z) => Math.max(B.surfAt(x - .07, z - .07), B.surfAt(x + .07, z - .07), B.surfAt(x - .07, z + .07), B.surfAt(x + .07, z + .07));
+  // a line between two tiles of one level lies on their edge; where the land steps or stops, each open tile keeps its own line at its lip
+  const strip = (c0, r0, c1, r1, lip) => {
+    const n = 8, w = bright ? .05 : .042; emPos(g, c0, r0, _ep); emPos(g, c1, r1, _eq); const dx = _eq.x - _ep.x, dz = _eq.z - _ep.z, l = Math.hypot(dx, dz), nx = -dz / l * w, nz = dx / l * w, b = P.length / 3;
+    for (let k = 0; k <= n; k++) { const x = _ep.x + dx * k / n, z = _ep.z + dz * k / n, y = (lip ? B.surfAt(x, z) : top(x, z)) + .06; P.push(x - nx, y, z - nz, x + nx, y, z + nz); P2.push(x - nx * 2.6, y - .012, z - nz * 2.6, x + nx * 2.6, y - .012, z + nz * 2.6); }
     for (let k = 0; k < n; k++) { const a = b + k * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
   };
-  for (let r = 0; r <= GR; r++) for (let c = 0; c < GC; c++) if (open(c, r - 1) || open(c, r)) strip(c - .5, r - .5, c + .5, r - .5);
-  for (let c = 0; c <= GC; c++) for (let r = 0; r < GR; r++) if (open(c - 1, r) || open(c, r)) strip(c - .5, r - .5, c - .5, r + .5);
+  const L = .43;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+    if (!open(c, r)) continue;
+    const N = same(c, r, c, r - 1), S = same(c, r, c, r + 1), W = same(c, r, c - 1, r), E = same(c, r, c + 1, r);
+    if (S) strip(c - (W && same(c, r + 1, c - 1, r + 1) ? .5 : L), r + .5, c + (E && same(c, r + 1, c + 1, r + 1) ? .5 : L), r + .5); else strip(c - (W ? .5 : L), r + L, c + (E ? .5 : L), r + L, true);
+    if (E) strip(c + .5, r - (N && same(c + 1, r, c + 1, r - 1) ? .5 : L), c + .5, r + (S && same(c + 1, r, c + 1, r + 1) ? .5 : L)); else strip(c + L, r - (N ? .5 : L), c + L, r + (S ? .5 : L), true);
+    if (!N) strip(c - (W ? .5 : L), r - L, c + (E ? .5 : L), r - L, true);
+    if (!W) strip(c - L, r - (N ? .5 : L), c - L, r + (S ? .5 : L), true);
+  }
   const mk = (pos, ind, mat) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(ind); const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 6; R.scene.add(m); return m; };
   const off = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide };
-  EM.lines = mk(P, idx, new THREE.MeshBasicMaterial(Object.assign({ color: bright ? 0x080a12 : 0xe8d8a8, opacity: bright ? .62 : .3 }, off)));
+  if (!bright) { EM.under = mk(P2, idx, new THREE.MeshBasicMaterial(Object.assign({ color: 0x05060a, opacity: .3 }, off))); EM.under.renderOrder = 5; }
+  EM.lines = mk(P, idx, new THREE.MeshBasicMaterial(Object.assign({ color: bright ? 0x080a12 : 0xf0e2b4, opacity: bright ? .6 : .5 }, off)));
+  { const geo = new THREE.RingGeometry(.47, .62, 28); geo.rotateX(-HPI); const m = EM.rings = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(Object.assign({ opacity: .9 }, off)), 80); m.frustumCulled = false; m.renderOrder = 7; m.count = 0; R.scene.add(m); }
   const Q = [], qi = [], M = 3, h = .44;
   for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
     const b = Q.length / 3;
-    for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) { emPos(g, c - h + 2 * h * i / M, r - h + 2 * h * j / M, _ep); Q.push(_ep.x, emSurf(B, _ep.x, _ep.z) + .06, _ep.z); }
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) { emPos(g, c - h + 2 * h * i / M, r - h + 2 * h * j / M, _ep); Q.push(_ep.x, B.surfAt(_ep.x, _ep.z) + .05, _ep.z); }
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const a = b + j * (M + 1) + i; qi.push(a, a + 1, a + M + 2, a, a + M + 2, a + M + 1); }
   }
   EM.fill = mk(Q, qi, new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true }, off)));
@@ -239,7 +250,7 @@ function emPaint() {
   const set = (c, r, R0, G0, B0, A0) => { const o = (r * GC + c) * n * 4; for (let k = 0; k < n; k++) { a[o + k * 4] = R0; a[o + k * 4 + 1] = G0; a[o + k * 4 + 2] = B0; a[o + k * 4 + 3] = A0; } };
   a.fill(0);
   if (s && !EM.over) {
-    const u = EM.sel != null ? SK.G.unitById(s, EM.sel) : null, h = EM.hover, br = G.B.bio.key === 'frost';
+    const u = EM.sel != null ? SK.G.unitById(s, EM.sel) : null, h = EM.hover, br = G.B.bio.key === 'frost' || G.B.bio.key === 'dunes';
     for (const p of EM.moves) if (br) set(p.x, p.y, 0, .14, .75, .52 * pulse); else set(p.x, p.y, .12, .45, 1, .4 * pulse);
     for (const p of EM.acts) { const v = SK.G.unitAt(s, p.x, p.y), friend = v && u && v.owner === u.owner && SK.G.stats(u).kind === 'heal'; if (friend) set(p.x, p.y, br ? 0 : .15, br ? .45 : .9, br ? .05 : .25, .55 * pulse); else set(p.x, p.y, br ? .85 : 1.3, br ? 0 : .1, br ? 0 : .05, .6 * pulse); }
     if (u) set(u.x, u.y, 1.2, .8, .15, .5);
@@ -249,10 +260,10 @@ function emPaint() {
 }
 
 function emBegin() {
-  const B = G.B, GM = SK.G, g = EM.grid = emSite(B), br = EM_BRUTE[B.bio.key] || EM_BRUTE.ashen;
+  const B = G.B, GM = SK.G, lv = B.level, g = EM.grid = B.grid, br = EM_BRUTE[B.bio.key] || EM_BRUTE.ashen;
   EM_LOOK.cwbrute.mon = br[0]; EM_LOOK.cwbrute.scale = br[1]; GM.TYPES.cwbrute.name = MON[br[0]].name;
   { const sw = EM_SWARM[B.bio.key] || EM_SWARM.ashen; EM_LOOK.cwskel.mon = sw[0]; EM_LOOK.cwskel.scale = sw[1]; GM.TYPES.cwskel.name = sw[2]; GM.TYPES.cwskel.info = 'Of the horde. Weak alone; +15% damage for each other of its kind beside the target.'; }
-  GM.MAPS.ember = { name: B.bio.name, info: 'A stand against the horde on a land that is new each time.', cols: GC, rows: GR, zone: 3, mode: 'horde', foes: EM_FOES, tiles: g.tiles };
+  GM.MAPS.ember = { name: lv.name, info: lv.line, cols: GC, rows: GR, zone: 3, mode: 'horde', foes: EM_FOES, tiles: g.tiles, high: g.high };
   const s = GM.newGame('ember', { setup: true }), free = [], team = [], want = GM.defaultTeam('ember', 0), open = m => free.findIndex(f => f.x === m.x && f.y === m.y);
   for (let y = GR - 3; y < GR; y++) for (let x = 0; x < GC; x++) if (!GM.ground(s, x, y).solid) free.push({ x, y });
   const rest = []; for (const m of want) { const i = open(m); if (i >= 0) { free.splice(i, 1); team.push(m); } else rest.push(m); }
@@ -263,28 +274,33 @@ function emBegin() {
   EM.ents.clear(); EM.s = s; EM.sel = null; EM.boon = null; EM.over = null; EM.turn = 0; EM.wave = s.horde.wave; EM.plan = null; EM.q.length = 0; EM.floats.length = 0; EM.shots.length = 0; EM.busy = G.t + (EM.haste ? 0 : .8); EM.stands++;
   for (const u of s.units) emSpawn(u, false);
   emOverlay(g); emMarks();
-  if (EM.stands > 1 && !EM.haste) { UI.banner('Wave 1', 2.4, false); sfx('horn', CAM.x, CAM.z, 1); }
+  EM.best = 0; try { EM.best = +localStorage.getItem(emBestKey()) || 0; } catch (e) {}
+  UI.titleT = 0; if (EM.stands > 1 && !EM.haste) sfx('horn', CAM.x, CAM.z, 1);
 }
 function emAgain() {
   if (G.phase !== 'play' || !EM.s) return false;
   for (const ent of [...EM.ents.values()]) if (!ent.look.mon) emKill(ent, 0, 0);
   for (const f of EM.fires.values()) removeFlame(f);
+  for (const l of G.B.lamps) l.alive = false;
   EM.fires.clear(); EM.ents.clear(); EM.s = null; EM.grid = null; EM.over = null; EM.sel = null; EM.hover = null; EM.moves = []; EM.acts = []; EM.q.length = 0; EM.floats.length = 0; EM.shots.length = 0; EM.plan = null;
+  EM.level = (EM.level + 1) % EM_LEVELS.length;
   emDropOverlay(); setPhase('crumble'); return true;
 }
 
 function emTick(dt) {
   const s = EM.s, g = EM.grid, B = G.B; if (!s || !g) return;
   while (EM.q.length && EM.q[0].t <= G.t) EM.q.shift().fn();
+  let nr = 0;
   for (const ent of EM.ents.values()) {
     const e = ent.e, u = SK.G.unitById(s, ent.id);
     if (ent.path.length) {
       const w = ent.path[0], dx = w.x - e.x, dz = w.z - e.z, dl = Math.hypot(dx, dz), st = Math.min(dl, ent.look.speed * dt);
       if (dl > .02) { e.x += dx / dl * st; e.z += dz / dl * st; e.ph += st * 6.2 / e.scale; ent.yawT = Math.atan2(dx, dz); }
-      if (dl - st < .03) { ent.path.shift(); if (g.tiles[clamp(Math.round(emCell(g, e.x, e.z, _ec).r), 0, GR - 1)][clamp(Math.round(_ec.c), 0, GC - 1)] === 's') { sfx('splash', e.x, e.z, .5, rnd()); for (let i = 0; i < 5; i++) fxPart(e.x + rr(-.2, .2), e.y + .35, e.z + rr(-.2, .2), rr(-1, 1), rr(1.5, 3), rr(-1, 1), rr(.3, .5), .05, .5, .7, 1, { grav: 9 }); } }
+      if (dl - st < .03) { ent.path.shift(); if (!EM.haste && g.tiles[clamp(Math.round(emCell(g, e.x, e.z, _ec).r), 0, GR - 1)][clamp(Math.round(_ec.c), 0, GC - 1)] === 's') { sfx('splash', e.x, e.z, .5, rnd()); for (let i = 0; i < 5; i++) fxPart(e.x + rr(-.2, .2), e.y + .35, e.z + rr(-.2, .2), rr(-1, 1), rr(1.5, 3), rr(-1, 1), rr(.3, .5), .05, .5, .7, 1, { grav: 9 }); } }
       e.mv = damp(e.mv, 1, 12, dt);
     } else e.mv = damp(e.mv, 0, 10, dt);
-    e.y = Math.max(emGround(B, e.x, e.z), emIce(e.x, e.z));
+    e.y = B.floorAt(e.x, e.z);
+    if (EM.rings && nr < 80) { const k = u && u.rec > 0 ? .4 : 1; _em.makeTranslation(e.x, B.surfAt(e.x, e.z) + .08, e.z); EM.rings.setMatrixAt(nr, _em); EM.rings.setColorAt(nr++, ent.owner === 0 ? _ek.setRGB(.16 * k, .5 * k, 1.5 * k) : _ek.setRGB(1.7 * k, .2 * k, .06 * k)); }
     e.yaw = angDamp(e.yaw, ent.yawT, 12, dt);
     if (e.atk >= 0) { e.atk += dt / .58; if (e.atk >= 1) e.atk = -1; }
     e.flash = Math.max(0, e.flash - dt * 7); e.flinch = Math.max(0, e.flinch - dt * 4.5);
@@ -296,6 +312,7 @@ function emTick(dt) {
     if (ent.look.orb) { const o = ent.look.orb, h = RIGOUT.handR, t = RIGOUT.tip, k = 1.05 / .6; FX.add.push(h.x + (t.x - h.x) * k, h.y + (t.y - h.y) * k, h.z + (t.z - h.z) * k, .5, .5, 0, 0, o[0] * .3, o[1] * .3, o[2] * .3, .35 + .65 * e.cast, 2, 0, 0, 0); }
     G.hbars.push({ x: e.x, y: e.y + 1.55 * e.scale, z: e.z, f: sat(ent.hp / ent.maxHp), boss: false, man: true });
   }
+  if (EM.rings) { EM.rings.count = nr; EM.rings.instanceMatrix.needsUpdate = true; if (EM.rings.instanceColor) EM.rings.instanceColor.needsUpdate = true; }
   for (let i = EM.shots.length - 1; i >= 0; i--) {
     const h = EM.shots[i]; h.t += dt; const k = Math.min(1, h.t / h.dur), arc = h.kind === 'arrow' ? .9 : .4, x = lerp(h.ax, h.bx, k), y = lerp(h.ay, h.by, k) + Math.sin(k * PI) * arc, z = lerp(h.az, h.bz, k);
     if (h.kind === 'arrow') KIT.arrow.put(arrowMatrix(x, y, z, h.bx - h.ax, h.by - h.ay + Math.cos(k * PI) * PI * arc, h.bz - h.az), 0, null);

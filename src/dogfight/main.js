@@ -1,4 +1,4 @@
-// SPACE ACES' page: the headset (passthrough or space all round) or a screen, the whole fight a field in front of you, your ship going wherever your right hand (or the mouse) puts it, its weapons and shield, and the room everyone at /dogfight shares
+// SPACE ACES' page: the headset (passthrough or space all round) or a screen, the whole fight a field in front of you, your ship flown by the thumbsticks (or the mouse) and pointed by your right hand, its weapons and shield, and the room everyone at /dogfight shares
 import * as THREE from 'three';
 import { Fight, CLASS, NAMES, WEAPONS, look, rot } from './sim.js';
 import { View, TEAM } from './view.js';
@@ -10,7 +10,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); rend
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 40000), view = new View(scene), W = view.W, snd = new Sound(), BACK = new THREE.Color(0x020309); scene.background = BACK;
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 let sim = new Fight({ seed: +(qs.get('seed') || (Date.now() % 1e6)) });
-const TS = 0.9 / 840, GAIN = 1.6, G = { xr: false, ar: false, started: false, cls: NAMES.includes(qs.get('ship')) ? qs.get('ship') : 'fighter', tpos: new THREE.Vector3(0, 1.15, -0.75), tyaw: 0, tscale: TS, el: 0.55, w: 0, home: null, placed: false, mouse: null, down: false, wheel: 0, depth: 0, t: 0, say: '', sayT: 0 };   // the whole arena is 0.9 m across
+const TS = 0.9 / 840, LEAD = 150, G = { xr: false, ar: false, started: false, cls: NAMES.includes(qs.get('ship')) ? qs.get('ship') : 'fighter', tpos: new THREE.Vector3(0, 1.15, -0.75), tyaw: 0, tscale: TS, el: 0.55, w: 0, placed: false, mouse: null, down: false, wheel: 0, depth: 0, t: 0, say: '', sayT: 0 };   // the whole arena is 0.9 m across
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), ZP = new THREE.Vector3(0, 0, 1);
 const say = (t, s = 3) => { G.say = t; G.sayT = s; };
 
@@ -38,12 +38,12 @@ addEventListener('keydown', e => { if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 
 function readInput(dt) {
   const b = {}, L = hand('left'), R = hand('right'), k = (c) => keys.has(c) || tapped.has(c); I.goal = I.aim = null;
   if (G.xr) {
-    // the right hand flies the ship: where it moves from its rest, larger, the ship goes; the way it points, the nose points
-    if (R) { const g = R.src.gamepad, sx = g.axes[2] || 0; b.fire = g.buttons[0]?.pressed; b.wnext = g.buttons[4]?.pressed || sx > 0.7; b.wprev = g.buttons[5]?.pressed || sx < -0.7; b.center = g.buttons[3]?.pressed;
-      R.c.getWorldPosition(v1); R.c.getWorldQuaternion(q1); if (!G.home) G.home = v1.clone();
-      v2.subVectors(v1, G.home).multiplyScalar(GAIN).add(G.tpos); W.worldToLocal(v2); I.goal = [v2.x, v2.y, v2.z];
-      q2.setFromAxisAngle(UP, -G.tyaw).multiply(q1).multiply(FLIP); I.aim = [q2.x, q2.y, q2.z, q2.w]; }
-    if (L) { const g = L.src.gamepad, sx = g.axes[2] || 0; b.boost = g.buttons[0]?.pressed; b.lgrip = g.buttons[1]?.pressed; b.next = g.buttons[5]?.pressed; b.wnext = b.wnext || sx > 0.7; b.wprev = b.wprev || sx < -0.7; } }
+    // the thumbsticks fly the ship: the left one across the field the way you face (forward, back, left, right), the right one up and down; the controller only points the nose
+    const dz = v => Math.abs(v) > 0.15 ? (v - Math.sign(v) * 0.15) / 0.85 : 0, la = L ? L.src.gamepad.axes : [], ra = R ? R.src.gamepad.axes : [], mx = dz(la[2] || 0), mf = -dz(la[3] || 0), my = -dz(ra[3] || 0), me = mine();
+    if (R) { const g = R.src.gamepad; b.fire = g.buttons[0]?.pressed; b.wnext = g.buttons[4]?.pressed; b.wprev = g.buttons[5]?.pressed; R.c.getWorldQuaternion(q1); q2.setFromAxisAngle(UP, -G.tyaw).multiply(q1).multiply(FLIP); I.aim = [q2.x, q2.y, q2.z, q2.w]; }
+    if (L) { const g = L.src.gamepad; b.boost = g.buttons[0]?.pressed; b.lgrip = g.buttons[1]?.pressed; b.next = g.buttons[5]?.pressed; }
+    if (me && me.alive && (L || R)) { renderer.xr.getCamera().getWorldDirection(v3); v3.y = 0; if (v3.lengthSq() < 1e-4) v3.set(0, 0, -1); v3.normalize();
+      v2.set(-v3.z * mx + v3.x * mf, my, v3.x * mx + v3.z * mf).applyAxisAngle(UP, -G.tyaw); I.goal = [me.p[0] + v2.x * LEAD, me.p[1] + v2.y * LEAD, me.p[2] + v2.z * LEAD]; } }
   else {
     // the mouse flies the ship across the field as you see it; W and S take it nearer and farther; it faces where it is going
     b.fire = k('Space') || G.down; b.boost = k('ShiftLeft') || k('ShiftRight'); b.next = k('KeyC'); b.wnext = k('KeyE') || G.wheel > 0; b.wprev = k('KeyQ') || G.wheel < 0; G.wheel = 0;
@@ -53,7 +53,7 @@ function readInput(dt) {
   if (virt.goal) I.goal = virt.goal.slice(); if (virt.aim) I.aim = look(virt.aim); for (const n in virt.hold || {}) if (virt.hold[n]) b[n] = true; for (const n of virt.tap || []) b[n] = true; virt.tap = null;
   I.p = {}; for (const n in b) if (b[n] && !I.b[n]) I.p[n] = true; I.b = b;
   // the left grip carries the field
-  if (G.xr) { const L2 = hand('left'); if (L2) { L2.c.getWorldPosition(L2.now); if (b.lgrip) { v2.subVectors(L2.now, L2.last); G.tpos.add(v2); if (G.home) G.home.add(v2); } L2.last.copy(L2.now); } }
+  if (G.xr) { const L2 = hand('left'); if (L2) { L2.c.getWorldPosition(L2.now); if (b.lgrip) { v2.subVectors(L2.now, L2.last); G.tpos.add(v2); } L2.last.copy(L2.now); } }
 }
 function pick(w) { if (w === G.w) return; G.w = w; say(WEAPONS[w].name, 1.6); snd.play('ui_click', 0.5); }
 // the whole fight at one size, the same all the time
@@ -74,7 +74,6 @@ function controls() {
   const me = mine(), P = I.p;
   if (P.next) { G.cls = NAMES[(NAMES.indexOf(G.cls) + 1) % 3]; if (me && VS.host) me.next = G.cls; say('NEXT SHIP: ' + CLASS[G.cls].name, 2.5); snd.play('ui_click', 0.5); }
   if (P.wnext || P.wprev) pick((G.w + (P.wnext ? 1 : WEAPONS.length - 1)) % WEAPONS.length);
-  if (P.center) { G.home = null; say('CENTRED', 1); }
   if (!me) return; if (VS.host) me.next = G.cls; const N = me.in; N.goal = I.goal || (me.alive ? (N.goal || me.p.slice()) : null); N.aim = I.aim; N.w = G.w; N.assist = G.xr ? 0.975 : 0.93; N.fire = !!I.b.fire && me.alive; N.boost = !!I.b.boost;
   if (!VS.host && N.fire && me.alive && me.cool <= 0 && sim.over < 0) { sim.shoot(me); snd.play(WEAPONS[G.w].snd, 0.3); }   // a follower sees and hears its own shot at once; the fight's judge fires the one that counts
 }
@@ -95,7 +94,7 @@ let acc = 0, last = 0;
 function advance(dt) { if (!VS.host) { sim.drift(dt, VS.slot); events(); return; } acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { sim.step(1 / 60); acc -= 1 / 60; events(); } if (n > 5) acc = 0; }
 function frame(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms; G.t += dt; if (!G.started) { place(); renderer.render(scene, camera); return; }
-  if (G.xr && !G.placed) { const c = renderer.xr.getCamera(); c.getWorldPosition(v1); c.getWorldDirection(v2); v2.y = 0; if (v2.lengthSq() > 1e-4) { v2.normalize(); G.tpos.set(v1.x + v2.x * 0.72, v1.y - 0.32, v1.z + v2.z * 0.72); G.tyaw = Math.atan2(-v2.x, -v2.z); G.placed = true; G.home = null; } }   // the field set down in front of you, at chest height
+  if (G.xr && !G.placed) { const c = renderer.xr.getCamera(); c.getWorldPosition(v1); c.getWorldDirection(v2); v2.y = 0; if (v2.lengthSq() > 1e-4) { v2.normalize(); G.tpos.set(v1.x + v2.x * 0.72, v1.y - 0.32, v1.z + v2.z * 0.72); G.tyaw = Math.atan2(-v2.x, -v2.z); G.placed = true; } }   // the field set down in front of you, at chest height
   readInput(dt); controls(); advance(dt); versus(dt); place();
   const me = mine(), c = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; c.getWorldPosition(v3); if (G.sayT > 0) G.sayT -= dt;
   const line = G.sayT > 0 ? G.say : !me ? 'JOINING THE FIGHT...' : !me.alive ? 'BACK IN ' + Math.max(1, Math.ceil(me.dead)) + ' · NEXT SHIP: ' + CLASS[G.cls].name : '';
@@ -112,7 +111,7 @@ async function enter() {
   G.xr = true; G.ar = kind === 'immersive-ar'; scene.background = null; renderer.setClearColor(0, 0); renderer.xr.setFoveation(1); await renderer.xr.setSession(session); begin();
   session.addEventListener('end', () => { G.xr = false; G.ar = false; G.started = false; G.placed = false; G.tpos.set(0, 1.15, -0.75); G.tyaw = 0; scene.background = BACK; place(); $('lobby').classList.remove('hidden'); });
 }
-function begin() { G.started = true; $('lobby').classList.add('hidden'); $('hint').hidden = G.xr; const me = mine(); if (me && VS.host) { me.next = G.cls; if (me.cls !== G.cls) sim.spawn(me); } G.home = null; if (!G.xr) G.mouse = new THREE.Vector2(0, 0); place(); say(G.xr ? 'YOUR SHIP FOLLOWS YOUR RIGHT HAND · TRIGGER FIRES · A B CHANGE WEAPON' : 'THE MOUSE FLIES YOUR SHIP · CLICK FIRES · WHEEL CHANGES WEAPON', 7); }
+function begin() { G.started = true; $('lobby').classList.add('hidden'); $('hint').hidden = G.xr; const me = mine(); if (me && VS.host) { me.next = G.cls; if (me.cls !== G.cls) sim.spawn(me); } if (!G.xr) G.mouse = new THREE.Vector2(0, 0); place(); say(G.xr ? 'STICKS FLY · RIGHT HAND POINTS · TRIGGER FIRES · A B CHANGE WEAPON' : 'THE MOUSE FLIES YOUR SHIP · CLICK FIRES · WHEEL CHANGES WEAPON', 7); }
 for (const b of document.querySelectorAll('[data-ship]')) b.onclick = () => { G.cls = b.dataset.ship; for (const o of document.querySelectorAll('[data-ship]')) o.setAttribute('aria-pressed', String(o === b)); $('about').textContent = CLASS[G.cls].say; };
 place(); renderer.setAnimationLoop(frame);
 view.load(k => { $('status').textContent = 'Loading the ships... ' + Math.round(k * 100) + '%'; }).then(async () => { view.rocks(sim.rocks); $('status').textContent = ''; $('screen').disabled = false; $('screen').textContent = 'PLAY ON THIS SCREEN'; $('screen').onclick = () => { snd.start(); begin(); };

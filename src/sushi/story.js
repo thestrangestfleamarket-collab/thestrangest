@@ -80,7 +80,7 @@ export function buildStory(scene) {
     h.lead = null; h.chat = null; B.greet(h, { kind: 'story', t: 6, w: 0.2, say: 0.6, what: { prompt, line } }); };
   G.clock.on('reset', () => { S.notes.length = 0; S.said = {}; S.dirty = true; });
   // the notebook: a bound book open on the back shelf, its two pages redrawn as they fill
-  const pages = T.panelTex(768, 512, () => { }), book = new THREE.Group(); book.position.set(0.42, 1.637, 1.72); book.rotation.set(-0.35, Math.PI, 0); G.cart.group.add(book);
+  const pages = T.panelTex(768, 512, () => { }), book = new THREE.Group(); book.position.set(0.86, 0.905, 1.72); book.rotation.set(-0.35, Math.PI, 0); G.cart.group.add(book);
   const cover = mat({ color: 0x3a2418 }); { const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.2), cover); c.position.y = -0.006; book.add(c); }
   const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.19), new THREE.MeshLambertMaterial({ map: pages })); pm.rotation.x = -Math.PI / 2; pm.position.y = 0.001; pm.userData.nopick = true; book.add(pm); book.traverse((o) => { o.userData.nopick = true; o.userData.keep = true; });
   let key = '', t = 0;

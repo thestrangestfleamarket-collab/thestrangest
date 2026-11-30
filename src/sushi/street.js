@@ -1,4 +1,4 @@
-// what stands lit and what moves on the corner, as in THE MARKET (src/150pb-traffic.js): its lamps' glow where the market has lamps (corner.js lights), THE MARKET's cars both ways along Market St (data/sushi/cars.json), every one on the road, and the kei vans, a fifth their size, roaming the pavement by the kerb
+// what stands lit and what moves on the corner, as in THE MARKET (src/150pb-traffic.js): its lamps' glow where the market has lamps (corner.js lights), THE MARKET's cars and a yellow cab and a police cruiser both ways along Market St (models.js cars), every one on the road, and the kei vans, a fifth their size, roaming the pavement by the kerb
 import * as THREE from 'three';
 import { G, mat, clamp } from './ctx.js';
 import * as T from './tex.js';
@@ -30,19 +30,20 @@ export function buildStreet(X) {
   const lampsOf = []; G.passing = [];
   cars().then((Ps) => {
     const bodyM = mat({ vertexColors: true, envMap: T.env(), reflectivity: 0.13, combine: THREE.MixOperation });
-    const mkCar = (k, look, beam = true) => { const P = Ps[k], c = new THREE.Group(), hl = P.size[2] / 2, hw = P.size[0] / 2;
-      const bm = new THREE.Mesh(P.body(look), bodyM); bm.castShadow = false; c.add(bm); if (P.glass) c.add(new THREE.Mesh(P.glass, glassM));
+    // (roll: the wheels are meshes of their own and turn as it goes; a toy-sized one is one mesh)
+    const mkCar = (k, look, beam = true, roll = true) => { const P = Ps[k], c = new THREE.Group(), hl = P.size[2] / 2, hw = P.size[0] / 2;
+      const bm = new THREE.Mesh(roll ? P.body(look) : P.whole(look), bodyM); bm.castShadow = false; c.add(bm); c.userData.r = P.r; c.userData.wh = roll ? P.wheels.map((w) => { const m = new THREE.Mesh(w.g, bodyM); m.position.set(w.at[0], w.at[1], w.at[2]); c.add(m); return m; }) : []; if (P.glass) c.add(new THREE.Mesh(P.glass, glassM));
       const L = new THREE.Group(); c.add(L); for (const z of [-hw * 0.66, hw * 0.66]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.26), headM); a.position.set(hl + 0.01, 0.62, z); L.add(a); const t = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.3), tailM); t.position.set(-hl - 0.01, 0.7, z); L.add(t); }
       if (beam) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), beamM); pl.rotation.x = -Math.PI / 2; pl.position.set(hl + 3.6, 0.02, 0); L.add(pl); } L.visible = false; lampsOf.push(L);
       c.traverse((o) => { o.userData.nopick = true; o.userData.keep = true; }); city.add(c); return c; };
     // Market St, both ways: eastbound on the park's side, westbound on the shops'; each lane a loop far longer than what is seen, its cars a steady way apart
-    const MID = (KERB + FKERB) / 2, SPAN = 150, LANES = [{ dir: 1, z: (KERB + MID) / 2, y: ROAD, v: 7.5, list: [['muscle-car-60s'], ['pickup'], ['station-wagon-70s']] }, { dir: -1, z: (FKERB + MID) / 2, y: ROAD, v: 7.5, list: [['hatchback'], ['wedge-coupe-80s'], ['town-car']] }];
+    const MID = (KERB + FKERB) / 2, SPAN = 150, LANES = [{ dir: 1, z: (KERB + MID) / 2, y: ROAD, v: 7.5, list: [['muscle-car-60s'], ['cab'], ['pickup'], ['station-wagon-70s'], ['camper-van']] }, { dir: -1, z: (FKERB + MID) / 2, y: ROAD, v: 7.5, list: [['hatchback'], ['cruiser'], ['wedge-coupe-80s'], ['town-car'], ['convertible-60s']] }];
     for (const L of LANES) L.list.forEach(([k, paint], i) => { const c = mkCar(k, paint); c.rotation.y = L.dir > 0 ? 0 : Math.PI; c.position.set(L.dir * (-SPAN + (i + 0.3 + R() * 0.4) * (2 * SPAN / L.list.length)), L.y, L.z); c.userData.L = L; c.userData.v = L.v * (0.9 + R() * 0.2); G.passing.push(c); S.cars.push({ c }); });
     // the kei vans: three, toy-sized, each its own paint and pace, up and down the pavement by the kerb, turning round at the ends of their stretch, stopping a while now and then
-    KPAINT.slice(0, 3).forEach((paint, i) => { const c = mkCar('kei-van', { f5f6f7: KPAINT[(i * 2 + 1) % KPAINT.length] }, false); c.scale.setScalar(0.2); c.position.set(KEI.x0 + (i + 0.5) * (KEI.x1 - KEI.x0) / 3, 0, KEI.z0 + (i % 2) * (KEI.z1 - KEI.z0)); c.userData = { ...c.userData, kei: 1, dir: i % 2 ? 1 : -1, v: [1.3, 2.2, 3.4][i], stop: 2 + i * 5, z: c.position.z, keep: true, nopick: true }; S.kei.push(c); });
+    KPAINT.slice(0, 3).forEach((paint, i) => { const c = mkCar('kei-van', { f5f6f7: KPAINT[(i * 2 + 1) % KPAINT.length] }, false, false); c.scale.setScalar(0.2); c.position.set(KEI.x0 + (i + 0.5) * (KEI.x1 - KEI.x0) / 3, 0, KEI.z0 + (i % 2) * (KEI.z1 - KEI.z0)); c.userData = { ...c.userData, kei: 1, dir: i % 2 ? 1 : -1, v: [1.3, 2.2, 3.4][i], stop: 2 + i * 5, z: c.position.z, keep: true, nopick: true }; S.kei.push(c); });
     ups.push((dt) => { const lit = X.api ? X.api() : 0;
       const walkers = G.block ? G.block.people.filter((h) => !h.hidden && h.p.root.visible && h.p.root.position.z < KERB && h.p.root.position.z > FKERB).map((h) => h.p.root.position) : [];   // whoever is crossing: the cars wait for them
-      for (const { c } of S.cars) { const u = c.userData, L = u.L, held = walkers.some((w) => Math.abs(w.z - L.z) < 3.4 && (w.x - c.position.x) * L.dir > 1.5 && (w.x - c.position.x) * L.dir < 11); u.s = (u.s ?? u.v) + clamp((held ? 0 : u.v) - (u.s ?? u.v), -dt * 9, dt * 3.5); c.position.x += L.dir * u.s * dt; if (L.dir * c.position.x > SPAN) c.position.x -= L.dir * 2 * SPAN; c.visible = Math.abs(c.position.x) < 120; }
+      for (const { c } of S.cars) { const u = c.userData, L = u.L, held = walkers.some((w) => Math.abs(w.z - L.z) < 3.4 && (w.x - c.position.x) * L.dir > 1.5 && (w.x - c.position.x) * L.dir < 11); u.s = (u.s ?? u.v) + clamp((held ? 0 : u.v) - (u.s ?? u.v), -dt * 9, dt * 3.5); c.position.x += L.dir * u.s * dt; if (L.dir * c.position.x > SPAN) c.position.x -= L.dir * 2 * SPAN; c.visible = Math.abs(c.position.x) < 120; if (c.visible) for (const w of u.wh) w.rotation.z -= u.s * dt / u.r; }
       for (const c of S.kei) { const u = c.userData; if (u.stop > 0) { u.stop -= dt; continue; } c.position.x += u.dir * u.v * dt; c.rotation.y = u.dir > 0 ? 0 : Math.PI;
         if ((u.dir > 0 && c.position.x > KEI.x1) || (u.dir < 0 && c.position.x < KEI.x0)) { u.dir = -u.dir; u.stop = 1 + Math.random() * 6; u.z = KEI.z0 + Math.random() * (KEI.z1 - KEI.z0); } else if (Math.random() < dt * 0.03) u.stop = 2 + Math.random() * 5;
         c.position.z += clamp(u.z - c.position.z, -dt * 0.5, dt * 0.5); }

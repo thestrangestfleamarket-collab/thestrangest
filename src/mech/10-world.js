@@ -2,6 +2,8 @@
 // thirty places, and what stands in each 8-unit chunk. A chunk is planned (what stands where: cheap, kept for everyone's collisions)
 // and, only round the eye, built (Cinderwatch's terrain triangles and props in one mesh).
 const MW = { W: 320, CH: 8, NC: 80, CELL: .5, WL: -3.1, RW: 1.7, uClip: { value: new THREE.Vector3(0, 0, 0) }, uWx: { value: new THREE.Vector3(0, 0, 24) } };
+MW.shown = new Uint8Array(80 * 80); MW.fog = new Uint8Array(160 * 160);
+{ const t1 = new THREE.DataTexture(MW.shown, 80, 80, THREE.RedFormat), t2 = new THREE.DataTexture(MW.fog, 160, 160, THREE.RedFormat); t2.magFilter = t2.minFilter = THREE.LinearFilter; t1.needsUpdate = t2.needsUpdate = true; MW.uShownT = { value: t1 }; MW.uFogT = { value: t2 }; MW.uHaze = { value: new THREE.Vector3(.06, .09, .15) }; MW.uFoc = { value: new THREE.Vector2() }; MW.uDet = { value: new THREE.Vector2(60, 18) }; }
 let WLD = null;
 const MW_PAL = [], MW_STRATA = [];
 function mwInitPalettes() {
@@ -9,15 +11,70 @@ function mwInitPalettes() {
   applyBiomePalette(BIOMES[0]);
 }
 // Cinderwatch's lit material, cut off past a distance from the eye's centre (the table's edge in a headset)
-function mwMat(kind, params) {
-  const m = litMaterial(kind, params), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'mw-' + kind;
+function mwMat(kind, params, far) {
+  const m = litMaterial(kind, params), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'mw-' + kind + (far ? '-far' : '');
   m.onBeforeCompile = sh => {
     base(sh); sh.uniforms.uClip = MW.uClip;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMW;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvMW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#else\nvMW = (modelMatrix * vec4(transformed, 1.0)).xz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMW; uniform vec3 uClip;').replace('void main() {', 'void main() {\nif (uClip.z > 0.0 && length(vMW - uClip.xy) > uClip.z) discard;');
+    if (kind !== 'inst') {
+      // what you have not been near lies under a drifting fog that comes on slowly, its edge blurred and wandering, and everything thins into the air with distance
+      sh.uniforms.uShownT = MW.uShownT; sh.uniforms.uFogT = MW.uFogT; sh.uniforms.uHaze = MW.uHaze; sh.uniforms.uFoc = MW.uFoc; sh.uniforms.uDet = MW.uDet;
+      sh.fragmentShader = sh.fragmentShader.replace('varying vec2 vMW;', 'varying vec2 vMW; uniform sampler2D uShownT; uniform sampler2D uFogT; uniform vec3 uHaze; uniform vec2 uFoc; uniform vec2 uDet;')
+        .replace('void main() {', 'void main() {\nvec2 mwUv = (vMW + ' + MW.W.toFixed(1) + ') / ' + (MW.W * 2).toFixed(1) + ';' + '\nfloat mwT = clamp((length(vMW - uFoc) - (uDet.x - uDet.y)) / uDet.y, 0.0, 1.0), mwD = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));' + (far ? '\nif (mwT < mwD && texture2D(uShownT, mwUv).r > 0.5) discard;' : '\nif (mwT >= mwD && mwT > 0.0) discard;'))
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+{ float t = uTime * 0.02, w1 = cwN(vMW * 0.02 + t), w2 = cwN(vMW * 0.02 + 7.3 - t);
+  vec2 fu = mwUv + (vec2(w1, w2) - 0.5) * 0.07; float fg = 0.0;
+  fg += texture2D(uFogT, fu).r * 0.28; fg += texture2D(uFogT, fu + vec2(0.022, 0.006)).r * 0.18; fg += texture2D(uFogT, fu - vec2(0.022, 0.006)).r * 0.18; fg += texture2D(uFogT, fu + vec2(-0.006, 0.022)).r * 0.18; fg += texture2D(uFogT, fu - vec2(-0.006, 0.022)).r * 0.18;
+  fg = fg * fg * (3.0 - 2.0 * fg);
+  float hz = cwN(vMW * 0.03 + uTime * 0.025) * 0.5 + cwN(vMW * 0.08 - uTime * 0.04) * 0.3 + cwN(vMW * 0.2 + uTime * 0.06) * 0.2;
+  float k = (1.0 - fg) * (0.66 + 0.32 * hz) + fg * (smoothstep(uDet.x - uDet.y, uDet.x + 60.0, length(vMW - uFoc)) * 0.22 + smoothstep(90.0, 460.0, length(vMW - uFoc)) * 0.3);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze * (0.75 + 0.6 * hz), clamp(k, 0.0, 0.97)); }`);
+      if (far) sh.fragmentShader = sh.fragmentShader.replace('if (uCover.x > 0.001) {', 'if (false) {');
+      else sh.fragmentShader = sh.fragmentShader.replace('if (uCover.x > 0.001) {', 'if (uCover.x > 0.001 && vSurf.z > -0.5) {');
+    }
   };
   return m;
 }
+// each land's own lying snow, ash, moss or sand, put on the ground's colour by how level it is (the shader's cover, which is one land's for the whole picture, is left to the props)
+function mwCover(c, bi, ny, n, k) { const b = BIOMES[bi], cv = b.cover[0] * (k === undefined ? 1 : k) * smooth(b.cover[1], b.cover[1] + .2, ny + (n - .5) * b.cover[2] * .5); return cv > .01 ? [mixC(c, mulC(b.coverCol, 1.3 * (.9 + .2 * n)), cv * .94), cv] : [c, 0]; }
+// the whole land as one coarse mesh (4-unit cells), each triangle its land's colours, snow or ash laid on by slope, water as flat sheets in each land's own colour
+function mwFar() {
+  const w = WLD, W = w.W, N = 160, st = 4, S = new Soup(), H = new Float32Array((N + 1) * (N + 1)), WL = MW.WL, sd = w.sd;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[j * (N + 1) + i] = w.hAt(-W + i * st, -W + j * st);
+  soupRng = makeRng(99);
+  const wat = [[.02, .035, .06], [.2, .28, .36], [.02, .05, .025], [.9, .22, .03], [.015, .07, .08]];
+  const col = (bi, x, z, ny, h) => {
+    const P = MW_PAL[bi], b = BIOMES[bi], n1 = fbm(x * .08 + sd, z * .08, 3, 2); let c, l = L_DIRT;
+    if (ny < .82) { c = mixC(mixC(P.stoneD, P.stone, n1), MW_STRATA[bi][((Math.floor(h / .85) % 8) + 8) % 8], .5); l = L_ROCK; }
+    else if (h > WL - .2 && w.dRoad(x, z) < 2.8) c = mixC(P.roadD, P.road, n1);
+    else if (h < WL + .4) c = mulC(mixC(P.mud, P.earthD, n1), .7);
+    else c = mixC(P.earth, P.grass, smooth(.4, .62, n1));
+    if (l === L_DIRT) c = mwCover(c, bi, ny, n1)[0];
+    return [c, l];
+  };
+  const VC = [], VN = [], hv = (i, j) => H[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = -W + i * st, z = -W + j * st, nx = hv(i - 1, j) - hv(i + 1, j), nz = hv(i, j - 1) - hv(i, j + 1), l = Math.hypot(nx, 2 * st, nz), ny = 2 * st / l, h = hv(i, j), q = w.bio2(x, z), qa = q.a, qb = q.b, wa = q.wa;
+    let m = col(qa, x, z, ny, h); if (wa < .99) m = [mixC(col(qb, x, z, ny, h)[0], m[0], wa), m[1]]; VC.push(m); VN.push([nx / l, ny, nz / l]);
+  }
+  const P = (i, j) => { const o = j * (N + 1) + i; return [-W + i * st, H[o], -W + j * st, VC[o][0], o]; }, nrm = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const o = j * (N + 1) + i, x = -W + i * st, z = -W + j * st, a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+    for (const t of ((i + j) & 1) ? [[a, d, c], [a, c, b]] : [[a, d, b], [b, d, c]]) { const n0 = S.P.length; S.tri(t[0], t[1], t[2], t[0][3], VC[t[0][4]][1], .96, { uvs: .06 }); if (S.P.length > n0) for (const q of t) nrm.push(VN[q[4]]); }
+    if (Math.min(H[o], H[o + 1], H[o + N + 1], H[o + N + 2]) < WL) { const bi = w.bioAt(x + 2, z + 2), y = WL - .03, n0 = S.P.length; S.quad([x, y, z], [x, y, z + st], [x + st, y, z + st], [x + st, y, z], wat[bi], L_PLAIN, bi === 1 ? .35 : .14, bi === 3 ? { emis: .22, uvs: .06 } : { uvs: .06 }); for (let q = n0; q < S.P.length; q += 3) nrm.push([0, 1, 0]); }
+  }
+  for (let q = 0; q < nrm.length; q++) { S.N[q * 3] = nrm[q][0]; S.N[q * 3 + 1] = nrm[q][1]; S.N[q * 3 + 2] = nrm[q][2]; }
+  const mesh = new THREE.Mesh(S.build(), MW.matFar); mesh.frustumCulled = false; mesh.position.y = -.12; mesh.updateMatrixWorld(true); w.group.add(mesh); w.far = mesh;
+  MW.shown.fill(0); MW.fog.fill(0); MW.uShownT.value.needsUpdate = true; MW.uFogT.value.needsUpdate = true;
+}
+// what you have been near is cleared of haze for good (160 x 160 cells of 4 units)
+function mwReveal(x, z, r) {
+  const W = WLD.W, ci = Math.floor((x + W) / 4), cj = Math.floor((z + W) / 4), n = Math.ceil(r / 4), F = MW.fog; let ch = false;
+  for (let j = Math.max(0, cj - n); j <= Math.min(159, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(159, ci + n); i++) { const d = Math.hypot(i - ci, j - cj) * 4, v = Math.round(255 * smooth(r, r * .28, d)), o = j * 160 + i; if (v > F[o]) { F[o] = v; ch = true; } }
+  if (ch) MW.uFogT.value.needsUpdate = true;
+}
+function mwSeen(x, z) { const W = WLD.W; return MW.fog[clamp(Math.floor((z + W) / 4), 0, 159) * 160 + clamp(Math.floor((x + W) / 4), 0, 159)] > 90; }
 
 const MW_POI = {
   base: 11, town: 15, fort: 12, depot: 12, airfield: 14, ruin: 10, camp: 7, farm: 11, shrine: 7, outpost: 9,
@@ -312,7 +369,8 @@ function mwBuild(pl) {
     VX[o] = x; VZ[o] = z; VY[o] = (i % (NV - 1) !== 0 || j % (NV - 1) !== 0) ? w.hAt(x, z) : TG[o];
   }
   let wet = false;
-  const tcol = (P, ST, bio, x, z, ny, h) => {
+  const tcol = (P, ST, bio, x, z, ny, h, bi) => { const m = tcol0(P, ST, bio, x, z, ny, h); if (m[1] === L_ROCK) return m; const q = mwCover(m[0], bi, ny, h2(Math.floor(x * 1.3 + 500), Math.floor(z * 1.3 + 500), sd + 6) * .6 + fbm(x * .3 + sd, z * .3, 3, 2) * .4, m[1] === L_COBBLE ? bio.cover[3] * .7 : 1); return q[1] ? [q[0], m[1], lerp(m[2], bio.coverP[0], q[1]), m[3] * (1 - q[1])] : m; };
+  const tcol0 = (P, ST, bio, x, z, ny, h) => {
     const n1 = fbm(x * .3 + sd, z * .3, 3, 2), n2 = h2(Math.floor(x * 2 + 999), Math.floor(z * 2 + 999), sd + 2);
     if (ny < .8) { let c = mixC(P.stoneD, P.stone, n1 * .9 + .1); c = mixC(c, ST[((Math.floor(h / .85) % ST.length) + ST.length) % ST.length], .5); return [mulC(c, .8 + .3 * n2), L_ROCK, .96, 0]; }
     const dr = w.dRoad(x, z);
@@ -329,9 +387,9 @@ function mwBuild(pl) {
     for (const t of tris) {
       _sa.set(t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]); _sb.set(t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]); _sn.crossVectors(_sa, _sb).normalize();
       const mx = (t[0][0] + t[1][0] + t[2][0]) / 3, mz = (t[0][2] + t[1][2] + t[2][2]) / 3, my = (t[0][1] + t[1][1] + t[2][1]) / 3, ny = _sn.y, q = w.bio2(mx, mz), qa = q.a, qb = q.b, wa = q.wa;
-      let m = tcol(MW_PAL[qa], MW_STRATA[qa], BIOMES[qa], mx, mz, ny, my);
-      if (wa < .995) { const m2 = tcol(MW_PAL[qb], MW_STRATA[qb], BIOMES[qb], mx, mz, ny, my); m = [mixC(m2[0], m[0], wa), m[1], m[2], lerp(m2[3], m[3], wa)]; }
-      S.tri(t[0], t[1], t[2], m[0], m[1], m[2], m[3] ? { emis: m[3] } : undefined);
+      let m = tcol(MW_PAL[qa], MW_STRATA[qa], BIOMES[qa], mx, mz, ny, my, qa);
+      if (wa < .995) { const m2 = tcol(MW_PAL[qb], MW_STRATA[qb], BIOMES[qb], mx, mz, ny, my, qb); m = [mixC(m2[0], m[0], wa), m[1], m[2], lerp(m2[3], m[3], wa)]; }
+      S.tri(t[0], t[1], t[2], m[0], m[1], m[2], { emis: m[3], sway: -1 });
     }
     if (Math.min(TG[oa], TG[oa + 1], TG[oa + NV], TG[oa + NV + 1]) < WL - .02) {
       wet = true; const xa = x0 + i * CELL, za = z0 + j * CELL, fl = .04 + .5 * w.rivAt(xa, za);
@@ -381,19 +439,20 @@ function mwNear(x, z, r) {
 function mwStream(fx, fz, rad, budget) {
   const w = WLD, CH = MW.CH, ci = Math.floor((fx + w.W) / CH), cj = Math.floor((fz + w.W) / CH), n = Math.ceil(rad / CH) + 1, want = []; w.tick = (w.tick || 0) + 1;
   for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
-    if (i < -1 || j < -1 || i > MW.NC || j > MW.NC) continue;
+    if (i < 0 || j < 0 || i >= MW.NC || j >= MW.NC) continue;
     const d = Math.hypot(-w.W + (i + .5) * CH - fx, -w.W + (j + .5) * CH - fz); if (d > rad + CH * .75) continue;
-    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (!c.shown) { c.shown = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
+    const key = j * MW.NC + i, c = w.chunks.get(key); if (c) { c.used = w.tick; if (c.mesh.frustumCulled === XR.on) c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); if (!c.shown) { c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); } } else want.push([d, i, j]);
   }
   want.sort((a, b) => a[0] - b[0]); let left = want.length;
   const t0 = performance.now();
-  for (const q of want) { if (budget <= 0 || performance.now() - t0 > 14 && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }
+  for (const q of want) { if (budget <= 0 || performance.now() - t0 > (XR.on ? 3 : 9) && budget < 900) break; const c = mwBuild(mwPlan(q[1], q[2])); c.mesh.traverse(o => { o.frustumCulled = !XR.on; }); c.mesh.updateMatrixWorld(true); c.used = w.tick; c.shown = true; MW.shown[c.key] = 255; MW.uShownT.value.needsUpdate = true; w.chunks.set(c.key, c); w.group.add(c.mesh); for (const f of c.pl.fires) c.flames.push(addFlame(Object.assign({}, f))); budget--; left--; }   // in a headset at most 3 ms of building a frame, so walking never costs a missed frame (what is not built yet stays the coarse land)
+  w.builtR = left > 0 ? Math.max(6, want[want.length - left][0] - CH * .8) : rad;   // how far out from the eye every chunk is built
   if (w.tick % 20 === 0) {
     w.shown.length = 0;
     for (const c of w.chunks.values()) {
       if (c.used === w.tick) { w.shown.push(c); continue; }
-      if (c.shown) { c.shown = false; w.group.remove(c.mesh); for (const f of c.flames) removeFlame(f); c.flames.length = 0; }
-      if (w.chunks.size > 420 && w.tick - c.used > 600) { c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.delete(c.key); }
+      if (c.shown) { c.shown = false; MW.shown[c.key] = 0; MW.uShownT.value.needsUpdate = true; w.group.remove(c.mesh); for (const f of c.flames) removeFlame(f); c.flames.length = 0; }
+      if (w.chunks.size > 900 && w.tick - c.used > 600) { c.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); w.chunks.delete(c.key); }
     }
     const src = []; for (const c of w.shown) for (const e of c.pl.env) src.push(e); src.sort((a, b) => dist2(a.x, a.z, fx, fz) - dist2(b.x, b.z, fx, fz)); LT.envSrc = src.slice(0, 3); LT.envK = 1;
   }

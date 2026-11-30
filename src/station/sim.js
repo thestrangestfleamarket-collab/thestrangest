@@ -1,5 +1,5 @@
 // STATION's whole station with no screen or network: power, reactor, coolant, air, doors, fire, orbit, contacts and weapons as one plain state; SI units (Pa, K, mol, W, m, s, kg)
-export const R = 8.314, MU = 3.986004418e14, RE = 6378137, J2 = 1.08263e-3, SIG = 5.670374e-8, WE = 7.2921159e-5;
+export const R = 8.314, MU = 3.986004418e14, RE = 6378137, J2 = 0, SIG = 5.670374e-8, WE = 7.2921159e-5;
 export const NOM = { P: 101325, o2: 0.21, T: 295 };
 export const RX = { Pmax: 1.2e6, UA: 3000, C: 3e5, scram: 1300, melt: 1600 }, HT = { C: 5e6, A: 200 }, LT = { C: 8e6, A: 1800 };
 export const SOL = { P: 80e3 }, BAT = { cap: 300 * 3.6e6, chg: 150e3, dis: 400e3, eff: 0.95 };
@@ -8,12 +8,12 @@ export const WPN = { pdcRange: 5000, pdcRate: 60, pdcSigma: 1e-3, beam: 100e3, l
 export const STN = { mass: 2e6, area: 3000, cd: 2.2, radius: 80, thrust: 4000, isp: 300 };
 
 export const SYSTEMS = {
-  eps: { name: 'Electrical power', text: 'A fission reactor on bus A, solar arrays on bus B and a battery on the emergency bus E, joined by three ties. When supply falls short the lowest-priority loads trip first.' },
+  eps: { name: 'Electrical power', text: 'A fission reactor on bus A, solar arrays on bus B (lit by the system\'s one star, eclipsed when the mouth is between) and a battery on the emergency bus E, joined by three ties. When supply falls short the lowest-priority loads trip first.' },
   rx: { name: 'Reactor', text: 'Control rods set fission power; two primary pumps carry core heat to the power converter, whose efficiency follows the core and radiator temperatures. The core scrams itself at ' + RX.scram + ' K.' },
   tcs: { name: 'Thermal control', text: 'Every watt used ends as heat. Air handlers pass cabin heat to the coolant loop; two pumps carry it to radiators that reject it to space. The reactor has its own hot loop and radiator.' },
   eclss: { name: 'Life support', text: 'The oxygen generator splits water, scrubbers remove carbon dioxide, nitrogen holds total pressure. All of it sits in the life support bay and reaches other compartments only through open doors and running air handlers.' },
   str: { name: 'Structure and doors', text: 'Eight pressure compartments joined by doors. A rapid fall in pressure closes automatic doors and stops gas make-up until reset.' },
-  gnc: { name: 'Orbit', text: 'A 420 km orbit at 51.6 degrees. Thin air drags the station down; thrusters raise it again and move it out of the way of debris.' },
+  gnc: { name: 'Orbit', text: 'The station circles the mouth of a wormhole, 420 km above its throat, far outside the home galaxy. The mouth holds a planet\'s mass in a sphere 12,750 km across. Thin gas falling into it drags the station down; thrusters raise it again and move it out of the way of debris. Below 250 km there is no climbing back.' },
   cdh: { name: 'Computers and communications', text: 'The main or backup computer runs every automatic function. With neither running, the reactor, the air and the doors are in manual.' },
   sen: { name: 'Sensors', text: 'The radar tracks what is large or near enough. Catalogued objects are tracked from the ground while communications are up.' },
   def: { name: 'Defence', text: 'Two point-defence cannons for the last five kilometres, a laser that reaches as far as the radar sees, and interceptors. Each costs power and heat.' }
@@ -47,12 +47,12 @@ const ev = (S, k, d) => { S.log.push({ n: ++S.seq, t: S.t, k, ...d }); if (S.log
 const on = (S, id) => S.eq[id].run ? 1 : 0;
 const moles = c => c.o2 + c.n2 + c.co2;
 export const air = (S, id) => { const c = S.comp[id], k = R * c.T / COMPS[id].vol; return { P: moles(c) * k, o2: c.o2 * k, co2: c.co2 * k, T: c.T, g: on(S, 'grav.' + id) }; };
-export const hazard = (S, id) => { const a = air(S, id), c = S.comp[id]; return c.fire > 0.2 ? 'fire' : a.P < 30e3 ? 'vacuum' : a.o2 < 16e3 ? 'hypoxia' : a.co2 > 2000 ? 'co2' : a.T > 320 ? 'heat' : a.T < 275 ? 'cold' : null; };
+export const hazard = (S, id) => { const a = air(S, id), c = S.comp[id]; return c.fire > 0.2 ? 'fire' : a.P < 30e3 ? 'vacuum' : c.smoke > 0.6 ? 'smoke' : a.o2 < 16e3 ? 'hypoxia' : a.co2 > 2000 ? 'co2' : a.T > 320 ? 'heat' : a.T < 275 ? 'cold' : null; };
 const mean = S => clamp(Math.sqrt(MU / len(S.orb.r) ** 3), 1e-4, 2e-3);
 
 export function create(o = {}) {
   const S = { v: 1, t: 0, rng: (o.seed ?? 1) | 0, day0: o.day0 ?? 80, wear: !!o.wear, seq: 0, nid: 1, log: [], cpu: true, comp: {}, door: {}, eq: {}, crew: {}, alarm: {}, rep: {}, con: [] };
-  for (const id in COMPS) { const n = NOM.P * COMPS[id].vol / (R * NOM.T); S.comp[id] = { o2: n * NOM.o2, co2: n * 0.003, n2: n * (1 - NOM.o2 - 0.003), T: NOM.T, fire: 0, supp: 0, bottles: 2, breach: 0, dpdt: 0, p0: NOM.P }; }
+  for (const id in COMPS) { const n = NOM.P * COMPS[id].vol / (R * NOM.T); S.comp[id] = { o2: n * NOM.o2, co2: n * 0.003, n2: n * (1 - NOM.o2 - 0.003), T: NOM.T, fire: 0, supp: 0, bottles: 2, breach: 0, dpdt: 0, p0: NOM.P, smoke: 0, filter: 1 }; }
   for (const id in DOORS) S.door[id] = { open: !DOORS[id].shut, auto: true };
   for (const id in EQUIP) S.eq[id] = { on: EQUIP[id].on, brk: true, failed: false, trip: null, run: EQUIP[id].on, w: 0 };
   S.bus = { A: { live: true, load: 0 }, B: { live: true, load: 0 }, E: { live: true, load: 0 } }; S.tie = { AB: true, AE: true, BE: true };
@@ -69,7 +69,7 @@ export function create(o = {}) {
 
 // ---- the crew and the scenario's hand (not the crew's commands) ----
 export const board = (S, id, comp = 'dock', name = id) => { S.crew[id] = { comp, name, hp: 1, down: false }; };
-const HARM = { vacuum: 1 / 15, fire: 1 / 30, hypoxia: 1 / 150, co2: 1 / 900, heat: 1 / 900, cold: 1 / 3600 };   // how fast each hazard takes a person down, per second
+const HARM = { vacuum: 1 / 15, fire: 1 / 30, smoke: 1 / 300, hypoxia: 1 / 150, co2: 1 / 900, heat: 1 / 900, cold: 1 / 3600 };   // how fast each hazard takes a person down, per second
 export const move = (S, id, comp) => { if (S.crew[id] && COMPS[comp]) S.crew[id].comp = comp; };
 export const leave = (S, id) => { delete S.crew[id]; };
 export const breach = (S, comp, area) => { S.comp[comp].breach += area; ev(S, 'breach', { comp, area }); };
@@ -174,7 +174,7 @@ function atmosphere(S, dt, heat) {
   for (const id in DOORS) { const D = DOORS[id], d = S.door[id]; if (!d.open) continue;
     if (D.b === 'space') { const a = air(S, D.a); take(S.comp[D.a], choke(D.area, a.P, a.T) * dt); continue; }
     flow(S, D.a, D.b, D.area, dt, 0.5);
-    const A = S.comp[D.a], Bc = S.comp[D.b], va = COMPS[D.a].vol, vb = COMPS[D.b].vol, q = (on(S, 'ahu.' + D.a) || on(S, 'ahu.' + D.b) ? 0.1 : 0.01) * dt;
+    const A = S.comp[D.a], Bc = S.comp[D.b], va = COMPS[D.a].vol, vb = COMPS[D.b].vol, q = Math.max(0.01, 0.1 * Math.max(on(S, 'ahu.' + D.a) * (0.3 + 0.7 * A.filter), on(S, 'ahu.' + D.b) * (0.3 + 0.7 * Bc.filter))) * dt; { const x = q * (A.smoke - Bc.smoke); A.smoke -= x / va; Bc.smoke += x / vb; }
     for (const s of ['o2', 'n2', 'co2']) { const x = q * (A[s] / va - Bc[s] / vb); A[s] -= x; Bc[s] += x; }
     const xt = q * 41 * 29 * (A.T - Bc.T); A.T -= xt / (va * 4000); Bc.T += xt / (vb * 4000);
   }
@@ -186,12 +186,13 @@ function atmosphere(S, dt, heat) {
       if (c.supp > 0) { c.supp -= dt; c.fire -= 0.15 * dt; } else if (pp > 13000) c.fire += 0.01 * c.fire * (1 - c.fire) * dt; else c.fire -= 0.05 * dt;
       const b = Math.min(c.o2, Math.max(0, c.fire) * 0.5 * clamp(pp / 21300, 0, 1) * dt); c.o2 -= b; c.co2 += b; heat[id] += b * 400e3 / dt;
       for (const e in S.eq) if (EQUIP[e].comp === id && !S.eq[e].failed && rnd(S) < c.fire * dt / 300) fail(S, e);
-      if (c.fire < 0.01) { c.fire = 0; ev(S, 'fire.out', { comp: id }); } }
-    const q = on(S, 'ahu.' + id) && lpf && c.T > L.T ? v * 6 * lpf * clamp((c.T - 294) / 2, 0, 1) * (c.T - L.T) : 0; hx += q;
+      c.smoke = Math.min(1, c.smoke + Math.max(0, c.fire) * dt * 40 / v); if (c.fire < 0.01) { c.fire = 0; ev(S, 'fire.out', { comp: id }); } }
+    if (on(S, 'ahu.' + id)) { c.smoke -= c.smoke * Math.min(1, dt / 500 * c.filter); c.filter = Math.max(0, c.filter - dt / 2.6e6 * (1 + c.smoke * 400)); } if (c.breach > 0) c.smoke *= Math.max(0, 1 - dt / 60);
+    const q = on(S, 'ahu.' + id) && lpf && c.T > L.T ? v * 6 * lpf * (0.3 + 0.7 * c.filter) * clamp((c.T - 294) / 2, 0, 1) * (c.T - L.T) : 0; hx += q;
     c.T += (heat[id] - q - 30 * (c.T - 290)) * dt / (v * 4000);
     const p = moles(c) * R * c.T / v; c.dpdt += ((p - c.p0) / dt - c.dpdt) * (1 - Math.exp(-dt / 3)); c.p0 = p;
     if (id !== 'lock' && c.dpdt < -20 && !M.inhibit) { M.inhibit = true; ev(S, 'depress', { comp: id }); if (S.cpu) for (const d in S.door) if (S.door[d].auto && S.door[d].open) { S.door[d].open = false; ev(S, 'door', { id: d, open: false, auto: true }); } }
-    for (const e in S.eq) if (EQUIP[e].comp === id && EQUIP[e].heat === 'air' && S.eq[e].run && c.T > 335) trip(S, e, 'overtemperature');
+    for (const e in S.eq) if (EQUIP[e].comp === id && EQUIP[e].heat === 'air' && S.eq[e].run && c.T > 335 && !e.startsWith('ahu.')) trip(S, e, 'overtemperature');
   }
   return hx;
 }
@@ -249,7 +250,7 @@ for (const c in COMPS) { const n = COMPS[c].name + ': ';
   al('fire.' + c, 4, 'eclss', n + 'fire', S => S.comp[c].fire > 0); al('rdp.' + c, 4, 'str', n + 'rapid depressurisation', S => c !== 'lock' && S.comp[c].dpdt < -5);
   al('plow.' + c, 2, 'eclss', n + 'pressure low', S => c !== 'lock' && air(S, c).P < 95e3); al('pvlow.' + c, 4, 'eclss', n + 'pressure below 70 kPa', S => c !== 'lock' && air(S, c).P < 70e3);
   al('o2.' + c, 3, 'eclss', n + 'oxygen low', S => c !== 'lock' && air(S, c).o2 < 19e3); al('co2.' + c, 2, 'eclss', n + 'carbon dioxide high', S => air(S, c).co2 > 700); al('co2v.' + c, 3, 'eclss', n + 'carbon dioxide very high', S => air(S, c).co2 > 1500);
-  al('temp.' + c, 2, 'tcs', n + 'temperature high', S => S.comp[c].T > 308); }
+  al('temp.' + c, 2, 'tcs', n + 'temperature high', S => S.comp[c].T > 308); al('smoke.' + c, 3, 'eclss', n + 'smoke', S => S.comp[c].smoke > 0.25); al('filt.' + c, 2, 'tcs', n + 'air filter clogged', S => S.comp[c].filter < 0.3); }
 al('gnc.alt', 2, 'gnc', 'Altitude below 350 km', S => len(S.orb.r) - RE < 350e3); al('gnc.decay', 4, 'gnc', 'Altitude below 250 km', S => len(S.orb.r) - RE < 250e3);
 al('crew.down', 4, 'eclss', 'Crew member down', S => Object.values(S.crew).some(k => k.down)); al('crew.hurt', 3, 'eclss', 'Crew member in danger', S => Object.values(S.crew).some(k => k.hp < 0.7 && !k.down));
 al('cdh.cpu', 4, 'cdh', 'No computer running: all automatic functions stopped', S => !S.cpu); al('cdh.main', 2, 'cdh', 'Main computer down', S => !on(S, 'cpu.main'));
@@ -295,8 +296,9 @@ c('lock.depress', 'str', '', 'Pump the airlock down into the docking bay.', S =>
 c('lock.repress', 'str', '', 'Let docking bay air into the airlock.', S => S.door['lock-space'].open ? 'close the outer hatch' : void (S.alk.mode = 'repress'));
 c('lock.stop', 'str', '', 'Stop the airlock cycle.', S => void (S.alk.mode = 'idle'));
 c('fire.suppress', 'eclss', 'compartment', 'Discharge a suppression bottle.', (S, id) => { const x = S.comp[id]; if (!x) return 'no such compartment'; if (!x.bottles) return 'no bottles left'; x.bottles--; x.supp = 30; ev(S, 'suppress', { comp: id }); });
+c('filter.clean', 'tcs', 'compartment', 'Clean a compartment\'s air handler filter.', (S, id) => S.comp[id] ? void (S.comp[id].filter = 1, ev(S, 'filter', { comp: id })) : 'no such compartment');
 c('patch', 'str', 'compartment', 'Seal a compartment\'s hull breach.', (S, id) => S.comp[id] ? void (S.comp[id].breach = 0, ev(S, 'patched', { comp: id })) : 'no such compartment');
-c('repair', 'str', 'id', 'Start a five-minute repair.', (S, id) => S.eq[id] || special(S, id) ? void (S.rep[id] = 300) : 'nothing by that name');
+c('repair', 'str', 'id [hand]', 'Start a repair: five minutes sent from a console, one minute by someone at the machine.', (S, id, by) => S.eq[id] || special(S, id) ? void (S.rep[id] = Math.min(S.rep[id] || 1e9, by === 'hand' ? 60 : 300)) : 'nothing by that name');
 c('burn', 'gnc', 'm/s', 'Change speed along the orbit: positive raises it.', (S, x) => !num(x) || Math.abs(x) > 50 ? 'a speed change up to 50 m/s' : S.prop.kg <= 0 ? 'no propellant' : void (S.prop.dv = x, ev(S, 'burn', { dv: x })));
 c('pdc.target', 'def', 'pdc1|pdc2 track', 'Point a cannon at a track.', (S, g, t) => !S.pdc[g] ? 'no such cannon' : !live(S, t) ? 'no such track' : void (S.pdc[g].tgt = t));
 c('pdc.fire', 'def', 'pdc1|pdc2 on|off', 'Fire a cannon while its target is inside 5 km.', (S, g, v) => S.pdc[g] ? void (S.pdc[g].fire = flag(v)) : 'no such cannon');
@@ -322,7 +324,7 @@ t('lt.t', 'tcs', 'Coolant loop temperature', 'K', S => S.lt.T, 274, 300); t('lt.
 t('atm.n2', 'eclss', 'Nitrogen tank', 'kg', S => S.atm.n2, 80); t('atm.o2', 'eclss', 'Reserve oxygen tank', 'kg', S => S.atm.o2, 30); t('atm.h2o', 'eclss', 'Water tank', 'kg', S => S.atm.h2o, 200); t('atm.oga', 'eclss', 'Oxygen generation', 'mol/s', S => S.atm.oga);
 for (const k in COMPS) { const n = COMPS[k].name + ' ';
   t('p.' + k, 'eclss', n + 'pressure', 'Pa', S => air(S, k).P, 95e3, 104e3); t('o2.' + k, 'eclss', n + 'oxygen', 'Pa', S => air(S, k).o2, 19e3, 24e3); t('co2.' + k, 'eclss', n + 'carbon dioxide', 'Pa', S => air(S, k).co2, null, 700);
-  t('t.' + k, 'tcs', n + 'temperature', 'K', S => S.comp[k].T, 288, 308); t('fire.' + k, 'eclss', n + 'fire', '', S => S.comp[k].fire, null, 0); t('breach.' + k, 'str', n + 'hull breach', 'm2', S => S.comp[k].breach, null, 0); }
+  t('t.' + k, 'tcs', n + 'temperature', 'K', S => S.comp[k].T, 288, 308); t('fire.' + k, 'eclss', n + 'fire', '', S => S.comp[k].fire, null, 0); t('smoke.' + k, 'eclss', n + 'smoke', '', S => S.comp[k].smoke, null, 0.25); t('filt.' + k, 'tcs', n + 'air filter', '', S => S.comp[k].filter, 0.3); t('breach.' + k, 'str', n + 'hull breach', 'm2', S => S.comp[k].breach, null, 0); }
 for (const d in DOORS) t('door.' + d, 'str', 'Door ' + d + ' open', '', S => +S.door[d].open);
 for (const e in EQUIP) { t('w.' + e, EQUIP[e].sys, EQUIP[e].name + ' draw', 'W', S => S.eq[e].w); t('st.' + e, EQUIP[e].sys, EQUIP[e].name + ' state', '', S => S.eq[e].failed ? 'failed' : S.eq[e].trip ? 'tripped' : S.eq[e].run ? 'running' : !S.eq[e].on ? 'off' : !S.eq[e].brk ? 'open' : 'no power'); }
 for (const k of ['alt', 'speed', 'apo', 'peri', 'period', 'inc', 'lat', 'lon']) t('orb.' + k, 'gnc', 'Orbit ' + k, k === 'speed' ? 'm/s' : k === 'period' ? 's' : k === 'inc' || k === 'lat' || k === 'lon' ? 'deg' : 'm', S => elements(S)[k], k === 'alt' ? 350e3 : undefined);
@@ -339,8 +341,8 @@ const holed = S => Object.keys(S.comp).filter(k => S.comp[k].breach > 0), burnin
 const both = (S, a, b) => on(S, a) + on(S, b) === 2, noTrip = S => !Object.values(S.eq).some(e => e.trip);
 pr('depress', 'str', 'RAPID DEPRESSURISATION', ['rdp.', 'pvlow.', 'plow.', 'eclss.inhibit'], ['Everyone out of the compartment that is losing pressure.', ['Its doors are closed (they close themselves if a computer is running).', S => holed(S).every(k => shut(S, k))], 'LIFE SUPPORT: find the compartment whose pressure is falling.',
   ['PATCH the breach.', S => !holed(S).length], ['Open its door (it must be forced against the pressure) and let the station refill it.', S => Object.keys(COMPS).every(k => k === 'lock' || air(S, k).P > 85e3)], ['MAKE-UP: RESET, so nitrogen and oxygen flow again.', S => !S.atm.inhibit], ['Pressure back above 95 kPa everywhere.', S => Object.keys(COMPS).every(k => k === 'lock' || air(S, k).P > 95e3)], 'Check the nitrogen tank: a large breach costs hundreds of kilograms.']);
-pr('fire', 'eclss', 'FIRE', ['fire.'], ['Everyone out of the burning compartment.', ['Close its door: starve it and keep the smoke in.', S => burning(S).every(k => shut(S, k))], ['SUPPRESS. Two bottles to a compartment.', S => !burning(S).length], 'No bottles left: with the door shut it burns its oxygen and dies, or vent the compartment to space.',
-  ['Repair what the fire took.', S => !Object.values(S.eq).some(e => e.failed)], 'Open the door when the fire is out; watch carbon dioxide while the scrubbers clear it.']);
+pr('fire', 'eclss', 'FIRE', ['fire.', 'smoke.'], ['Everyone out of the burning compartment.', ['Close its door: starve it and keep the smoke in.', S => burning(S).every(k => shut(S, k))], ['SUPPRESS. Two bottles to a compartment.', S => !burning(S).length], 'No bottles left: with the door shut it burns its oxygen and dies, or vent the compartment to space.',
+  ['Repair what the fire took.', S => !Object.values(S.eq).some(e => e.failed)], 'Open the door when the fire is out; watch carbon dioxide while the scrubbers clear it.', ['Smoke cleared: the air handler filters it out in some minutes, faster with a clean filter.', S => Object.values(S.comp).every(k => k.smoke < 0.25)]]);
 pr('scram', 'rx', 'REACTOR SCRAM', ['rx.'], [['Both primary coolant pumps running. Repair or reset one that is not.', S => both(S, 'rx.pumpA', 'rx.pumpB')], ['Core below 1100 K.', S => S.rx.Tc < 1100], ['RESET the scram.', S => !S.rx.scram], ['AUTO on, so the rods follow the load.', S => S.rx.auto], 'The battery is carrying the station meanwhile: at 20 percent it starts shedding loads.', ['Reset any tripped breakers.', noTrip]]);
 pr('power', 'eps', 'LOADS SHED OR BUS DEAD', ['eps.'], ['Find what failed: reactor scrammed, in eclipse with no reactor, a bus tie open.', ['All three bus ties closed.', S => S.tie.AB && S.tie.AE && S.tie.BE], ['Reactor delivering.', S => S.rx.pe > 50e3], 'Switch off what you can spare: galley, workshop, docking gear, weapons.', ['RESET ALL BREAKERS once there is power to carry them.', noTrip], ['Battery charging.', S => S.bat.p >= 0]]);
 pr('coolant', 'tcs', 'COOLANT LOOP', ['tcs.', 'temp.'], [['Both coolant loop pumps running. Repair or reset one that is not.', S => both(S, 'lt.pumpA', 'lt.pumpB')], ['Radiators fully out.', S => S.lt.rad >= 1], 'Cut heat: cease the laser, radar off, galley and workshop off.', ['Loop below 300 K.', S => S.lt.T < 300], ['Reset equipment that tripped on temperature.', noTrip]]);
@@ -351,5 +353,5 @@ pr('cpu', 'cdh', 'NO COMPUTER', ['cdh.'], [['POWER, breakers: switch on the back
 pr('crew', 'eclss', 'CREW MEMBER DOWN', ['crew.'], ['LIFE SUPPORT: find the compartment that is not survivable.', ['Make it survivable: pressure, oxygen, no fire.', S => Object.values(S.crew).every(k => !hazard(S, k.comp))], ['Everyone on their feet.', S => !Object.values(S.crew).some(k => k.down)]]);
 pr('dock', 'sen', 'DOCKING A SHIP', [], ['A ship comes in and holds at 500 m.', 'SENSORS: select it. Check nothing else is closing.', ['CLEAR TO DOCK.', S => S.con.some(c => c.kind === 'ship' && (c.st === 'final' || c.st === 'docked'))], ['Docked.', S => S.con.some(c => c.st === 'docked')], 'RELEASE when its business is done.']);
 pr('lock', 'str', 'AIRLOCK CYCLE', [], [['Both airlock doors closed.', S => !S.door['dock-lock'].open && !S.door['lock-space'].open], ['DEPRESS: the pump saves the air into the docking bay.', S => air(S, 'lock').P < 2500], ['OUTER HATCH open.', S => S.door['lock-space'].open], 'To come back: OUTER HATCH shut, REPRESS, then INNER DOOR.']);
-pr('orbit', 'gnc', 'ORBIT DECAYING', ['gnc.'], [['Thruster valves powered.', S => !!on(S, 'rcs')], 'Burn +1.0 m/s, and again: each raises the orbit about 1.8 km and costs about 680 kg of propellant.', ['Altitude above 350 km.', S => len(S.orb.r) - RE > 350e3], 'Below 250 km the air thickens fast and the station will not stay up.']);
+pr('orbit', 'gnc', 'ORBIT DECAYING', ['gnc.'], [['Thruster valves powered.', S => !!on(S, 'rcs')], 'Burn +1.0 m/s, and again: each raises the orbit about 1.8 km and costs about 680 kg of propellant.', ['Altitude above 350 km.', S => len(S.orb.r) - RE > 350e3], 'Below 250 km the infalling gas thickens fast and the station cannot climb back out.']);
 export function procFor(S) { let best = null, lvl = 0; for (const a in S.alarm) { const L = ALARMS[a].lvl + (S.alarm[a].ack ? 0 : 0.5); if (L <= lvl) continue; const p = Object.keys(PROCS).find(k => PROCS[k].alarms.some(x => a.startsWith(x))); if (p) { best = p; lvl = L; } } return best; }

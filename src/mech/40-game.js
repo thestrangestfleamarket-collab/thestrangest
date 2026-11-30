@@ -35,7 +35,7 @@ function spawnPoint(e) {
 }
 function spawnEnt(e, at) {
   const s = at || (e.home ? e.home : spawnPoint(e));
-  e.x = s.x + (at || e.home ? 0 : rr(-1, 1)); e.z = s.z + (at || e.home ? 0 : rr(-1, 1)); e.y = WLD.hAt(e.x, e.z); e.vx = e.vy = e.vz = 0; e.hp = e.C.hp; e.heat = 0; e.shut = 0; e.fuel = 1; e.alive = true; e.dead = 0; e.air = false; e.shield = e.kind === 'mech' ? 2.5 : 0; e.boost = 0; e.cd1 = e.cd2 = .6;
+  e.x = s.x + (at || e.home ? 0 : rr(-1, 1)); e.z = s.z + (at || e.home ? 0 : rr(-1, 1)); e.y = WLD.hWalk(e.x, e.z); e.vx = e.vy = e.vz = 0; e.hp = e.C.hp; e.heat = 0; e.shut = 0; e.fuel = 1; e.alive = true; e.dead = 0; e.air = false; e.shield = e.kind === 'mech' ? 2.5 : 0; e.boost = 0; e.cd1 = e.cd2 = .6;
   if (e.ai) { e.ai.path = null; e.ai.tgt = null; }
   if (e.kind === 'mech') { fxTimed(4, e.x, e.y + .1, e.z, 7, 7, .5, 1.6, 2.4, .8, .6, { ground: true }); mwSfx('buildDone', e.x, e.z, .6); }
 }
@@ -65,7 +65,7 @@ function simMech(e, dt) {
     else if (Math.abs(dz) > 1e-5 && mechFree(e, e.x, e.z + dz, Math.abs(dz))) { e.z += dz; e.vx *= .5; }
     else { e.vx *= .3; e.vz *= .3; e.blocked = (e.blocked || 0) + dt; }
   }
-  for (const c of mwNear(e.x, e.z, C.r)) { if (e.y > c.y + c.h - .3) continue; const ox = e.x - c.x, oz = e.z - c.z, d = Math.hypot(ox, oz), m = c.r + C.r * .72; if (d < m && d > 1e-4) { e.x += ox / d * (m - d); e.z += oz / d * (m - d); e.blocked = (e.blocked || 0) + dt * .5; } }
+  for (const c of mwNear(e.x, e.z, C.r)) { if (e.y > c.y + c.h - .3) continue; const ox = e.x - c.x, oz = e.z - c.z, d = Math.hypot(ox, oz), m = c.r + C.r * .72; if (d < m && c.tree && Math.hypot(e.vx, e.vz) > 1.6) { fellTree(c, Math.atan2(-ox, -oz)); e.vx *= .82; e.vz *= .82; continue; } if (d < m && d > 1e-4) { e.x += ox / d * (m - d); e.z += oz / d * (m - d); e.blocked = (e.blocked || 0) + dt * .5; } }
   for (const o of G.ents) { if (o === e || !o.alive) continue; const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz), m = (C.r + o.C.r) * .8; if (d < m && d > 1e-4 && Math.abs(e.y - o.y) < o.C.h) { const p = (m - d) * (o.kind === 'mech' ? .5 : 1); e.x += ox / d * p; e.z += oz / d * p; } }
   const lim = WLD.W - 7; e.x = clamp(e.x, -lim, lim); e.z = clamp(e.z, -lim, lim);
   const g = mwGround(e.x, e.z);
@@ -155,6 +155,7 @@ function blast(s, x, y, z, direct) {
     else { fxSparks(x, y, z, 5, 5, 3, 1.8, .6, { size: .06 }); fxTimed(0, x, y, z, 1.3, 1.3, 2.4, 1.4, .5, .9, .1); if (direct) mwSfx('arrowHit', x, z, .3, 1.2); else fxDust(x, y, z, 2, .5, {}); }
   }
   if (!s.real) return;
+  if (sp >= 2) for (const c of mwNear(x, z, sp * .8).slice()) if (c.tree && y < c.y + c.h + 1) fellTree(c, Math.atan2(c.x - x, c.z - z));
   if (direct) hurt(direct, s.dmg, s.own);
   if (sp > 0) for (const e of G.ents) { if (!e.alive || e === direct) continue; const d = Math.hypot(e.x - x, e.z - z) - e.C.r * .6; if (d < sp && Math.abs(e.y + e.C.h * .5 - y) < sp + e.C.h * .5) hurt(e, s.dmg * (e.id === s.own ? .35 : .7) * (1 - sat(d / sp) * .7), s.own); }
 }
@@ -207,6 +208,7 @@ function onDie(ev) {
   if (e === G.me) setBanner(by && by !== e ? 'DESTROYED BY ' + by.name : 'DESTROYED', 3); else if (by === G.me && e.kind === 'mech') setBanner('YOU DESTROYED ' + e.name, 2);
   if (NET.host && !G.over && by && by.kind === 'mech' && by.kills >= G.limit) endMatch(by.id);
 }
+function fellTree(c, ang) { const it = c.tree, key = Math.floor((it.z + WLD.W) / MW.CH) * MW.NC + Math.floor((it.x + WLD.W) / MW.CH), pl = mwPlan(key % MW.NC, Math.floor(key / MW.NC)), i = pl.items.indexOf(it); if (i < 0) return; ang = +ang.toFixed(2); if (mwFell(key, i, ang)) NET.send({ t: 'tree', k: key, i, a: ang }); }
 function setBanner(s, t) { G.banner = s; G.bannerT = t; }
 function endMatch(id) { const ev = { t: 'end', w: id }; onEnd(ev); NET.send(ev); }
 function onEnd(ev) { const w = ev.w && G.byId.get(ev.w); G.over = 9; G.winner = w ? w.name : 'NOBODY'; setBanner(w === G.me ? 'VICTORY' : G.winner + ' WINS', 9); mwSfx('hornBoss', G.focus.x, G.focus.z, 1); }

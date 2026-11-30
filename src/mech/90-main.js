@@ -104,7 +104,7 @@ function step(dt) {
   for (const e of G.ents) drawEnt(e);
   for (const b of G.hbars) { const c = b.me ? [.5, 1.6, .8] : b.f > .5 ? [1.7, 1.2, .4] : b.f > .25 ? [1.8, .8, .25] : [1.9, .35, .25]; FX.add.push(b.x, b.y, b.z, b.w * 1.06, .34, 0, 0, .12, .12, .14, 1, 6, 0, 0, 0); FX.add.push(b.x, b.y, b.z, b.w * Math.max(.05, b.f), .22, 0, 0, c[0], c[1], c[2], 1, 6, 0, 0, 0); }
   if (me && me.alive && UIN.ax !== undefined && !G.over) { const y = mwGround(UIN.ax, UIN.az) + .12, ok = me.shut <= 0, r = 2.2 + .25 * Math.sin(G.t * 6); FX.add.push(UIN.ax, y, UIN.az, r, r, G.t, 0, ok ? 2.4 : 2.6, ok ? 1.5 : .3, ok ? .5 : .2, .9, 4, 0, .62, 1); FX.add.push(UIN.ax, y + .1, UIN.az, .5, .5, 0, 0, 2.6, 1.8, .8, .9, 0, 0, 0, 0); }
-  updateDebris(dt, mwGround, () => {});
+  updateDebris(dt, mwGround, () => {}); mwFalls(dt);
   const F = G.focus;
   if (XR.on) { MW.uClip.value.set(F.x, F.z, XR.clipR); G.viewR = XR.clipR; G.far = XR.clipR + 6; MW.uWx.value.set(F.x, F.z, XR.clipR); }
   else { MW.uClip.value.z = 0; MW.uWx.value.set(F.x, F.z, 36); }
@@ -147,6 +147,7 @@ function frame(now) {
 function startGame(o) {
   const ld = document.getElementById('load');
   WLD = makeWorld(o.seed); R.scene.add(WLD.group); FX.groundAt = mwGround; initCrates();
+  if (Array.isArray(o.fell)) for (const r of o.fell.slice(0, 300)) if (Array.isArray(r) && r[0] >= 0 && r[0] < MW.NC * MW.NC && Array.isArray(r[1])) WLD.fell.set(r[0] | 0, r[1].slice(0, 64).map(i => i | 0));
   if (Array.isArray(o.off)) for (const k of o.off) if (G.crates[k | 0]) G.crates[k | 0].on = false;
   G.limit = clamp(o.limit | 0 || 15, 3, 50); G.clock = typeof o.clock === 'number' ? clamp(o.clock, 0, 600) : 600; G.t = 0;
   const me = G.me = addEnt({ id: NET.id, ci: o.ci, name: o.name, local: true, own: NET.id }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0]);
@@ -168,11 +169,11 @@ function initMenu() {
   NET.fail = t => { netClose(); busy(''); st.textContent = t; };
   $('msolo').onclick = () => { if (!AU.ready) AU.unlock(); netClose(); go(Object.assign(opts(), { seed: HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000) })); };
   $('mhost').onclick = () => { if (!AU.ready) AU.unlock(); const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); busy('Opening game ' + code + '…'); netOpen('host', code, () => go(Object.assign(opts(), { seed: HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000) }))); };
-  $('mjoin').onclick = () => { if (!AU.ready) AU.unlock(); const code = $('mcode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.length !== 4) { st.textContent = 'Type the four-letter code your host sees.'; return; } busy('Looking for game ' + code + '…'); netOpen('join', code, m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, bots: 0 }))); };
+  $('mjoin').onclick = () => { if (!AU.ready) AU.unlock(); const code = $('mcode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.length !== 4) { st.textContent = 'Type the four-letter code your host sees.'; return; } busy('Looking for game ' + code + '…'); netOpen('join', code, m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, bots: 0 }))); };
   menu.hidden = false;
   if (HASH.solo) go(Object.assign(opts(), { ci: HASH.ci !== undefined ? +HASH.ci : ci, seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 5 }));
   else if (HASH.host) netOpen('host', String(HASH.host), () => go(Object.assign(opts(), { seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 3 })));
-  else if (HASH.join) netOpen('join', String(HASH.join), m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, bots: 0 })));
+  else if (HASH.join) netOpen('join', String(HASH.join), m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, bots: 0 })));
 }
 
 function boot() {
@@ -189,7 +190,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault()); R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });
   window.addEventListener('pagehide', () => netClose());
-  window.__mw = { G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
+  window.__mw = { G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
   return mwFetchModels().then(() => {
     initKits(); initMechKits(); HUD.init(); XR.init(); initInput(); initMenu();
     const ld = document.getElementById('load'); if (ld && !G.started) ld.hidden = true;

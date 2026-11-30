@@ -19,7 +19,7 @@ const SPEC = {
   wolf: { ...OWN, pace: 1.3 }, whelp: { ...OWN, rate: 1.4, glide: 2.2 },   // the whelp flies: its Walk is its wings
 };
 // the horde's bodies are others' made over: whose file each is, how big it stands beside a person, and the cast of its skin and cloth
-const LIKE = { goblin: 'strider', gobshot: 'slinger', troll: 'ogre' }, SIZE = { goblin: 0.8, gobshot: 0.78, troll: 1.08 }, CAST = { goblin: [0.5, 0.66, 0.38], gobshot: [0.46, 0.6, 0.4], troll: [0.52, 0.56, 0.5] };
+const LIKE = { goblin: 'strider', gobshot: 'slinger', troll: 'ogre' }, SIZE = { goblin: 0.8, gobshot: 0.78, troll: 1.05 }, CAST = { goblin: [0.5, 0.66, 0.38], gobshot: [0.46, 0.6, 0.4], troll: [0.52, 0.56, 0.5] };
 const recast = (root, k) => root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry = o.geometry.clone(), C = g.attributes.color.clone(); g.setAttribute('color', C);
   for (let i = 0; i < C.count; i++) if (C.itemSize < 4 || C.getW(i) >= 0.38) C.setXYZ(i, C.getX(i) * k[0], C.getY(i) * k[1], C.getZ(i) * k[2]); C.needsUpdate = true; });
 const SCALE = 0.78;   // board units to a metre: a figure, 1.8 m, stands 1.4 tiles high

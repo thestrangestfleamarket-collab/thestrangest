@@ -6,6 +6,7 @@ import { state, updaters, on, heightBoxes } from './sys.js';
 
 const NS = 8;
 export const LU = {
+  uLean: { value: 0 }, uSpotN: { value: NS },
   uWash: { value: new THREE.Color(0) }, uSide: { value: new THREE.Color(0) }, uBounce: { value: new THREE.Color(0) },
   uMoonIn: { value: new THREE.Color(0.010, 0.014, 0.026) }, uMoonSide: { value: new THREE.Vector2(1, 0.35) },
   uDome: { value: new THREE.Color(0) }, uPanel: { value: new THREE.Color(0) },
@@ -14,7 +15,7 @@ export const LU = {
 };
 const DECL = /* glsl */`
 uniform sampler2D uHM;
-uniform vec3 uWash, uSide, uBounce, uMoonIn, uDome, uPanel; uniform vec2 uMoonSide; uniform vec4 uSpotP[${NS}]; uniform vec4 uSpotC[${NS}];
+uniform vec3 uWash, uSide, uBounce, uMoonIn, uDome, uPanel; uniform vec2 uMoonSide; uniform vec4 uSpotP[${NS}]; uniform vec4 uSpotC[${NS}]; uniform float uLean, uSpotN;
 varying vec3 vCabPos;
 float cSeg(vec2 a, vec2 b, vec2 mn, vec2 mx){ vec2 d = b - a; d += step(abs(d), vec2(1e-4)) * 2e-4; vec2 t0 = (mn - a)/d, t1 = (mx - a)/d; vec2 lo = min(t0,t1), hi = max(t0,t1);
   float tn = max(max(lo.x, lo.y), 0.04), tf = min(min(hi.x, hi.y), 0.96); return tn < tf ? 0.0 : 1.0; }
@@ -22,11 +23,11 @@ vec3 cLine(vec3 p, vec3 n, vec2 L, vec3 col){ vec2 d = L - p.yz; float r = lengt
 float cSpec(vec3 p, vec3 n, vec3 v, vec2 L, float sh){ vec2 d = L - p.yz; float r = length(d); vec3 l = vec3(0.0, d / r); l.x = clamp(v.x, -0.7, 0.7); l = normalize(l); return pow(max(dot(n, normalize(l + v)), 0.0), sh) * step(0.0, dot(n, l)) / max(r, 0.5); }
 vec3 cabSpec; vec3 cabV; float cabSh;
 float hAt(vec2 xz, float up){ vec4 t = texture2D(uHM, vec2(xz.x / 64.0, (xz.y + 3.4) / 6.8)); return up > 0.5 ? 2.73 + t.g * 2.55 : t.r * 2.55; }
-float hOcc(vec3 p, float up, float fl){ float own = hAt(p.xz, up), o = 0.0, y = max(p.y, own) + 0.02;
+float hOcc(vec3 p, float up, float fl){ if (uLean > 1.5) return 0.9; float own = hAt(p.xz, up), o = 0.0, y = max(p.y, own) + 0.02;
   o += clamp((hAt(p.xz + vec2(0.24, 0.0), up) - y) * 2.2, 0.0, 1.0); o += clamp((hAt(p.xz - vec2(0.24, 0.0), up) - y) * 2.2, 0.0, 1.0);
   o += clamp((hAt(p.xz + vec2(0.0, 0.24), up) - y) * 2.2, 0.0, 1.0); o += clamp((hAt(p.xz - vec2(0.0, 0.24), up) - y) * 2.2, 0.0, 1.0);
   return 1.0 - 0.21 * o * smoothstep(1.3, 0.2, p.y - fl); }
-float hShade(vec3 p, vec3 L, float up){ float own = hAt(p.xz, up), s = 1.0; vec3 d = L - p;
+float hShade(vec3 p, vec3 L, float up){ if (uLean > 0.5) return 1.0; float own = hAt(p.xz, up), s = 1.0; vec3 d = L - p;
   for (int i = 0; i < 3; i++) { float t = 0.12 + 0.2 * float(i); vec3 q = p + d * t; s *= 1.0 - smoothstep(0.0, 0.12, hAt(q.xz, up) - max(q.y, own + 0.04)); } return s; }
 vec3 cabinE(vec3 p, vec3 n){
   vec3 E = vec3(0.0); vec2 q = p.yz; cabSpec = vec3(0.0);
@@ -53,7 +54,7 @@ vec3 cabinE(vec3 p, vec3 n){
     d = vec3(3.5, 3.45, 0.0) - p; r2 = dot(d,d); E += uPanel * (0.4 + 0.6*max(dot(n, d*inversesqrt(r2)), 0.0)) / max(r2, 0.3);
     E += uMoonIn * (2.5 + 5.0*max(dot(n, normalize(vec3(-0.6, 0.6, 0.5))), 0.0));
   }
-  for (int i = 0; i < ${NS}; i++) { vec3 d = uSpotP[i].xyz - p; float r2 = dot(d,d); vec3 l = d*inversesqrt(r2);
+  for (int i = 0; i < ${NS}; i++) { if (float(i) >= uSpotN) break; vec3 d = uSpotP[i].xyz - p; float r2 = dot(d,d); vec3 l = d*inversesqrt(r2);
     float sc = smoothstep(uSpotP[i].w, uSpotP[i].w + 0.1, l.y) * max(dot(n,l), 0.0);
     if (sc > 0.001) E += uSpotC[i].rgb * sc / max(r2, 0.08) * hShade(p, uSpotP[i].xyz, p.y > 2.5 ? 1.0 : 0.0); }
   return E;

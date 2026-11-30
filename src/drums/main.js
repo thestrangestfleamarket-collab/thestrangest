@@ -15,6 +15,7 @@ import { GripHand, Body } from './hands.js';
 import { startLife } from './life.js';
 import { buildGun, RACK, BOX } from './gun.js';
 import { BOARD } from './arms.js';
+import { buildLoose } from './loose.js';
 import { buildTeach } from './teach.js';
 import { buildAlong } from './along.js';
 import { installAir } from '../sushi/air.js';
@@ -123,7 +124,7 @@ const readout = (() => {
 
 // ---------- build ----------
 const head = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-let kit, sticks, garage, body, hands, metro, life, gun, teach, along;
+let kit, sticks, garage, body, hands, metro, life, gun, teach, along, loose;
 // on your feet: where they are and which way you face (a screen); in a headset the rig is moved under you
 const walk = { on: false, pos: new THREE.Vector3(0, 0, 0.5), bob: 0 };
 const mkHand = () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), grip: false, gripDown: false, gripUp: false, trigDown: false, trig: false });
@@ -194,6 +195,7 @@ async function build() {
   }
   gun = buildGun(scene, garage, life.street, sound, kit, T, { readout: (t) => readout.show(t, clock.elapsedTime), pulse, kit: (n, v, z, r) => onHit(n, v, z, r, 0, 0, null) });
   D.gun = gun;
+  { const hooks = { say: (t) => readout.show(t, clock.elapsedTime), pulse }; loose = buildLoose(scene, garage, sound, hooks); D.loose = loose; gun.hooks.loose = loose; }
   teach = buildTeach(scene, kit, sound, set, keep); D.teach = teach;
   along = buildAlong(scene, kit, sound, set, keep); D.along = along;
   if (set.tv !== undefined) garage.tv.vol = set.tv;
@@ -277,7 +279,7 @@ async function sendPicture(now) {
   snapper.busy = false;
 }
 
-const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, a gun off the board (again: the next), the shells, the television · <b>R</b> load · <b>F</b> pump · <b>CLICK</b> fire · <b>O</b> door · <b>TAB</b> sit at the stool';
+const WALK_HELP = '<b>W A S D</b> walk · <b>DRAG</b> look · <b>E</b> take the shotgun, a gun off the board (again: the next), the shells, the television · <b>R</b> load · <b>F</b> pump, or hammer at a window · <b>E</b> at the 2x4s takes a board, at a window sets it · <b>CLICK</b> fire · <b>O</b> door · <b>TAB</b> sit at the stool';
 let SEAT_HELP = '';
 // ---------- on your feet: what stops you, standing up and sitting down ----------
 const BODY_R = 0.28;
@@ -605,7 +607,7 @@ renderer.setAnimationLoop(() => {
   if (vr) { _a.set(0, 0, 0.04 + set.body).applyAxisAngle(UP, Math.atan2(-_b.set(0, 0, -1).applyQuaternion(head.quat).x, -_b.z)); seat.x = head.pos.x + _a.x; seat.z = head.pos.z + _a.z; }
   for (let k = 0; k < 2; k++) { seat.feet[k].copy(FEET[k]); seat.feet[k].y += kit.foot[k]; }
   ginp.vr = vr; ginp.feet.set(head.pos.x, 0, head.pos.z);
-  gun.update(dt, now, ginp); ginp.screen.fire = ginp.screen.reload = ginp.screen.pump = ginp.screen.use = false;
+  gun.update(dt, now, ginp); loose.update(dt, ginp, gun.any); ginp.screen.fire = ginp.screen.reload = ginp.screen.pump = ginp.screen.use = false;
   garage.ear.copy(head.pos);
   if ($('aim').hidden !== !(gun.any && !vr)) $('aim').hidden = !(gun.any && !vr);
   sticks.left.obj.updateMatrixWorld(true); sticks.right.obj.updateMatrixWorld(true);

@@ -58,6 +58,7 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
   // one pellet or bullet from o along d: what it meets first is holed, rung, knocked over or killed
   function land(o, d) {
     if (!solidList) { solidList = []; for (const root of [garage.group, street.group]) root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && m.material && !(m.material.transparent && !m.material.depthWrite) && !m.material.isMeshBasicMaterial) solidList.push(m); }); }
+    const X = hooks.loose; if (X) X.glass(o, d, 60);
     let best = 90, what = null;
     for (const b of cans) { _d.copy(b.mesh.position).sub(o); const t = _d.dot(d); if (t > 0 && t < best && _d.addScaledVector(d, -t).length() < 0.09) { best = t; what = b; } }
     for (const p of kit.pieces) { _d.copy(o).applyMatrix4(p.inv); const dl = _q.set(0, 0, 0, 1) && _c.copy(d).transformDirection(p.inv); if (Math.abs(dl.y) < 1e-4) continue; const t = -_d.y / dl.y; if (t <= 0 || t >= best) continue; _d.addScaledVector(dl, t); const rho = Math.hypot(_d.x, _d.z); if (rho <= p.radius) { best = t; what = { piece: p, rho }; } }
@@ -65,7 +66,7 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
     // (something put away, a car waiting its turn, is not there to be hit)
     ray.set(o, d); const seen = (m) => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }, hit = ray.intersectObjects(solidList, false).find((h) => seen(h.object));
     if (hit && hit.distance < best) {
-      const h = holes[holeI++ % holes.length]; h.visible = true; h.position.copy(hit.point); if (hit.face) { _d.copy(hit.face.normal).transformDirection(hit.object.matrixWorld); h.position.addScaledVector(_d, 0.004); h.quaternion.setFromUnitVectors(_a.set(0, 0, 1), _d); } S.hits.wall++;
+      const h = holes[holeI++ % holes.length]; h.visible = true; h.position.copy(hit.point); if (hit.face) { _d.copy(hit.face.normal).transformDirection(hit.object.matrixWorld); h.position.addScaledVector(_d, 0.004); h.quaternion.setFromUnitVectors(_a.set(0, 0, 1), _d); } S.hits.wall++; if (X) X.struck(hit, d);
     } else if (what === 'tv') { garage.tvShot(); S.hits.tv++; }
     else if (what && what.piece) { const p = what.piece, u = what.rho / p.radius; hooks.kit(p.name, 0.75 + Math.random() * 0.25, p.kind === 'cymbal' ? (u < 0.24 ? 'bell' : u > 0.82 ? 'edge' : 'bow') : 'head', u); S.hits.kit++; }
     else if (what) { what.rest = false; what.v.copy(d).multiplyScalar(5 + Math.random() * 3).add(_d.set((Math.random() - 0.5) * 2, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 2)); what.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20); S.hits.can++; }
@@ -126,6 +127,7 @@ export function buildGun(scene, garage, street, sound, kit, T, hooks) {
   };
   // the cans stood up again (each new day, and when asked)
   S.reset = () => { arms.reset(); for (const b of cans) { b.mesh.position.copy(b.home); b.mesh.rotation.set(0, 0, 0); b.v.set(0, 0, 0); b.rest = true; } for (const h of holes) h.visible = false; };
+  S.hooks = hooks;
   S.shoot = (fromEye) => shoot(fromEye ? S.eye : undefined); S.cans = cans;
   // the five on the board: a hand holds one gun at a time
   const arms = buildArms(scene, sound, { wood, steel, land, say, rack: RACK, pulse: hooks.pulse, takeShells: () => takeBox(), flash: (mz) => { flash.position.copy(mz); flash.intensity = 45; } });

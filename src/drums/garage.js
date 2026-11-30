@@ -84,6 +84,7 @@ export function buildGarage(scene, low) {
   const halo = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.4, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const haloM = new THREE.SpriteMaterial({ map: halo, color: 0xdfe9f2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.12 });
   const panels = [];
+  const glassList = [];
   for (let i = 0; i < DOOR.n; i++) {
     const geos = [], g = new THREE.Group(), add = (w, h, x, y) => geos.push(slabGeo(w, h, 0.045, 1.3, x, y, 0));
     if (i === 3) {
@@ -92,9 +93,9 @@ export function buildGarage(scene, low) {
       for (let k = 0; k <= n; k++) add(gap, gh, -pw / 2 + gap / 2 + k * (gw + gap), 0);
       for (let k = 0; k < n; k++) {
         const x = -pw / 2 + gap + gw / 2 + k * (gw + gap), pane = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), M.glass);
-        pane.position.set(x, 0, 0); pane.renderOrder = 5;
+        pane.position.set(x, 0, 0); pane.renderOrder = 5; glassList.push({ mesh: pane, w: gw, h: gh });
         const h = new THREE.Sprite(haloM); h.position.set(x, 0, 0.06); h.scale.set(gw * 2.1, gh * 2.4, 1); h.renderOrder = 7;
-        g.add(pane, h);
+        glassList[glassList.length - 1].halo = h; g.add(pane, h);
       }
     } else add(pw, PH - 0.012, 0, 0);
     const m = new THREE.Mesh(mergeGeometries(geos), M.door);
@@ -137,7 +138,7 @@ export function buildGarage(scene, low) {
     const h = new THREE.Sprite(haloM);
     h.position.set(p.x + 0.06, p.y, p.z); h.scale.set(p.w * 2.1, p.h * 2.4, 1); h.renderOrder = 7;
     const g = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), M.glass);
-    g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI / 2; g.renderOrder = 5;
+    g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI / 2; g.renderOrder = 5; glassList.push({ mesh: g, halo: h, w: p.w, h: p.h });
     group.add(h, g);
   }
 
@@ -490,5 +491,6 @@ export function buildGarage(scene, low) {
     [X1 - 0.6, -3.3, X1, -1.2], [-2.3, -3.5, -1.5, -2.9], [X0, -3.6, X0 + 0.5, -3.0], [-1.8, -2.1, -1.4, -1.7], [X0 - 3.5, -8, X0 - 3.3, 9]];
   G.doorGap = [-DOOR.w / 2, Z0 - T, DOOR.w / 2, Z0];
   G.setHour(12, 0);
+  G.glass = glassList; G.windows = WIN;
   return G;
 }

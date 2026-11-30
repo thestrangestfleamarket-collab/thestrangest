@@ -53,7 +53,7 @@ export function model(name, x = 0, y = 0, z = 0, ry = 0, o = {}, parent) {
   const src = models[name], g = new THREE.Group(); if (!src) return g;
   const m = src.clone(true); _b.setFromObject(m); _b.getSize(_s); const s = o.h ? o.h / _s.y : o.w ? o.w / Math.max(_s.x, _s.z) : o.s ?? 1;
   m.scale.multiplyScalar(s); m.position.set(-(_b.min.x + _b.max.x) / 2 * s, -_b.min.y * s, -(_b.min.z + _b.max.z) / 2 * s); g.add(m);
-  g.position.set(x, y, z); g.rotation.set(o.rx ?? 0, ry, o.rz ?? 0); g.userData.size = _s.clone().multiplyScalar(s); if (o.shadow === false) g.traverse((q) => { q.castShadow = false; }); if (parent) parent.add(g); return g;
+  g.position.set(x, y, z); g.rotation.set(o.rx ?? 0, ry, o.rz ?? 0); g.userData.size = _s.clone().multiplyScalar(s); g.userData.kind = name; if (o.shadow === false) g.traverse((q) => { q.castShadow = false; }); if (parent) parent.add(g); return g;
 }
 export const hasModel = (n) => !!models[n];
 export const modelSize = (n) => { const src = models[n]; if (!src) return null; _b.setFromObject(src); return _b.getSize(new THREE.Vector3()); };

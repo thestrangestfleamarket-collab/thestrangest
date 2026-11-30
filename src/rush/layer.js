@@ -11,7 +11,7 @@ const MODES = { circuit: 'Circuit', time: 'Time trial', knockout: 'Knockout', dr
 const wait = setInterval(() => { if (window.__loop && window.__loop.X) { clearInterval(wait); boot(window.__loop, window.__loop.X); } }, 30);
 
 function boot(G, X) {
-  windows(G.scene, G.world.mats, G.hero.terminal.texture, G.renderer);
+  windows(G.scene, G.world.mats, G.hero.terminal.texture, G.renderer, (x, z) => Math.abs(X.Pi(x, z).off));
   const { Ji, A, B, v, st, Ae } = X, car = new Career(), q = new URLSearchParams(location.search), N = 480, o = {};
   const carOf = i => CARS.find(c => c.id === Ji[i].id), idx = id => Ji.findIndex(d => d.id === id), lapsOf = e => e.mode === 'knockout' ? e.field : e.laps || 1;
   let ev = EVENTS.find(e => e.id === q.get('e')) || EVENTS.find(e => e.track === R.track.id && car.open(e.cls) && !car.s.medals[e.id]) || EVENTS.find(e => e.track === R.track.id) || EVENTS[0], tier = ev.cls, race = null;

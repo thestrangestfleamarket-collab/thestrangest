@@ -209,6 +209,12 @@ export default {
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);
+    // CINDERSTRIDE (src/mech/): mechs on a wide land in Cinderwatch's look, its own page at /mech, to anyone with the link; the other games' models, baked, under /mech-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech") return page(env, url, "/mech", request, "no-cache");
+    if (p === "/mech/") return Response.redirect(url.origin + "/mech" + url.search, 301);
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/mech-assets/models.bin") {
+      const r = await env.ASSETS.fetch(new Request(url.origin + p)); if (!r.ok) return new Response("not found", { status: 404 });
+      const out = new Response(r.body, r); out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
     // SODIUM LOOP (src/sodium/): its own page at /sodium, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/sodium") return page(env, url, "/sodium", request, "no-cache");
     if (p === "/sodium/") return Response.redirect(url.origin + "/sodium" + url.search, 301);

@@ -26,6 +26,7 @@ const bake = () => {
     if (diag < 0.06 || nt > 6000) { skipped['fine ' + tag] = (skipped['fine ' + tag] || 0) + nt; return; }
     all.push({ o, mw: mw.clone(), tag, nt, k: nt / (diag * diag) }); };
   const top = (o) => { let q = o, last = o; while (q.parent && q.parent !== G.scene) { last = q; q = q.parent; } return (q.name || q.type) + '/' + (last.name || last.type); };
+  if (G.tank && G.tank.far) { G.tank.root.traverse((o) => { if (o.isInstancedMesh) o.visible = false; }); G.tank.far.visible = true; G.scene.updateMatrixWorld(true); }   // (the koi tank: its lit water as one plain block, tank.js; no fish)
   G.scene.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || !vis(o) || o.userData.dyn) return; let p = o; for (; p; p = p.parent) if (p === G.peopleRoot) return; const tag = top(o);
     if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M4); M4.premultiply(o.matrixWorld); one(o, M4, tag); } } else one(o, o.matrixWorld, tag); });
   // the plain large things first, then the finer, as many as the market's frame affords

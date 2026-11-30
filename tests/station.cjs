@@ -1,4 +1,4 @@
-// THE STATION CHECK: node tests/station.cjs. The station's simulation with no page: a quiet day, the orbit, a breach, scrubbers, power, the reactor, coolant, fire, the airlock, contacts and weapons, docking, the computer, a saved state.
+// THE STATION CHECK: node tests/station.cjs [dist/station.html] [folder for screenshots]. With a page, the room on a screen and in an emulated Quest 3 after the station's simulation with no page: a quiet day, the orbit, a breach, scrubbers, power, the reactor, coolant, fire, the airlock, contacts and weapons, docking, the computer, a saved state.
 const path = require('path'), { pathToFileURL } = require('url');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=station::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 
@@ -102,5 +102,31 @@ const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process
     bad = []; for (const id in CMDS) { try { const r = cmd(S, id, 'nonsense', 'nonsense'); if (typeof r.ok !== 'boolean') bad.push(id); } catch (e) { bad.push(id + ':' + e.message); } } ok(!bad.length, Object.keys(CMDS).length + ' commands all refuse nonsense without breaking (' + bad.join(' ') + ')');
     ok(Object.values(TLM).every(x => SYSTEMS[x.sys]) && Object.values(CMDS).every(x => SYSTEMS[x.sys] && x.doc) && Object.values(ALARMS).every(x => SYSTEMS[x.sys]) && Object.values(EQUIP).every(x => SYSTEMS[x.sys] && COMPS[x.comp]), 'every reading, command, alarm and piece of equipment belongs to a system the manual names'); }
 
+  const fs = require('fs'), PAGE = process.argv[2] && path.resolve(process.argv[2]), OUT = process.argv[3];
+  if (PAGE && fs.existsSync(PAGE)) { const { chromium } = require('playwright'), ROOT = path.dirname(PAGE); if (OUT) fs.mkdirSync(OUT, { recursive: true });
+    const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'application/json' }); r.end(d); }); });
+    await new Promise(r => srv.listen(0, r)); const URL = 'http://localhost:' + srv.address().port + '/' + path.basename(PAGE) + '?nolock&quiet&seed=3', exe = process.env.PW_CHROMIUM || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+    const b = await chromium.launch({ executablePath: exe, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    { const pg = await b.newPage({ viewport: { width: 960, height: 540 } }), errs = []; pg.on('pageerror', e => errs.push(e.message.slice(0, 300))); await pg.goto(URL); await pg.waitForFunction(() => window.__station, null, { timeout: 120000 }); await pg.click('#screen'); await pg.waitForTimeout(3000);
+      ok(await pg.evaluate(() => __station.G.mode === 'screen' && __station.S.t > 1), 'the page starts and the station runs');
+      ok(await pg.evaluate(() => __station.panels.length === 7 && __station.panels.every(p => { p.redraw(); return p.btns.length > 0; })), 'seven boards, each with its buttons');
+      ok(await pg.evaluate(() => __station.click('power', 'SCRAM') && __station.S.rx.scram), 'SCRAM on the power console scrams the reactor');
+      await pg.evaluate(() => { const T = __station; T.S.eq.galley.brk = false; T.S.eq.galley.trip = 'undervoltage'; T.rig.position.set(4.5, 0, 1.2); T.look(-Math.PI / 2, -0.275); }); await pg.waitForTimeout(800); await pg.mouse.click(480, 270); await pg.waitForTimeout(300);
+      ok(await pg.evaluate(() => __station.S.eq.galley.trip === null), 'walking up to the ALARMS board and clicking RESET ALL BREAKERS resets them');
+      await pg.evaluate(() => __station.click('alarm', 'HULL BREACH')); await pg.evaluate(() => __station.simulate(60)); ok(await pg.evaluate(() => __station.S.atm.inhibit && Object.keys(__station.S.alarm).some(a => a.startsWith('rdp.') || a.startsWith('plow.') || a === 'eclss.inhibit')), 'a drilled breach raises its alarms');
+      const z0 = await pg.evaluate(() => { __station.rig.position.set(0, 0, 4); __station.look(0, 0); return 4; }); await pg.keyboard.down('KeyW'); await pg.waitForTimeout(1200); await pg.keyboard.up('KeyW'); const z1 = await pg.evaluate(() => __station.rig.position.z); ok(z1 < z0 - 0.5, 'W walks forward (' + (z0 - z1).toFixed(1) + ' m)');
+      await pg.keyboard.down('KeyW'); await pg.waitForTimeout(4000); await pg.keyboard.up('KeyW'); const r = await pg.evaluate(() => { const p = __station.rig.position; return Math.hypot(p.x, p.z + 1.5); }); ok(r > 1.2, 'and a console stops you');
+      if (OUT) await pg.screenshot({ path: path.join(OUT, '01-ops.png') }); ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await pg.close(); }
+    { const IWER = fs.readFileSync(require.resolve('iwer/build/iwer.min.js'), 'utf8'), pg = await b.newPage({ viewport: { width: 800, height: 500 } }), errs = []; pg.on('pageerror', e => errs.push(e.message.slice(0, 300)));
+      await pg.addInitScript(IWER + ';window.xrDevice=new IWER.XRDevice(IWER.metaQuest3);xrDevice.installRuntime({forceInstall:true});xrDevice.position.set(0,1.7,0);');
+      await pg.goto(URL); await pg.waitForFunction(() => !document.getElementById('vr').disabled, null, { timeout: 120000 }).catch(() => { }); await pg.click('#vr');
+      ok(await pg.waitForFunction(() => __station.renderer.xr.isPresenting && __station.G.mode === 'vr', null, { timeout: 60000 }).then(() => true, () => false), 'the headset starts'); await pg.waitForTimeout(1500);
+      await pg.evaluate(() => { const T = __station; T.S.eq.galley.brk = false; T.S.eq.galley.trip = 'undervoltage'; const c = xrDevice.controllers.right; c.position.set(0.2, 1.0, -2.3); c.quaternion.set(0, Math.sin(-Math.PI / 4), 0, Math.cos(-Math.PI / 4)); }); await pg.waitForTimeout(600);
+      await pg.evaluate(() => xrDevice.controllers.right.updateButtonValue('trigger', 1)); await pg.waitForTimeout(500); await pg.evaluate(() => xrDevice.controllers.right.updateButtonValue('trigger', 0)); await pg.waitForTimeout(300);
+      ok(await pg.evaluate(() => __station.S.eq.galley.trip === null), 'a controller pointed at RESET ALL BREAKERS and its trigger pulled presses it');
+      const z0 = await pg.evaluate(() => __station.rig.position.z); await pg.evaluate(() => xrDevice.controllers.left.updateAxes('thumbstick', 0, -1)); await pg.waitForTimeout(1000); await pg.evaluate(() => xrDevice.controllers.left.updateAxes('thumbstick', 0, 0)); const z1 = await pg.evaluate(() => __station.rig.position.z);
+      ok(z1 < z0 - 0.3, 'the left stick walks (' + (z0 - z1).toFixed(1) + ' m)'); const y0 = await pg.evaluate(() => __station.rig.rotation.y); await pg.evaluate(() => xrDevice.controllers.right.updateAxes('thumbstick', 1, 0)); await pg.waitForTimeout(400); await pg.evaluate(() => xrDevice.controllers.right.updateAxes('thumbstick', 0, 0));
+      ok(Math.abs(await pg.evaluate(() => __station.rig.rotation.y) - y0 + Math.PI / 6) < 0.01, 'the right stick turns you a step'); ok(!errs.length, 'no page errors in the headset' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await pg.close(); }
+    await b.close(); srv.close(); }
   console.log(fails.length ? '\n' + fails.length + ' FAILED' : '\nall ok'); process.exit(fails.length ? 1 : 0);
 })();

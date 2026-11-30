@@ -94,7 +94,7 @@ function orbit(S, dt) {
   const f = (r, v) => accel(S, r, v, th), k1 = f(O.r, O.v), r2 = add(O.r, O.v, dt / 2), v2 = add(O.v, k1, dt / 2), k2 = f(r2, v2), r3 = add(O.r, v2, dt / 2), v3 = add(O.v, k2, dt / 2), k3 = f(r3, v3), r4 = add(O.r, v3, dt), v4 = add(O.v, k3, dt), k4 = f(r4, v4);
   for (let i = 0; i < 3; i++) { O.r[i] += dt / 6 * (O.v[i] + 2 * v2[i] + 2 * v3[i] + v4[i]); O.v[i] += dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]); }
   const L = 2 * Math.PI * (S.day0 + S.t / 86400) / 365.25, e = 23.44 * Math.PI / 180, s = [Math.cos(L), Math.sin(L) * Math.cos(e), Math.sin(L) * Math.sin(e)], along = dot(O.r, s);
-  O.sun = !(along < 0 && len(add(O.r, s, -along)) < RE);
+  O.s = s; O.sun = !(along < 0 && len(add(O.r, s, -along)) < RE);
 }
 export function elements(S) {
   const { r, v } = S.orb, d = len(r), s = len(v), a = 1 / (2 / d - s * s / MU), h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], e = Math.sqrt(Math.max(0, 1 - dot(h, h) / (MU * a)));

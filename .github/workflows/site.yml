@@ -85,10 +85,9 @@ jobs:
           k cinder  'src/cinder/|tools/cinder\.cjs|tests/cinder\.cjs'
           k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
           k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
-          k sodium  'src/sodium/|tools/sodium\.cjs|tests/sodium\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
-          k rush    'src/rush/|src/sodium/|tools/rush\.cjs|tests/rush\.cjs'
+          k rush    'src/rush/|tools/rush\.cjs|tests/rush\.cjs'
           k race    'src/race/|src/drive/vehicle\.js|data/cars\.json|tools/race\.cjs|tests/race\.cjs'
           k giant   'src/giant/|tools/giant\.cjs|tests/giant\.cjs|src/sushi/(sky|ephem|air)\.js|data/trees\.json'
           k ionfall 'src/ionfall/|data/ionfall/|tools/ionfall|tests/ionfall\.cjs'
@@ -381,10 +380,6 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' mech')
         run: node tests/mech.cjs dist/mech.html
-      - name: Sodium Loop (the night delivery drive at /sodium; a shift on a screen, then DRIVE IN VR in an emulated Quest 3)
-        timeout-minutes: 10
-        if: contains(steps.f.outputs.run, ' sodium')
-        run: node tests/sodium.cjs dist/sodium.html
       - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' frontline')
@@ -397,7 +392,7 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' ionfall')
         run: node tests/ionfall.cjs dist/ionfall.html
-      - name: Sodium Rush (street racing at /rush on SODIUM LOOP's street; the depot, a whole race, another road, then DRIVE IN VR in an emulated Quest 3)
+      - name: Sodium Rush (street racing at /rush; the depot, a whole race, another road, then DRIVE IN VR in an emulated Quest 3)
         timeout-minutes: 20
         if: contains(steps.f.outputs.run, ' rush')
         run: node tests/rush.cjs dist/rush.html

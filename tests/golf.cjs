@@ -54,6 +54,11 @@ const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, d
     const p1 = await ev(() => __game.game.env.pool.peak);
     ok(w.p0 > 0 && p1 > w.p0 && p1 > 0.004, 'the plunge pool is live water: the falls keep it moving and a ball makes a wave (' + w.p0.toFixed(4) + ' to ' + p1.toFixed(4) + ' m)');
     ok(w.n === w.koi && w.hid, 'the koi are THE MARKET\'s own models (' + w.n + ' of ' + w.koi + ')'); }
+  { await pg.waitForFunction(() => __game.game.env.life.ready, null, { timeout: 60000 }).catch(() => {});
+    const l0 = await ev(() => __game.game.env.life.list.map(c => [c.kind, c.x, c.z])); await pg.waitForTimeout(3000);
+    const l1 = await ev(() => { const e = __game.game.env; return e.life.list.map(c => ({ k: c.kind, x: c.x, z: c.z, wet: e.waterAt(c.x, c.z) > e.terrainH(c.x, c.z), vis: c.P.root.visible })); });
+    const kinds = new Set(l1.map(c => c.k)), moved = l1.filter((c, i) => Math.hypot(c.x - l0[i][1], c.z - l0[i][2]) > 0.003).length;
+    ok(['duck', 'crow', 'deer', 'frog', 'hare', 'butterfly'].every(k => kinds.has(k)) && l1.filter(c => c.k === 'duck').every(c => c.wet) && l1.filter(c => c.k === 'deer' || c.k === 'hare').every(c => !c.wet) && moved >= 5, 'wildlife: THE MARKET\'s ducks on the pool, crows, deer, a hare, frogs and butterflies, and they move (' + l1.length + ', ' + moved + ' moved)'); }
   { const k0 = await ev(() => __game.game.env.koi.map(k => [k.x, k.z])); await pg.waitForTimeout(8000);
     const k1 = await ev(() => { const e = __game.game.env; return e.koi.map(k => ({ x: k.x, z: k.z, wet: e.waterAt(k.x, k.z) > -100, pool: k.pool })); });
     ok(k1.length >= 8 && k1.every(k => k.wet) && k1.filter((k, i) => Math.hypot(k.x - k0[i][0], k.z - k0[i][1]) > 0.005).length >= k1.length - 1 && k1.some(k => k.pool) && k1.some(k => !k.pool), k1.length + ' koi swim, in the pool and in the stream, and keep to the water'); }

@@ -370,7 +370,7 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' cinder')
         run: node tests/cinder.cjs dist/cinder.html
-      - name: Ember Bowl (football on Cinderwatch's engine at /ember; a play called, snapped and played out on a screen, then in an emulated Quest 3, in VR and in passthrough: a table, then life size on the grass)
+      - name: Ember Bowl (football on Cinderwatch's engine at /ember; a play called, snapped and played out on a screen, then in an emulated Quest 3, in VR and in passthrough, a table and then life size on the grass)
         timeout-minutes: 12
         if: contains(steps.f.outputs.run, ' ember')
         run: node tests/ember.cjs dist/ember.html

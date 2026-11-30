@@ -275,7 +275,7 @@ export function buildEnvironment(e, renderer, scene, holes, mats, quality, A) {
     const pos = [], uvs = [], idx = [];
     run.forEach((q, i) => {
       for (const s of [-1, 1]) { const p = q.p.clone().addScaledVector(q.side, s * (q.w / 2 + 0.25)); pos.push(p.x, q.p.y, p.z); uvs.push(s * q.w / 2, q.s); }
-      if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx); g.computeVertexNormals();

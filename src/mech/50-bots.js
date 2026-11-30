@@ -12,7 +12,8 @@ function botTarget(e, range, mechsOnly) {
 function botThink(e, dt) {
   const A = e.ai, I = e.in, C = e.C, W1 = WPN[(e.wp.find(w => w.grp === 1) || e.wp[0]).k]; A.tk -= dt; A.errT -= dt; A.strafeT -= dt; A.jump = Math.max(0, A.jump - dt);
   if (A.errT <= 0) { A.errT = rr(.5, .9); A.skill = SKILL_ERR[G.skill] * A.sk * Math.max(.6, 1 - (G.mode === 'hold' ? G.wave * .04 : 0)); A.ex = rr(-1, 1) * A.skill; A.ez = rr(-1, 1) * A.skill; }
-  if (A.strafeT <= 0) { A.strafeT = rr(1.6, 4); A.strafe = rnd() < .5 ? -1 : 1; }
+  if (A.strafeT <= 0) { A.strafeT = e.ci === 0 ? rr(.8, 1.8) : rr(1.6, 4); A.strafe = rnd() < .5 ? -1 : 1; }
+  if (G.skill >= 2 && A.tk <= 0 && e.fuel > .4) for (const s of G.shots) if (s.k === 'missile' && s.tg === e.id && s.track && dist2(s.x, s.z, e.x, e.z) < 200) { A.jump = .45; A.strafe = -A.strafe; break; }
   if (A.tk <= 0) {
     A.tk = rr(.25, .4) * (G.skill === 0 ? 1.6 : 1); A.tgt = botTarget(e, 62); e.tgt = A.tgt ? A.tgt.id : null; if (e.heat > 86 && e.cool > 0 && rnd() < .4) mechCoolant(e); A.see = A.tgt ? losClear(e.x, e.y + C.h * .7, e.z, A.tgt.x, A.tgt.y + A.tgt.C.h * .6, A.tgt.z) : false;
     const hurtBad = e.hp < C.hp * .32; let goal = null;
@@ -28,7 +29,7 @@ function botThink(e, dt) {
   if (A.path && A.path.length) { let p = A.path[0]; while (A.path.length > 1 && Math.hypot(p[0] - e.x, p[1] - e.z) < 3.4) { A.path.shift(); p = A.path[0]; } const dx = p[0] - e.x, dz = p[1] - e.z, l = Math.hypot(dx, dz); if (l > 1.2) { mx = dx / l; mz = dz / l; } else if (A.path.length === 1) A.path = null; }
   if (T && A.see && !A.flee) {
     const dx = T.x - e.x, dz = T.z - e.z, d = Math.hypot(dx, dz) || 1, want = Math.min(e.r1, 46) * A.rangeK, px = -dz / d * A.strafe, pz = dx / d * A.strafe;
-    const push = d > want * 1.15 ? 1 : d < want * .6 ? -1 : 0; mx = dx / d * push + px * .8; mz = dz / d * push + pz * .8;
+    const push = d > want * 1.15 ? 1 : d < want * .6 ? -1 : 0; const sk = e.ci === 0 ? 1.6 : .8; mx = dx / d * push + px * sk; mz = dz / d * push + pz * sk;
   }
   if (A.sideT > 0) { A.sideT -= dt; const ox = mx; mx = mx * .3 - mz * A.side; mz = mz * .3 + ox * A.side; }
   A.want = Math.hypot(mx, mz); I.mx = mx; I.mz = mz; I.jump = A.jump > 0 && e.fuel > .15;
@@ -37,6 +38,7 @@ function botThink(e, dt) {
     const d = Math.hypot(T.x - e.x, T.z - e.z), lead = W1.speed ? d / W1.speed : 0, er = A.skill ? (.5 + d * .045) : 0;
     I.ax = T.x + T.vx * lead + A.ex * er; I.az = T.z + T.vz * lead + A.ez * er; I.ay = T.y + T.C.h * .55;
     const on = Math.abs(angDiff(e.tw, Math.atan2(I.ax - e.x, I.az - e.z))) < .16;
+    if (A.see && on && d < Math.min(e.r1, e.r2) * .55 && e.heat < 35 && G.skill > 0) I.f3 = true;
     if (A.see && on) { if (d < e.r1 * .98 && e.heat < 80 - W1.heat) I.f1 = true; if (d < e.r2 * .95 && d > 7 && e.heat < 60) I.f2 = true; }
   } else if (A.want > .1) { I.ax = e.x + mx * 20; I.az = e.z + mz * 20; I.ay = e.y + 2; }
 }
@@ -44,7 +46,7 @@ function addBot(i) {
   const ci = (i * 7 + 1) % 4, C = MECH_CLS[ci]; let team = 0;
   if (G.mode === 'hold') team = 2; else if (G.mode === 'team') { const n = [0, 0, 0]; for (const o of G.ents) if (o.kind === 'mech') n[o.team]++; team = n[1] <= n[2] ? 1 : 2; }
   const e = addEnt({ id: 'b' + i, ci, name: BOT_NAMES[i % BOT_NAMES.length], bot: true, local: true, own: NET.id, team, lo: i % 4 === 3 ? C.lo : C.alts[i % 3] });
-  e.ai = { tk: rnd() * .3, errT: 0, strafeT: 0, strafe: 1, ex: 0, ez: 0, sk: rr(.8, 1.25), hunt: rnd() < .75, skill: 1, rangeK: rr(.5, .75), jump: 0, pt: 0, stuck: 0, lx: 0, lz: 0, want: 0, side: 1, sideT: 0, path: null, roam: null, tgt: null };
+  e.ai = { tk: rnd() * .3, errT: 0, strafeT: 0, strafe: 1, ex: 0, ez: 0, sk: rr(.8, 1.25), hunt: rnd() < .75, skill: 1, rangeK: ci === 0 ? rr(.82, .95) : rr(.5, .75), jump: 0, pt: 0, stuck: 0, lx: 0, lz: 0, want: 0, side: 1, sideT: 0, path: null, roam: null, tgt: null };
   spawnEnt(e); return e;
 }
 function spawnNeutrals() {

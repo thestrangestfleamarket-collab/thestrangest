@@ -28,12 +28,15 @@ function netOpen(role, code, done) {
     }
   } catch (e) { NET.status = 'COULD NOT CONNECT'; NET.on = false; if (NET.fail) NET.fail(NET.status); }
 }
+// which side a joining pilot goes to: the host remembers what it told each, so two who join together are not both sent to one side
+function netTeam(id) { if (G.mode === 'hold') return 1; if (G.mode === 'ffa') return 0; if (G.mode !== 'team') return 0; const T = NET.teams || (NET.teams = {}); if (!T[id]) { let a = G.me && G.me.team === 1 ? 1 : 0, b = G.me && G.me.team === 2 ? 1 : 0; for (const k in T) if (T[k] === 1) a++; else b++; T[id] = a <= b ? 1 : 2; } return T[id]; }
 const fin = x => typeof x === 'number' && isFinite(x);
 function netRx(m) {
   if (!NET.on || !m || typeof m !== 'object' || typeof m.f !== 'string' || m.f === NET.id) return;
   const from = m.f.slice(0, 8);
   switch (m.t) {
-    case 'hi': if (NET.host && G.started) NET.send({ t: 'wel', to: from, seed: WLD.seed, limit: G.limit, clock: G.clock, mode: G.mode, time: G.time, skill: G.skill, team: G.mode === 'hold' ? 1 : G.mode === 'team' ? (G.ents.filter(e => e.kind === 'mech' && !e.bot && e.team === 1).length <= G.ents.filter(e => e.kind === 'mech' && !e.bot && e.team === 2).length ? 1 : 2) : 0, wave: G.wave, lives: G.lives, off: G.crates.filter(c => !c.on).map(c => c.id), fell: [...WLD.fell].slice(0, 300) }); break;
+    case 'hi': if (NET.host && G.started && G.mode === 'hold' && !(NET.teams && NET.teams[from])) { (NET.teams || (NET.teams = {}))[from] = 1; const nb = G.ents.filter(e => e.bot).length; if (nb < 9) addBot(nb + 10); }
+      if (NET.host && G.started) NET.send({ t: 'wel', to: from, seed: WLD.seed, limit: G.limit, clock: G.clock, mode: G.mode, time: G.time, skill: G.skill, team: netTeam(from), wave: G.wave, lives: G.lives, off: G.crates.filter(c => !c.on).map(c => c.id), fell: [...WLD.fell].slice(0, 300) }); break;
     case 'wel': if (!NET.host && !NET.joined && m.to === NET.id && fin(m.seed)) { NET.joined = true; NET.status = 'CODE ' + NET.code; if (NET.onWelcome) NET.onWelcome(m); } break;
     case 'full': if (!NET.joined) { NET.status = 'THAT GAME IS FULL'; if (NET.fail) NET.fail(NET.status); } break;
     case 's': {
@@ -63,7 +66,7 @@ function netRx(m) {
     case 'pk': if (from === 'h' && G.started) onCrate(m); break;
     case 'end': if (from === 'h' && G.started && !G.over) onEnd(m); break;
     case 'new': if (from === 'h' && G.started) newMatch(); break;
-    case 'bye': for (const e of G.ents.slice()) if (e.own === from && !e.local) { if (e.kind === 'mech' && e.id[0] === 'p') G.feed.push({ a: e.name, b: 'LEFT', t: G.t, plain: 1 }); removeEnt(e); } if (from === 'h') { NET.status = 'THE HOST LEFT'; setBanner('THE HOST LEFT', 5); } break;
+    case 'bye': if (NET.teams) delete NET.teams[from]; for (const e of G.ents.slice()) if (e.own === from && !e.local) { if (e.kind === 'mech' && e.id[0] === 'p') G.feed.push({ a: e.name, b: 'LEFT', t: G.t, plain: 1 }); removeEnt(e); } if (from === 'h') { NET.status = 'THE HOST LEFT'; setBanner('THE HOST LEFT', 5); } break;
   }
 }
 function netTick(dt) {

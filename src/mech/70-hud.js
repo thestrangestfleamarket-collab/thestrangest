@@ -73,10 +73,13 @@ const HUD = (() => {
     if (G.bannerT > 0) { G.bannerT -= dt; PX.text(g, G.banner, W / 2, Hh * .3, u * 3, '#ffe2a0', { align: 'c', outline: '#05070c', alpha: sat(G.bannerT * 2) }); }
     if (G.over > 0) { let y = Hh * .42; for (const e of ord.slice(0, 6)) { PX.text(g, e.name + '   ' + e.kills + ' / ' + e.deaths, W / 2, y, s2, e === me ? '#ffffff' : hex(e.tint), { align: 'c', shadow: '#05070c' }); y += 16 * u; } }
     if (H.hint > 0 && !XR.on) {
-      const l = UIN.touch ? ['LEFT THUMB WALKS · RIGHT THUMB AIMS AND FIRES'] : [UIN.pilot ? 'W S THROTTLE · A D TURN · X STOP' : 'WASD WALK · Q E TURN VIEW', 'MOUSE AIMS THE TORSO · CLICK GUNS · RIGHT CLICK MISSILES', 'F ALPHA STRIKE · SPACE JETS · SHIFT SPRINT (MASC)', 'R TARGET AND LOCK · C COOLANT · O OVERRIDE · B CHAIN FIRE', 'V PILOT CONTROLS · TAB SCORES · H THIS HELP'];
+      const l = UIN.touch ? ['LEFT THUMB WALKS · RIGHT THUMB AIMS AND FIRES'] : [UIN.pilot ? 'W S THROTTLE · A D TURN · X STOP' : 'WASD WALK · Q E TURN VIEW', 'MOUSE AIMS THE TORSO · CLICK GUNS · RIGHT CLICK MISSILES', 'F ALPHA STRIKE · SPACE JETS · SHIFT SPRINT (MASC)', 'R TARGET AND LOCK · C COOLANT · O OVERRIDE · B CHAIN FIRE', 'L MECH LAB · P PAUSE · V PILOT CONTROLS · TAB SCORES · H THIS HELP'];
       l.forEach((t, i) => PX.text(g, t, W / 2, pad + sa[1] + (46 + i * 9) * u, s, '#c8c0b0', { align: 'c', shadow: '#05070c', alpha: sat(H.hint) }));
     }
     if (XR.on && H.hint > 0) { PX.text(g, 'LEFT STICK WALKS · RIGHT HAND AIMS · RIGHT TRIGGER GUNS · LEFT TRIGGER MISSILES · A JETS', W / 2, Hh - pad - 17 * u, s, '#c8c0b0', { align: 'c', shadow: '#05070c' }); PX.text(g, 'B TARGET · Y COOLANT · X ALPHA STRIKE · GRIP MOVES THE TABLE · RIGHT STICK TURNS AND SIZES IT', W / 2, Hh - pad - 8 * u, s, '#c8c0b0', { align: 'c', shadow: '#05070c' }); }
+    if (UIN.touch && !XR.on && me) for (let i = 0; i < TOUCH_BTNS.length; i++) { const b = touchBtn(i), d = R.dpr || 1, on = b.id === 'ovr' ? me.ovr : b.id === 'jump' ? UIN.tjump : b.id === 'f2' ? UIN.tf2 : b.id === 'f3' ? UIN.tf3 : false; g.globalAlpha = on ? .85 : .45; g.fillStyle = on ? '#e8b04a' : '#0a0d14'; g.beginPath(); g.arc(b.x * d, b.y * d, b.r * d, 0, TAU); g.fill(); g.strokeStyle = '#e8b04a'; g.lineWidth = u; g.stroke(); g.globalAlpha = 1; PX.text(g, b.label, b.x * d, b.y * d - 3 * u, s, on ? '#05070c' : '#ffe2a0', { align: 'c' }); }
+    if (G.paused) PX.text(g, 'PAUSED', W / 2, Hh * .45, u * 3, '#ffe2a0', { align: 'c', outline: '#05070c' });
+    if (me && !me.alive && !G.over && !XR.on && !UIN.touch) PX.text(g, 'L · CHANGE MECH OR WEAPONS', W / 2, Hh * .58 + 20 * u, s, '#c8c0b0', { align: 'c', shadow: '#05070c' });
     // the map
     if (WLD) {
       const ms = (XR.on ? 150 : 84) * u, mx = W - pad - sa[2] - ms, my = Hh - pad - sa[3] - ms, k = ms / (2 * WLD.W), to = (x, z) => [mx + (x + WLD.W) * k, my + (z + WLD.W) * k];

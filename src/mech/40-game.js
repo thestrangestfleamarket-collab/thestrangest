@@ -22,9 +22,9 @@ function tintOf(e) { if (e.kind !== 'mech') return e.kind === 'tank' ? [.75, .7,
 function setLoadout(e, lo) {
   if (e.kind !== 'mech') return;
   const L = e.lo = loadoutOf(e.ci, lo), old = e.wp || []; e.eqp = L[4]; e.wp = [];
-  for (let i = 0; i < 4; i++) if (L[i]) { const o = old.find(w => w.slot === i && w.k === L[i]); e.wp.push(o || { k: L[i], slot: i, grp: i < 2 ? 1 : 2, cd: 0, bh: 0, jam: 0 }); }
+  for (let i = 0; i < 4; i++) if (L[i]) { const o = old.find(w => w.slot === i && w.k === L[i]), w = o || { k: L[i], slot: i, grp: 1, cd: 0, bh: 0, jam: 0 }; w.grp = e.grp && (e.grp[i] === 1 || e.grp[i] === 2) ? e.grp[i] : i < 2 ? 1 : 2; e.wp.push(w); }
   const ar = e.eqp === 'armor' ? 1.25 : 1; e.secM = SEC_W.map(w => e.C.hp * w * ar); e.spM = e.eqp === 'shield' ? 150 : 0;
-  e.r1 = Math.max(...e.wp.filter(w => w.grp === 1).map(w => WPN[w.k].range)); e.r2 = Math.max(...e.wp.filter(w => w.grp === 2).map(w => WPN[w.k].range));
+  e.r1 = Math.max(0, ...e.wp.filter(w => w.grp === 1).map(w => WPN[w.k].range)); e.r2 = Math.max(0, ...e.wp.filter(w => w.grp === 2).map(w => WPN[w.k].range));
 }
 function addEnt(o) {
   const old = G.byId.get(o.id); if (old) return old;
@@ -45,7 +45,7 @@ function spawnPoint(e) {
   let best = pts[0], bs = -1e9;
   for (let k = 0; k < 14; k++) {
     const s = pts[Math.floor(rnd() * pts.length)]; let near = 1e9, mate = 1e9; for (const o of G.ents) { if (o === e || !o.alive || o.kind !== 'mech') continue; const d = Math.hypot(o.x - s.x, o.z - s.z); if (foes(e, o)) near = Math.min(near, d); else mate = Math.min(mate, d); }
-    const sc = Math.min(near, 130) - Math.abs(near - 90) * .25 + rnd() * 30 - (mate < 1e8 ? Math.min(mate, 200) * .2 : 0); if (sc > bs) { bs = sc; best = s; }
+    const sc = Math.min(near, 130) - Math.abs(near - 90) * .25 + rnd() * 30 - (mate < 1e8 ? clamp(mate - 25, 0, 220) * .45 : 0); if (sc > bs) { bs = sc; best = s; }
   }
   return best;
 }
@@ -64,6 +64,7 @@ function mechFree(e, x, z, st) {
   if (g - e.y > Math.max(.16, 1.3 * st) + .04) return false;
   return true;
 }
+function refitMech(e) { const p = e.pending; if (!p) return; e.pending = null; e.ci = clamp(p.ci | 0, 0, 3); e.C = MECH_CLS[e.ci]; e.grp = p.grp || null; e.wp = []; setLoadout(e, p.lo); }
 function mechCoolant(e) { if (!e.alive || e.cool <= 0 || e.heat < 20) return; e.cool--; e.heat = Math.max(0, e.heat - 65); if (e.shut > 0) e.shut = Math.min(e.shut, .4); for (let k = 0; k < 14; k++) fxSmoke(e.x + rr(-.8, .8), e.y + e.C.h * rr(.3, .9), e.z + rr(-.8, .8), rr(-1, 1), rr(1, 3), rr(-1, 1), rr(.6, 1.2), .6, 1.4, .8, .9, 1, .5, { drag: .6 }); mwSfx('splash', e.x, e.z, .8); if (e === G.me) setBanner('COOLANT FLUSH · ' + e.cool + ' LEFT', 1.4); }
 function mechTarget(e) {
   const I = e.in; let list = G.ents.filter(o => o.alive && foes(e, o) && Math.hypot(o.x - e.x, o.z - e.z) < 85).sort((a, b) => dist2(a.x, a.z, I.ax, I.az) - dist2(b.x, b.z, I.ax, I.az));
@@ -75,7 +76,7 @@ function updateLock(e, dt) {
   if (!t) { let bd = 49; for (const o of G.ents) { if (!o.alive || !foes(e, o)) continue; const d = dist2(o.x, o.z, I.ax, I.az); if (d < bd) { bd = d; t = o; } } }
   let ok = false;
   if (t) { const d = Math.hypot(t.x - e.x, t.z - e.z); ok = d < 64 && d > 4 && (t.eqp !== 'ecm' || d < 28) && Math.abs(angDiff(e.tw, Math.atan2(t.x - e.x, t.z - e.z))) < .5; if (ok) { e.losT = (e.losT || 0) - dt; if (e.losT <= 0) { e.losT = .2; e.los = losClear(e.x, e.y + e.C.h * .8, e.z, t.x, t.y + t.C.h * .6, t.z); } ok = e.los; } }
-  if (ok && t.id === e.lockId) { const was = e.lockT; e.lockT = Math.min(1, e.lockT + dt / (1.3 * (t.eqp === 'ecm' ? 2.2 : 1))); if (was < 1 && e.lockT >= 1 && e === G.me) mwSfx('uiHover', e.x, e.z, 1, 1.6); }
+  if (ok && t.id === e.lockId) { const was = e.lockT; e.lockT = Math.min(1, e.lockT + dt / (1.3 * (t.eqp === 'ecm' ? 2.2 : 1) * (t.C.lockK || 1))); if (was < 1 && e.lockT >= 1 && e === G.me) mwSfx('uiHover', e.x, e.z, 1, 1.6); }
   else if (ok) { e.lockId = t.id; e.lockT = 0; } else { e.lockT = Math.max(0, e.lockT - dt * 1.6); if (e.lockT <= 0) e.lockId = null; }
 }
 function simMech(e, dt) {
@@ -140,8 +141,8 @@ const _mo = [0, 0, 0];
 function muzzleOf(e, slot) {
   const s = e.C.s, sn = Math.sin(e.tw), cs = Math.cos(e.tw), ci = Math.min(e.ci, 2);
   if (e.kind !== 'mech') { const f = e.kind === 'tank' ? 3.4 : 1.7; _mo[0] = e.x + sn * f; _mo[1] = e.y + 1.75; _mo[2] = e.z + cs * f; return _mo; }
-  if (slot > 1) { const o = slot === 3 ? -.6 * s : 0; _mo[0] = e.x - sn * .1 * s + cs * o; _mo[1] = e.y + (ci === 0 ? 3.4 : ci === 1 ? 3.9 : 4.2) * s; _mo[2] = e.z - cs * .1 * s - sn * o; return _mo; }
-  const sd = (slot === 0 ? 1 : -1) * (ci === 0 ? .72 : ci === 1 ? 1.05 : 1.34) * s, f = 1.7 * s, h = (ci === 0 ? 2.75 : ci === 1 ? 3.0 : 3.1) * s;
+  if (slot > 1) { const o = ci === 0 ? 0 : (slot === 3 ? -1 : 1) * (ci === 1 ? 1.05 : 1.34) * s, f = (ci === 0 ? -.1 : .5) * s; _mo[0] = e.x + sn * f + cs * o; _mo[1] = e.y + (ci === 0 ? 3.45 : ci === 1 ? 3.85 : 4.05) * s; _mo[2] = e.z + cs * f - sn * o; return _mo; }
+  const sd = (slot === 0 ? 1 : -1) * (ci === 0 ? .88 : ci === 1 ? 1.13 : 1.42) * s, f = 2.0 * s, h = (ci === 0 ? 2.36 : ci === 1 ? 2.68 : 2.8) * s;
   _mo[0] = e.x + cs * sd + sn * f; _mo[1] = e.y + h; _mo[2] = e.z - sn * sd + cs * f; return _mo;
 }
 // w is one of a mech's mounted weapons, or (a sentry's or a tank's) just the weapon's key

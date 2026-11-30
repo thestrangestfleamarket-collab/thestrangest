@@ -140,7 +140,7 @@ function makeWorld(seed) {
       let bi = 0; for (let k = 1; k < open.length; k++) if (fs.get(open[k]) < fs.get(open[bi])) bi = k;
       const c = open[bi]; open[bi] = open[open.length - 1]; open.pop(); if (c === g) { best = g; break; } if (done.has(c)) continue; done.add(c);
       const i = c % NN, j = Math.floor(c / NN), hh = Math.hypot(i - gi, j - gj); if (hh < bh) { bh = hh; best = c; }
-      for (let d = 0; d < 8; d++) { if (!navEdge(i, j, d)) continue; const q = (j + D8[d][1]) * NN + i + D8[d][0]; if (done.has(q)) continue; const ng = gs.get(c) + (d & 1 ? 1.414 : 1) * (navH[q] < WL ? 2.2 : 1); if (ng < (gs.has(q) ? gs.get(q) : 1e9)) { gs.set(q, ng); from.set(q, c); fs.set(q, ng + Math.hypot(q % NN - gi, Math.floor(q / NN) - gj)); open.push(q); } }
+      for (let d = 0; d < 8; d++) { if (!navEdge(i, j, d)) continue; const q = (j + D8[d][1]) * NN + i + D8[d][0]; if (done.has(q)) continue; const ng = gs.get(c) + (d & 1 ? 1.414 : 1) * (navH[q] < WL ? (bioAt(-W + (q % NN + .5) * NS, -W + (Math.floor(q / NN) + .5) * NS) === 3 ? 40 : 2.2) : 1); if (ng < (gs.has(q) ? gs.get(q) : 1e9)) { gs.set(q, ng); from.set(q, c); fs.set(q, ng + Math.hypot(q % NN - gi, Math.floor(q / NN) - gj)); open.push(q); } }
     }
     const out = []; for (let c = best; c !== s && c !== undefined; c = from.get(c)) out.push([-W + (c % NN + .5) * NS, -W + (Math.floor(c / NN) + .5) * NS]);
     out.reverse(); if (best === g) out.push([x1, z1]); return out;

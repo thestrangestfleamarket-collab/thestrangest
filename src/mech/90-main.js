@@ -17,6 +17,9 @@ function applyCamera() {
 
 // ---- the controls on a screen: keys and a mouse, or two thumbs
 const UIN = { pilot: false, thr: 0, b1: false, keys: {}, mx: 0, my: 0, b0: false, b2: false, touch: false, sticks: {}, mv: [0, 0], aim: [0, 0], aiming: false, tf2: false, tjump: false };
+// the thumb buttons on a touch screen: [what it does, its label, which edge, how far up from the middle]
+const TOUCH_BTNS = [['f2', 'MSL', 1, 0], ['f3', 'ALPHA', 1, 1], ['jump', 'JETS', 1, 2], ['tgt', 'TARGET', 0, 0], ['cool', 'COOL', 0, 1], ['ovr', 'OVERRIDE', 0, 2]];
+function touchBtn(i) { const b = TOUCH_BTNS[i]; return { id: b[0], label: b[1], x: b[2] ? R.cssW - 44 : 44, y: Math.max(R.cssH * .62, 250) - b[3] * 62, r: 27 }; }
 const _ao = new THREE.Vector3();
 function groundRay(ox, oy, oz, dx, dy, dz, out) {
   let pt = 0; for (let t = 0; t < 330; t += .7) { const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; if (y < mwGround(x, z)) { let a = pt, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (oy + dy * m < mwGround(ox + dx * m, oz + dz * m)) b = m; else a = m; } out[0] = ox + dx * b; out[1] = oy + dy * b; out[2] = oz + dz * b; return true; } pt = t; }
@@ -34,7 +37,7 @@ function readInput(me) {
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw); I.mx = cy * fx - sy * fy; I.mz = -sy * fx - cy * fy;
   I.pilot = UIN.pilot && !UIN.touch;
   if (I.pilot) { const dt = R.frameDt || 1 / 60; UIN.thr = clamp(UIN.thr + ((K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0)) * dt * 1.1, -.45, 1); if (K.KeyX) UIN.thr = 0; I.thr = Math.abs(UIN.thr) < .04 ? 0 : UIN.thr; I.turn = (K.KeyA || K.ArrowLeft ? 1 : 0) - (K.KeyD || K.ArrowRight ? 1 : 0); }
-  I.jump = !!K.Space || UIN.tjump; I.sprint = !!(K.ShiftLeft || K.ShiftRight); I.f1 = UIN.b0 || UIN.aiming || !!K.Digit1; I.f2 = UIN.b2 || !!K.Digit2 || UIN.tf2; I.f3 = UIN.b1 || !!K.KeyF;
+  I.jump = !!K.Space || UIN.tjump; I.sprint = !!(K.ShiftLeft || K.ShiftRight); I.f1 = UIN.b0 || UIN.aiming || !!K.Digit1; I.f2 = UIN.b2 || !!K.Digit2 || UIN.tf2; I.f3 = UIN.b1 || !!K.KeyF || !!UIN.tf3;
   if (UIN.touch) { if (UIN.aiming) { const ax = cy * UIN.aim[0] + sy * UIN.aim[1], az = -sy * UIN.aim[0] + cy * UIN.aim[1]; setAim(me, me.x + ax * 20, mwGround(me.x + ax * 20, me.z + az * 20), me.z + az * 20); } return; }
   const nx = UIN.mx / R.cssW * 2 - 1, ny = 1 - UIN.my / R.cssH * 2, c = R.cam;
   _ao.copy(c.position).addScaledVector(_cr, nx * (c.right - c.left) / 2).addScaledVector(_cu, ny * (c.top - c.bottom) / 2);
@@ -50,6 +53,8 @@ function mechKey(code) {
   const me = G.me; if (!me || !G.started) return;
   if (code === 'KeyV') { UIN.pilot = !UIN.pilot; UIN.thr = 0; try { localStorage.setItem('cs-pilot', UIN.pilot ? '1' : ''); } catch (e) {} setBanner(UIN.pilot ? 'PILOT CONTROLS: THROTTLE AND TURN' : 'ARCADE CONTROLS', 1.6); HUD.hint = 8; }
   if (code === 'KeyH') HUD.hint = HUD.hint > 0 ? 0 : 12;
+  if ((code === 'KeyP' || code === 'Escape') && !NET.on) { G.paused = !G.paused; if (G.paused) UIN.keys = {}; }
+  if (code === 'KeyL' && UIN.refit) UIN.refit();
   if (!me.alive) return;
   if (code === 'KeyR') mechTarget(me); if (code === 'KeyC') mechCoolant(me);
   if (code === 'KeyO') { me.ovr = !me.ovr; setBanner(me.ovr ? 'SHUTDOWN OVERRIDE ON' : 'SHUTDOWN OVERRIDE OFF', 1.2); }
@@ -68,11 +73,11 @@ function initInput() {
   const tch = e => {
     e.preventDefault(); UIN.touch = true; if (!AU.ready) AU.unlock();
     for (const t of e.changedTouches) {
-      if (e.type === 'touchstart') { const right = t.clientX > R.cssW / 2, top = t.clientY < R.cssH * .3; UIN.sticks[t.identifier] = { x: t.clientX, y: t.clientY, side: right ? (top ? 'f2' : 'aim') : (top ? 'jump' : 'mv') }; }
+      if (e.type === 'touchstart') { let side = t.clientX > R.cssW / 2 ? 'aim' : 'mv'; for (let i = 0; i < TOUCH_BTNS.length; i++) { const b = touchBtn(i); if (Math.hypot(t.clientX - b.x, t.clientY - b.y) < b.r + 6) side = b.id; } if (side === 'tgt') mechKey('KeyR'); if (side === 'cool') mechKey('KeyC'); if (side === 'ovr') mechKey('KeyO'); UIN.sticks[t.identifier] = { x: t.clientX, y: t.clientY, side }; }
       const s = UIN.sticks[t.identifier]; if (!s) continue;
-      if (e.type === 'touchend' || e.type === 'touchcancel') { if (s.side === 'mv') UIN.mv = [0, 0]; if (s.side === 'aim') UIN.aiming = false; if (s.side === 'f2') UIN.tf2 = false; if (s.side === 'jump') UIN.tjump = false; delete UIN.sticks[t.identifier]; continue; }
+      if (e.type === 'touchend' || e.type === 'touchcancel') { if (s.side === 'mv') UIN.mv = [0, 0]; if (s.side === 'aim') UIN.aiming = false; if (s.side === 'f2') UIN.tf2 = false; if (s.side === 'f3') UIN.tf3 = false; if (s.side === 'jump') UIN.tjump = false; delete UIN.sticks[t.identifier]; continue; }
       const dx = (t.clientX - s.x) / 50, dy = (t.clientY - s.y) / 50, l = Math.max(1, Math.hypot(dx, dy));
-      if (s.side === 'mv') UIN.mv = [dx / l, dy / l]; else if (s.side === 'aim') { UIN.aiming = Math.hypot(dx, dy) > .25; if (UIN.aiming) UIN.aim = [dx / l, -dy / l]; } else if (s.side === 'f2') UIN.tf2 = true; else UIN.tjump = true;
+      if (s.side === 'mv') UIN.mv = [dx / l, dy / l]; else if (s.side === 'aim') { UIN.aiming = Math.hypot(dx, dy) > .25; if (UIN.aiming) UIN.aim = [dx / l, -dy / l]; } else if (s.side === 'f2') UIN.tf2 = true; else if (s.side === 'f3') UIN.tf3 = true; else if (s.side === 'jump') UIN.tjump = true;
     }
   };
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) cv.addEventListener(ev, tch, { passive: false });
@@ -107,11 +112,12 @@ function step(dt) {
   if (me && me.alive && !G.over) readInput(me); else if (me) { me.in.mx = me.in.mz = 0; me.in.f1 = me.in.f2 = me.in.jump = false; }
   for (const e of G.ents) {
     if (!e.local) { simRemote(e, dt); continue; }
-    if (!e.alive) { if (!G.over) { e.dead -= dt; if (e.dead <= 0) { spawnEnt(e); e.bornAt = G.t; } } continue; }
+    if (!e.alive) { if (!G.over) { e.dead -= dt; if (e.dead <= 0) { refitMech(e); spawnEnt(e); e.bornAt = G.t; } } continue; }
     if (G.over) { e.in.mx = e.in.mz = 0; e.in.f1 = e.in.f2 = false; }
     if (e.kind === 'mech') { if (e.bot && !G.over) botThink(e, dt); simMech(e, dt); } else if (!G.over) simNeutral(e, dt);
   }
   updateShots(dt); updateCrates(dt);
+  if (G.warn > .5 && Math.floor(G.t * 3) !== Math.floor((G.t - dt) * 3) && me) mwSfx('uiDeny', me.x, me.z, .5, 1.5);
   if (me) { const F = G.focus, k = 1 - Math.exp(-dt * 9); F.x += (me.x - F.x) * k; F.z += (me.z - F.z) * k; F.y += (me.y - F.y) * (1 - Math.exp(-dt * 4)); }
   for (const e of G.ents) drawEnt(e);
   for (const b of G.hbars) { const c = b.me ? [.5, 1.6, .8] : b.f > .5 ? [1.7, 1.2, .4] : b.f > .25 ? [1.8, .8, .25] : [1.9, .35, .25]; FX.add.push(b.x, b.y, b.z, b.w * 1.06, .34, 0, 0, .12, .12, .14, 1, 6, 0, 0, 0); FX.add.push(b.x, b.y, b.z, b.w * Math.max(.05, b.f), .22, 0, 0, c[0], c[1], c[2], 1, 6, 0, 0, 0); }
@@ -140,6 +146,7 @@ function frame(now) {
   if (!XR.on && now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
   if (!G.started) { netTick(rdt); return; }
+  if (G.paused && !NET.on && !XR.on) { applyCamera(); renderFrame(); HUD.draw(0); return; }
   step(rdt); R.fade = Math.min(1, R.fade + rdt * 1.6);
   if (XR.on) { XR.update(rdt); HUD.draw(rdt); XR.render(); return; }
   applyCamera(); renderFrame(); HUD.draw(rdt);
@@ -165,7 +172,7 @@ function startGame(o) {
   if (Array.isArray(o.off)) for (const k of o.off) if (G.crates[k | 0]) G.crates[k | 0].on = false;
   G.mode = MODES[o.mode] ? o.mode : 'ffa'; G.skill = clamp(o.skill === undefined ? 1 : o.skill | 0, 0, 3); G.time = clamp(o.time | 0 || 600, 120, 1800); G.wave = clamp(o.wave | 0 || 1, 1, 99); G.waveK = 0; G.lives = typeof o.lives === 'number' ? o.lives | 0 : 5;
   G.limit = clamp(o.limit | 0 || 15, 3, 50); G.clock = typeof o.clock === 'number' ? clamp(o.clock, 0, G.time) : G.time; G.t = 0;
-  const me = G.me = addEnt({ id: NET.id, ci: o.ci, lo: o.lo, name: o.name, local: true, own: NET.id, team: G.mode === 'ffa' ? 0 : clamp(o.team | 0 || 1, 1, 2) }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0]);
+  const me = G.me = addEnt({ id: NET.id, ci: o.ci, lo: o.lo, grp: o.grp, name: o.name, local: true, own: NET.id, team: G.mode === 'ffa' ? 0 : clamp(o.team | 0 || 1, 1, 2) }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : G.mode === 'ffa' ? WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0] : (s => s[Math.floor(Math.random() * s.length)])(WLD.pois[G.mode === 'team' && me.team === 2 ? 2 : 0].spawns));
   if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : o.bots); i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
   G.focus.x = CAM.x = me.x; G.focus.z = CAM.z = me.z; G.focus.y = me.y; me.in.ax = me.x; me.in.az = me.z + 5;
   LOOKS.bi = -1; updateLand(0, true); applyCamera();
@@ -175,7 +182,8 @@ function startGame(o) {
 }
 function initMenu() {
   const $ = id => document.getElementById(id), menu = $('menu'), st = $('mstat'), get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  let ci = clamp(+get('cs-ci', 1) | 0, 0, 3), los = {}; try { los = JSON.parse(get('cs-lo', '{}')) || {}; } catch (e) { los = {}; }
+  let ci = clamp(+get('cs-ci', 1) | 0, 0, 3), los = {}, grps = {}; try { los = JSON.parse(get('cs-lo', '{}')) || {}; grps = JSON.parse(get('cs-grp', '{}')) || {}; } catch (e) { los = {}; grps = {}; }
+  const grpOf = () => [0, 1, 2, 3].map(i => { const v = grps[ci] && grps[ci][i]; return v === 1 || v === 2 ? v : i < 2 ? 1 : 2; });
   $('mname').value = get('cs-name', '').slice(0, 10); UIN.pilot = !!get('cs-pilot', ''); $('mctl').value = UIN.pilot ? 'pilot' : 'arcade';
   for (const [id, key, d] of [['mmode', 'cs-mode', 'ffa'], ['mskill', 'cs-skill', '1'], ['mbots', 'cs-bots', '5'], ['mlimit', 'cs-limit', '15'], ['mtime', 'cs-time', '10']]) { $(id).value = get(key, d); $(id).onchange = () => put(key, $(id).value); }
   $('mctl').onchange = () => { UIN.pilot = $('mctl').value === 'pilot'; put('cs-pilot', UIN.pilot ? '1' : ''); };
@@ -188,20 +196,26 @@ function initMenu() {
       if (i === 3 && ci !== 3) return; const d = document.createElement('div'), sel = document.createElement('select'); d.innerHTML = '<span>' + label + '</span>';
       const list = kind === 'eq' ? Object.keys(EQP) : Object.keys(WPN).filter(k => WPN[k].mount === kind);
       for (const k of list) { const o = document.createElement('option'), D = kind === 'eq' ? EQP[k] : WPN[k]; o.value = k; o.textContent = D.name + '  ' + D.tons + ' T' + (kind === 'eq' ? '' : '  ·  ' + D.dmg + (D.n > 1 ? '×' + D.n : '') + ' dmg  ' + (D.dmg * (D.n || 1) / D.cd).toFixed(0) + '/s  heat ' + D.heat + '  ' + Math.round(D.range * 5) + ' m'); sel.appendChild(o); }
-      sel.value = lo[i]; sel.onchange = () => { const n = cur(); n[i] = sel.value; los[ci] = n; put('cs-lo', JSON.stringify(los)); tally(); }; d.appendChild(sel); lab.appendChild(d);
+      sel.value = lo[i]; sel.onchange = () => { const n = cur(); n[i] = sel.value; los[ci] = n; put('cs-lo', JSON.stringify(los)); tally(); }; d.appendChild(sel);
+      if (kind !== 'eq') { const gs = document.createElement('select'); gs.className = 'grp'; gs.innerHTML = '<option value="1">GROUP 1 · CLICK</option><option value="2">GROUP 2 · RIGHT CLICK</option>'; gs.value = grpOf()[i]; gs.onchange = () => { const n = grpOf(); n[i] = +gs.value; grps[ci] = n; put('cs-grp', JSON.stringify(grps)); }; d.appendChild(gs); }
+      lab.appendChild(d);
     });
     tally();
   };
   const tally = () => { const raw = (los[ci] || MECH_CLS[ci].lo), t = loadoutTons(raw.map((k, i) => i === 3 && ci !== 3 ? '' : k)), cap = MECH_CLS[ci].tons, e = EQP[raw[4]]; over = t > cap; tons.textContent = t + ' / ' + cap + ' TONS' + (over ? '  ·  TOO HEAVY: IT WILL NOT DEPLOY' : '') + (e && e.blurb ? '  ·  ' + e.blurb : ''); tons.style.color = over ? '#ff5a3a' : '#a79e8a'; for (const b of menu.querySelectorAll('button.go')) b.disabled = over; };
   pick();
-  const opts = () => { const name = ($('mname').value || 'PILOT').replace(/[^A-Za-z0-9 _\-]/g, '').slice(0, 10).toUpperCase() || 'PILOT'; put('cs-name', name); put('cs-ci', ci); return { ci, lo: cur(), name, bots: clamp(+$('mbots').value | 0, 0, 9), mode: $('mmode').value, skill: +$('mskill').value | 0, limit: +$('mlimit').value | 0, time: (+$('mtime').value | 0) * 60 }; };
+  const opts = () => { const name = ($('mname').value || 'PILOT').replace(/[^A-Za-z0-9 _\-]/g, '').slice(0, 10).toUpperCase() || 'PILOT'; put('cs-name', name); put('cs-ci', ci); return { ci, lo: cur(), grp: grpOf(), name, bots: clamp(+$('mbots').value | 0, 0, 9), mode: $('mmode').value, skill: +$('mskill').value | 0, limit: +$('mlimit').value | 0, time: (+$('mtime').value | 0) * 60 }; };
   const busy = t => { st.textContent = t; for (const b of menu.querySelectorAll('button.go')) b.disabled = !!t || over; };
   const go = (o) => { busy('Raising the land…'); setTimeout(() => { try { startGame(o); } catch (e) { busy(''); st.textContent = 'Could not start: ' + e.message; throw e; } }, 30); };
-  const seed = () => HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000), joined = m => go(Object.assign(opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, mode: m.mode, time: m.time, skill: m.skill, team: m.team, wave: m.wave, lives: m.lives, bots: 0 }));
+  const seed = () => HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000), joined = m => go(Object.assign(HASH.ci !== undefined ? { ci: clamp(+HASH.ci | 0, 0, 3), lo: null, grp: null, name: opts().name } : opts(), { seed: m.seed, limit: m.limit, clock: m.clock, off: m.off, fell: m.fell, mode: m.mode, time: m.time, skill: m.skill, team: m.team, wave: m.wave, lives: m.lives, bots: 0 }));
   NET.fail = t => { netClose(); busy(''); st.textContent = t; };
   $('msolo').onclick = () => { if (!AU.ready) AU.unlock(); netClose(); go(Object.assign(opts(), { seed: seed() })); };
   $('mhost').onclick = () => { if (!AU.ready) AU.unlock(); const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); busy('Opening game ' + code + '…'); netOpen('host', code, () => go(Object.assign(opts(), { seed: seed() }))); };
   $('mjoin').onclick = () => { if (!AU.ready) AU.unlock(); const code = $('mcode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.length !== 4) { st.textContent = 'Type the four-letter code your host sees.'; return; } busy('Looking for game ' + code + '…'); netOpen('join', code, joined); };
+  // the lab again between lives: what you pick is fitted the next time you deploy
+  UIN.refit = () => { if (!G.started || XR.on) return; const open = menu.hidden; menu.hidden = !open; menu.classList.toggle('refit', open); st.textContent = ''; };
+  $('mrefit').onclick = () => { if (over || !G.me) return; G.me.pending = { ci, lo: cur(), grp: grpOf() }; put('cs-ci', ci); menu.hidden = true; setBanner(G.me.alive ? 'REFIT ON YOUR NEXT DEPLOY' : 'REFITTING', 2); };
+  $('mback').onclick = () => { menu.hidden = true; };
   menu.hidden = false;
   const H = o => { const b = opts(); if (HASH.ci !== undefined) { b.ci = clamp(+HASH.ci | 0, 0, 3); b.lo = HASH.lo ? String(HASH.lo).split(',') : MECH_CLS[b.ci].lo; } if (HASH.mode) b.mode = HASH.mode; if (HASH.skill !== undefined) b.skill = +HASH.skill; if (HASH.pilot !== undefined) UIN.pilot = !!+HASH.pilot; return Object.assign(b, o); };
   if (HASH.solo) go(H({ seed: +(HASH.seed || 7), bots: HASH.bots !== undefined ? +HASH.bots : 5 }));
@@ -223,7 +237,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault()); R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });
   window.addEventListener('pagehide', () => netClose());
-  window.__mw = { spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
+  window.__mw = { touchBtn, refitMech, netTick, spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
   return mwFetchModels().then(() => {
     initKits(); initMechKits(); HUD.init(); XR.init(); initInput(); initMenu();
     const ld = document.getElementById('load'); if (ld && !G.started) ld.hidden = true;

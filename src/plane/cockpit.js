@@ -32,15 +32,15 @@ export async function init(app) {
   sign('FLIGHT DECK', 0.3, 0.075, X + 0.035, UF + 2.0, 0, '#1a1206', '#ffb23a'); sign('CREW ONLY', 0.2, 0.05, X + 0.022, UF + 1.6, 0, '#d8d4ca', '#b3261e');
   add('darkPlastic', box(0.02, 0.12, 0.08, X + 0.02, UF + 1.2, DW + 0.08)); add('chrome', box(0.05, 1.92, 0.025, X, UF + 0.96, DW + 0.012)); add('chrome', box(0.05, 1.92, 0.025, X, UF + 0.96, -DW - 0.012));
   sign('CREW REST', 0.2, 0.05, X + 0.584, UF + 1.86, -0.76, '#d8d4ca', '#2a2c31');
-  for (const s of [-1]) {
+  for (const s of [-1, 1]) {
     add('laminate', box(0.55, 1.2, 0.28, X + 0.3, UF + 0.6, s * 1.58)); add('laminate', box(0.55, 0.1, 0.92, X + 0.3, UF + 1.81, s * 0.98)); add('laminate', box(0.03, 1.8, 0.92, X + 0.03, UF + 0.9, s * 0.98));
     for (const zz of [0.535, 0.99, 1.44]) add('laminate', box(0.55, 1.8, 0.03, X + 0.3, UF + 0.9, s * zz)); add('greyPlastic', box(0.55, 0.06, 0.92, X + 0.3, UF + 0.03, s * 0.98));
     add('white', box(0.5, 0.04, 0.42, X + 0.3, UF + 0.44, s * 0.76)); add('white', box(0.5, 0.03, 0.42, X + 0.3, UF + 1.15, s * 0.76));
     add('chrome', cyl(0.01, 0.01, 0.42, X + 0.3, UF + 1.66, s * 1.215, [Math.PI / 2, 0, 0], 8)); 
     addObstacle(X, X + 0.58, UF, UF + 1.9, s * 0.52, s * 2.6).occ = false;
-    for (const [zc, w, lab] of [[0.76, 0.44, 'Crew rest door'], [1.22, 0.44, 'Crew closet']]) app.hinged(mat([X + 0.59, UF + 0.07, s * zc - w / 2], [0, -Math.PI / 2, 0], [w, 1.72, w]), 1.6, lab);
-    add('red', cyl(0.045, 0.045, 0.3, X + 0.5, UF + 0.2, s * 0.46, null, 12)); add('black', cyl(0.018, 0.02, 0.07, X + 0.5, UF + 0.38, s * 0.46, null, 8));
-    { const n = new THREE.Vector3(X + 0.55, UF + 0.42, s * 0.46), dv = new THREE.Vector3(1, 0, 0); addInteract([X + 0.44, UF + 0.04, s * 0.46 - 0.06], [X + 0.56, UF + 0.44, s * 0.46 + 0.06], 'Fire extinguisher', () => { app.fluid.spray(n, dv); emit('sfx', { name: 'spray', x: X, vol: 0.8 }); emit('msg', 'A short burst of extinguishing agent.'); }); }
+    for (const [zc, w, lab] of [[0.76, 0.44, s < 0 ? 'Crew rest door' : 'Coat closet'], [1.22, 0.44, s < 0 ? 'Crew closet' : 'Coat closet']]) app.hinged(mat([X + 0.59, UF + 0.07, s * zc - w / 2], [0, -Math.PI / 2, 0], [w, 1.72, w]), 1.6, lab);
+    add('red', cyl(0.045, 0.045, 0.3, X + 0.5, UF + 0.62, s * 0.46, null, 12)); add('black', cyl(0.018, 0.02, 0.07, X + 0.5, UF + 0.8, s * 0.46, null, 8)); add('chrome', box(0.02, 0.025, 0.1, X + 0.5, UF + 0.64, s * 0.5));
+    { const n = new THREE.Vector3(X + 0.55, UF + 0.84, s * 0.46), dv = new THREE.Vector3(1, 0, 0); addInteract([X + 0.44, UF + 0.46, s * 0.46 - 0.06], [X + 0.56, UF + 0.86, s * 0.46 + 0.06], 'Fire extinguisher', () => { app.fluid.spray(n, dv); emit('sfx', { name: 'spray', x: X, vol: 0.8 }); emit('msg', 'A short burst of extinguishing agent.'); }); }
   }
   // ---- coaming, glareshield, panel carcass, pedestal, side consoles
   add('black', loftX(x => { const y = lerp(2.9, 3.6, clamp((x - 2.3) / 1.1, 0, 1)), w = wallZ(x, y) + 0.1; return [[y, -w], [y, w]]; }, [2.3, 2.85, 3.4], true));

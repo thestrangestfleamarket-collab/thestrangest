@@ -35,9 +35,9 @@ const settings = Object.assign({
 if (params.get('name')) settings.name = params.get('name').slice(0, 20);
 const save = () => store.set(KEY, JSON.stringify(settings));
 const QUALITY = {
-  low: { pr: 0.75, shadows: false, shadowSize: 1024, terrainSeg: 140, propScale: 0.5, fb: 0.8, fov: 1, scan: 0.1, grass: 9000, trees: 5, treeKinds: 2, farTrees: 200, mist: 8, fireflies: 60, bloom: false, lamps: 0, treeLOD: 0.3, koi: 8 },
-  medium: { pr: 1, shadows: true, shadowSize: 1024, terrainSeg: 200, propScale: 0.8, fb: 1.0, fov: 0.8, scan: 0.25, grass: 36000, trees: 9, treeKinds: 3, farTrees: 500, mist: 18, fireflies: 120, bloom: false, lamps: 1, treeLOD: 0.55, koi: 12 },
-  high: { pr: 1.5, shadows: true, shadowSize: 2048, terrainSeg: 300, propScale: 1, fb: 1.2, fov: 0.4, scan: 0.6, grass: 110000, trees: 14, treeKinds: 5, farTrees: 1100, mist: 34, fireflies: 220, bloom: true, lamps: 3, treeLOD: 1, koi: 16 },
+  low: { pr: 0.75, shadows: false, shadowSize: 1024, terrainSeg: 140, propScale: 0.5, fb: 0.8, fov: 1, scan: 0.1, grass: 9000, trees: 5, treeKinds: 2, farTrees: 4000, mist: 14, fireflies: 60, bloom: false, butterflies: 16, lamps: 0, treeLOD: 0.3, koi: 8 },
+  medium: { pr: 1, shadows: true, shadowSize: 1024, terrainSeg: 200, propScale: 0.8, fb: 1.0, fov: 0.8, scan: 0.25, grass: 36000, trees: 9, treeKinds: 3, farTrees: 10000, mist: 30, fireflies: 120, bloom: false, butterflies: 28, lamps: 1, treeLOD: 0.55, koi: 12 },
+  high: { pr: 1.5, shadows: true, shadowSize: 2048, terrainSeg: 300, propScale: 1, fb: 1.2, fov: 0.4, scan: 0.6, grass: 110000, trees: 14, treeKinds: 5, farTrees: 22000, mist: 48, fireflies: 220, bloom: true, butterflies: 40, lamps: 3, treeLOD: 1, koi: 16 },
 };
 const Q = () => QUALITY[settings.quality] || QUALITY.high;
 

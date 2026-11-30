@@ -9,7 +9,7 @@ function initMaterials() {
 // the night: the light, mist, ground cover and falling weather of one of CINDERWATCH's lands; wet and wind are what it does to the game
 const NIGHTS = [['CLEAR', 'ashen', 0, .15], ['SNOW', 'frost', .6, .3], ['EMBERS', 'ember', 0, .2], ['MIST', 'fen', .3, .05], ['DUST', 'dunes', 0, .6]];
 function setLook(i) {
-  const N = NIGHTS[i], b = BIOMES.find(x => x.key === N[1]) || BIOMES[0], L = lookOf(b); L.hi[0] *= 1.12; L.mi[0] *= 1.25; L.mist[2] *= .7; G.night = i;
+  const N = NIGHTS[i], b = BIOMES.find(x => x.key === N[1]) || BIOMES[0], L = lookOf(b); L.hi[0] *= 1.3; L.mi[0] *= 1.5; L.mist[2] *= .7; G.night = i;
   applyLook(L); setWeather(b.wx, true); SH.uWind.value = b.sway || 1; SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);
   STAD.moon = b.moonPos; const sc = LT.moon.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 20; sc.bottom = -20; sc.updateProjectionMatrix();
   if (sim) { sim.wx.wet = N[2]; sim.wx.wind = N[3]; }
@@ -17,7 +17,7 @@ function setLook(i) {
 // words on the grass: each lit dot of CINDERWATCH's pixel letters laid as a small white slab
 function fieldText(S, str, cx, cz, dot, rot, col) {
   const w = PX.measure(str), h = PX.CAP, cv = document.createElement('canvas'); cv.width = w + 2; cv.height = h + 4; const g = cv.getContext('2d'); PX.text(g, str, 1, 1, 1, '#ffffff'); const d = g.getImageData(0, 0, cv.width, cv.height).data, c = Math.cos(rot), s = Math.sin(rot);
-  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 128 && d[(y * cv.width + x) * 4] > 128) { const u = (x - cv.width / 2) * dot, v = (y - cv.height / 2) * dot; S.box(dot * 1.02, .012, dot * 1.02, cx + u * c - v * s, .028, cz + u * s + v * c, col, { jit: 0, rough: .8, emis: .01, r: [0, -rot, 0] }); }
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 128 && d[(y * cv.width + x) * 4] > 128) { const u = (x - cv.width / 2) * dot, v = (y - cv.height / 2) * dot; S.box(dot * 1.02, .02, dot * 1.02, cx + u * c - v * s, .05, cz + u * s + v * c, col, { jit: 0, rough: .8, emis: .01, r: [0, -rot, 0] }); }
 }
 // everything here is laid out in metres, a real stadium's, and put in the scene at MU: the table is the true thing made small
 function buildStadium() {

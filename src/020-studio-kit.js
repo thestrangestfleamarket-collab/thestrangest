@@ -151,7 +151,7 @@ function sofa(x,y,f=[0,1]){ '@later'; SHARED.PNAME='sofa'; const r=rect(x,y,f,1.
   const cl=k=>(s,t,z)=>worn(mt('carpet',hash(Math.floor(t*40),Math.floor(z),61)<.15?sh(c,.92):c),t,z,k);
   return prop([fb(r,0,1,0,1,0,3,AP.clothD,null),fb(r,.08,.92,0,.78,3,18,c,cl(63),(t,d)=>{ const m=Math.abs(t-.5); return mt('carpet',m<.012||t<.1||t>.9||d<.08?sh(c,.8):d>.65?sh(c,.92):hash(Math.floor(t*60),Math.floor(d*30),65)<.15?sh(c,.94):sh(c,1.04)); },{foot:1}),
     fb(r,.08,.92,.78,1,3,36,c,cl(67),()=>sh(mt('carpet',c),.96),{foot:1}),fb(r,0,.08,0,1,3,27,c,cl(69),()=>sh(mt('carpet',c),.96),{foot:1}),fb(r,.92,1,0,1,3,27,c,cl(71),()=>sh(mt('carpet',c),.96),{foot:1})]); }
-function rug(x,y,f=[0,1]){ '@later'; SHARED.PNAME='rug'; const r=rect(x,y,f,2.6,3.1), c=AP.rug, d=AP.rugD;
+function rug(x,y,f=[0,1]){ SHARED.PNAME='rug'; const r=rect(x,y,f,2.6,3.1), c=AP.rug, d=AP.rugD;
   return prop([fb(r,0,1,0,1,0,1,c,null,(t,dd,X,Y)=>{ const e=Math.min(t,1-t)*2.6, ee=Math.min(dd,1-dd)*3.1, n=hash(Math.floor(X*48),Math.floor(Y*48),73), m=Math.abs(t-.5)*2.6/1.3+Math.abs(dd-.5)*3.1/1.55;
     let q=e<.05||ee<.05?sh(d,.8):e<.18||ee<.18?d:e<.22||ee<.22?sh(c,1.15):m<.5?(Math.abs(m-.45)<.04?sh(c,1.2):d):Math.abs(m-.6)<.03?sh(c,1.15):c;
     return mt('carpet',n<.3?sh(q,.92):n>.94?sh(q,1.08):q); })],null,{walk:true,flat:true}); }

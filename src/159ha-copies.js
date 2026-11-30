@@ -30,7 +30,7 @@ const COPIES={}; window.COPIES=COPIES;
 
   /* ---------- the hooks the paintings (159h) call: the guide, the note on FINISH, the judging ---------- */
   PAINTINGS.copy=COPIES;
-  COPIES.guide=async i=>{ '@later'; await load(); const w=byId(i); if(!w)return null; try{ return {img:await pic(w.i),a:+guideA().toFixed(2),on:true}; }catch(e){ return null; } };
+  COPIES.guide=async i=>{ await load(); const w=byId(i); if(!w)return null; try{ return {img:await pic(w.i),a:+guideA().toFixed(2),on:true}; }catch(e){ return null; } };
   COPIES.note=i=>{ const w=byId(i); return w?`A COPY AFTER ${w.a.toUpperCase()}: ON SIGNING IT IS SCORED AGAINST THE MASTERWORK (A PASS FROM ${mark(w.b)}%). IT IS SIGNED BY YOU AND MARKED AS A COPY.`:null; };
   COPIES.judge=async(i,img,bg)=>{ '@later'; await load(); const w=byId(i); if(!w)return null; let s=0; try{ s=score(img,await pic(w.i),bg); }catch(e){ console.warn('copy score',e); }
     const b=w.b, m=mark(b), pass=s>=m, t=T(w), l=t.lvl, R=S(); R[i]=Math.max(R[i]||0,s); FORAGE.save();

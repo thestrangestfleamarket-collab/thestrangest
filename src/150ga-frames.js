@@ -50,6 +50,6 @@ import {ROOMK} from './150a-bedroom.js';
 
   /* ---------- the piece, its wire, and what the layout keeps ---------- */
   ROOMK.parts.push(c=>{ '@apts'; const D={kind:KIND,name:KIND,loose:false,m:0,wire:'frame',sol:[],shf:[],mount:'wall',dept:'frames',deptName:'FRAMES',price:20}; Object.defineProperty(D,'tpl',{configurable:true,enumerable:true,get(){ const t=make(); Object.defineProperty(D,'tpl',{value:t,enumerable:true}); return t; }}); c.R.kinds[KIND]=D; });
-  ROOMK.wires.frame=(un,c)=>{ '@later'; un.st.frTh=c.hit(un,()=>FRAMES.title(un),()=>FRAMES.open(un)); FRAMES.show(un); };
+  ROOMK.wires.frame=(un,c)=>{ un.st.frTh=c.hit(un,()=>FRAMES.title(un),()=>FRAMES.open(un)); FRAMES.show(un); };
   ROOMK.keep.push({out:(L,A)=>{ const o={}; if(A)for(const un of A.units())if(un.kind===KIND&&FRAMES.pics[un.id])o[un.id]=FRAMES.pics[un.id]; if(Object.keys(o).length)L.frames=o; },
     in:(L,A)=>{ FRAMES.pics={...(L&&L.frames||{})}; if(A)for(const un of A.units())if(un.kind===KIND)FRAMES.show(un); FRAMES.close(); }}); }

@@ -27,7 +27,7 @@ await grab('playhouse',async()=>{ if(AWAY.has('playhouse'))return; const MS=STOR
     const P2=ROOMS.part(G,()=>{ for(const t of K.things)UI.thing({...t,reach:t.reach*MH,near:t.near*MH,tall:t.tall*MV}); if(STORE.furnish&&STORE.furnish.playhouse)STORE.furnish.playhouse(STORE.playFrame,K); });
     SO=K.sol.map(([a,b,c,d])=>[OX+a*MH,OZ+b*MH,OX+c*MH,OZ+d*MH]); SOL.up.push(...SO);
     P=P2; return P2; };
-  const unbuild=()=>{ '@later'; for(const r of SO){ const i=SOL.up.indexOf(r); if(i>=0)SOL.up.splice(i,1); } SO=[]; for(const p of PHX.parts)if(p.drop&&K)p.drop(K); LT=[];
+  const unbuild=()=>{ for(const r of SO){ const i=SOL.up.indexOf(r); if(i>=0)SOL.up.splice(i,1); } SO=[]; for(const p of PHX.parts)if(p.drop&&K)p.drop(K); LT=[];
     if(G){ G.traverse(c=>{ if(c.geometry)c.geometry.dispose(); }); G.removeFromParent(); G=null; } K=null; P=null; };
   const inside=()=>!!K&&ROOMS.offIn&&ROOMS.offIn()==='playhouse';
   // the ground inside: the yard, the galleries (the one you are on), the stair, the stage and its steps

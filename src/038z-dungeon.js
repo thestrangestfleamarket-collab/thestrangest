@@ -122,11 +122,11 @@ function skull(cx,cy,z,r=.14){ '@later'; const h=r*46, bone=(u,v)=>{ const e=u*u
     fi:(y,zz)=>{ const c=bone((y-cy)/(r*.85),(zz-z)/h); return c&&sh(c,.74); },fj:(x,zz)=>{ const c=bone((x-cx)/r,(zz-z)/h); return c&&sh(c,.88); }}; }
 CATALOG['skull']=(x,y)=>{ SHARED.PNAME='skull'; return prop([skull(x,y,0)],null,{}); };
 CAT_INFO['skull']={no:'P-951',name:'Skull',dept:'Dungeon',price:0,desc:'A human skull on the stones, its sockets dark. Whose, nobody left to say.',mat:'bone'};
-function bone(x,y,len,alongX,z,seed){ '@later'; const w=.1, L=len/2, sh2=hash(seed,1,0)<.5?.94:1.04, col=sh(C.bone,sh2);
+function bone(x,y,len,alongX,z,seed){ const w=.1, L=len/2, sh2=hash(seed,1,0)<.5?.94:1.04, col=sh(C.bone,sh2);
   const shape=(a,b)=>{ const A=Math.abs(a), B=Math.abs(b); if(A>L)return null; if(A>L-.06)return Math.hypot((A-(L-.03))/.05,b/.05)<1||Math.hypot((A-(L-.03))/.05,(B-.03)/.04)<1?col:null; return B<.022?col:null; };
   const b={x0:alongX?x-L:x-w/2,y0:alongX?y-w/2:y-L,x1:alongX?x+L:x+w/2,y1:alongX?y+w/2:y+L,z0:z,z1:z+1.6,foot:z===0?1:0,nb:1,c:col,top:(X,Y)=>shape(alongX?X-x:Y-y,alongX?Y-y:X-x),
     fi:(Y,zz)=>shape(alongX?0:Y-y,alongX?Y-y:0)&&sh(col,.72),fj:(X,zz)=>shape(alongX?X-x:0,alongX?0:X-x)&&sh(col,.86)}; return b; }
-function ribs(x,y,z){ '@later'; return {x0:x-.22,y0:y-.16,x1:x+.22,y1:y+.16,z0:z,z1:z+1,foot:z===0?1:0,nb:1,c:C.bone,top:(X,Y)=>{ const u=X-x, v=Y-y; if(Math.abs(u)<.02&&v>-.14&&v<.14)return sh(C.bone,.9);
+function ribs(x,y,z){ return {x0:x-.22,y0:y-.16,x1:x+.22,y1:y+.16,z0:z,z1:z+1,foot:z===0?1:0,nb:1,c:C.bone,top:(X,Y)=>{ const u=X-x, v=Y-y; if(Math.abs(u)<.02&&v>-.14&&v<.14)return sh(C.bone,.9);
     for(let k=0;k<4;k++){ const r=.06+k*.045, d=Math.abs(Math.hypot(u*1.3,v)-r); if(d<.012&&v>-.02)return k&1?C.bone:sh(C.bone,.92); } return null; },fi:()=>null,fj:()=>null}; }
 CATALOG['bone pile']=(x,y)=>{ SHARED.PNAME='bone pile'; const s=Math.round(x*13+y*7);
   return prop([bone(x-.05,y+.1,.5,true,0,s),bone(x+.12,y-.12,.42,false,0,s+1),ribs(x-.2,y-.1,0),bone(x+.02,y+.02,.46,true,1.6,s+2),skull(x+.14,y+.1,2.6,.12)],null,{}); };
@@ -146,7 +146,7 @@ CATALOG['wall torch']=(x,y,dir)=>{ '@later'; SHARED.PNAME='wall torch'; const R=
   B.push({x0:x-.09,y0:y-.09,x1:x+.09,y1:y+.09,z0:82,z1:96,c:[255,170,50],foot:0,nb:1,life:1,top:()=>null,fi:(v,z)=>flame(v-y,z-82),fj:(u,z)=>flame(u-x,z-82)});
   const p=prop(B,null,{walk:1}); flick(p,FL,Math.round(x*7+y*13)); LAMPS.push({x,y,z:88,r:4.8,c:[.98,.61,.29],own:1,room:1,day:true,prop:p,flick:1}); return p; };
 CAT_INFO['wall torch']={no:'P-954',name:'Wall Torch',dept:'Dungeon',price:30,desc:'A pitch torch in an iron bracket, burning; the wall above it black with its soot.',mat:'iron, ash, pitch'};
-function mover(kind,bx,draw,o){ '@later'; SHARED.PNAME=kind; const p=prop([{...bx,foot:1,nb:1,c:[0,0,0],top:()=>null,fi:()=>null,fj:()=>null}],null,{walk:1,...o});
+function mover(kind,bx,draw,o){ SHARED.PNAME=kind; const p=prop([{...bx,foot:1,nb:1,c:[0,0,0],top:()=>null,fi:()=>null,fj:()=>null}],null,{walk:1,...o});
   const S={K:1,D:null,W:0,H:0,ox:0,oy:0}, LC=new Map();
   const g={light:(x,y,z,glow)=>{ const k=Math.round(x*2)+','+Math.round(y*2); let L=LC.get(k); if(!L||g.t-L.t>1){ const env=envNear(x,y); L={t:g.t,c:env?lightAt(env,x,y,(LVZ(p.lv)+z)/24,null).map(v=>glow+(1-glow)*Math.max(v,CHARMIN)):[1,1,1]}; LC.set(k,L); } return L.c; },
     at:(x,y,z)=>{ const [vx,vy]=vw(x,y); return [Math.round((vx-vy)*HW-S.ox)*S.K,Math.round((vx+vy)*HH-LVZ(p.lv)-z-S.oy)*S.K]; },

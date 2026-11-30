@@ -102,7 +102,7 @@ const BODEGA={basket:new Map()}; window.BODEGA=BODEGA;
       for(const k of [-1,1]){ const e=new THREE.Mesh(new THREE.ConeGeometry(.028*MW,.06*MW,6),M); e.position.set(.2*MW,.18*MW,(.04+k*.04)*MW); cat.add(e); s(.009,Dk,.265,.11,.04+k*.025); }
       const tl=new THREE.Group(); tl.position.set(-.18*MW,.05*MW,0); for(let i=0;i<5;i++){ const q=new THREE.Mesh(new THREE.SphereGeometry(.025*MW,8,6),M); q.position.set(-i*.04*MW,0,(i*i)*.012*MW); tl.add(q); } cat.add(tl); cat.userData.tail=tl; cat.userData.head=hd; }
     const cp=F.pw(cu,cv); cat.position.set(cp[0],CH*MW,cp[1]); cat.rotation.y=F.hd(1,0)-Math.PI/2; cat.traverse(o=>{ o.userData.noMerge=true; o.castShadow=true; }); SHARED.BODB.SG.add(cat); BODEGA.cat=cat;
-    use('MANGO, THE BODEGA CAT',cu,cv,.5,1.2,()=>{ '@later'; const now=Date.now();
+    use('MANGO, THE BODEGA CAT',cu,cv,.5,1.2,()=>{ const now=Date.now();
       if(FORAGE.has&&FORAGE.has('g_catfood')){ FORAGE.take('g_catfood',1); BODEGA.fed=now; FORAGE.buff&&FORAGE.buff('regen',300); say('MANGO EATS THE WHOLE CAN, THEN CURLS UP ON YOUR FEET. YOU FEEL MUCH BETTER.'); }
       else if(now-(BODEGA.petAt||0)>60e3){ BODEGA.petAt=now; FORAGE.buff&&FORAGE.buff('regen',30); say('MANGO PURRS. YOU FEEL A LITTLE BETTER. (SHE LIKES CAT FOOD, AISLE 2.)'); }
       else say('MANGO OPENS ONE EYE. THAT IS ENOUGH PETTING FOR NOW.','#c8a090'); },1.4);

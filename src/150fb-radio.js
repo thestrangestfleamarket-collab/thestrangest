@@ -25,7 +25,7 @@ import {ROOMK} from './150a-bedroom.js';
       <div class="row"><span>VOLUME</span><input type="range" min="0" max="100" value="${Math.round(RS.vol*100)}" data-k="vol"><span>${Math.round(RS.vol*100)}%</span></div>
       <div class="now">${RS.on&&C?`${esc(C.call)} · ${esc(C.name)}<br>NOW: ${esc(n?n.title:'')}${n&&n.year?' ('+n.year+')':''}`:'THE RADIO IS OFF.'}</div>`; };
   RS.open=()=>RADIO.load().then(d=>{ RS.data=d; P.hidden=false; draw(); relabel(); }).catch(e=>console.warn('RADIO: the stations did not load',e)); RS.close=()=>{ P.hidden=true; };
-  P.addEventListener('click',e=>{ '@later'; const b=e.target.closest('button'); if(!b)return; const a=b.dataset.a;
+  P.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; const a=b.dataset.a;
     if(a==='close')return RS.close(); if(a==='on')RS.power(true); else if(a==='off')RS.power(false); else if(b.dataset.s!=null)RS.tune(+b.dataset.s); });
   P.addEventListener('input',e=>{ const t=e.target; if(t.dataset.k!=='vol')return; RS.volume(+t.value/100); if(t.nextElementSibling)t.nextElementSibling.textContent=t.value+'%'; });
 

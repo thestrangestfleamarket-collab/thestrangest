@@ -16,7 +16,7 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
   const laid=(k,fn)=>{ const h=LAY.h(k); return h?lift(h*TILE/ZU/BLDK,fn):fn(); };
   const PLATE={x0:334+OFFDX/BLDK,y0:-100,x1:456+OFFDX/BLDK,y1:-70};
   const flat=(x0,y0,x1,y1,z,col,kind)=>bq([X(x0),Y(z),Z(y1)],[X(x1),Y(z),Z(y1)],[X(x1),Y(z),Z(y0)],[X(x0),Y(z),Z(y0)],faceTex((x1-x0)*24,(y1-y0)*24,(i,j)=>C(col(x0+(i+.5)/24,y1-(j+.5)/24))),kind);
-  const sBlobM=SHAD.mat({alpha:.4}), storeBlob=(p,rot)=>{ '@later'; if(!p.boxes||!p.boxes.some(b=>b.z0<2&&b.z1-b.z0>1.5))return;   // floor-standing furniture only: skip flat things (rugs, litter) and anything up a wall
+  const sBlobM=SHAD.mat({alpha:.4}), storeBlob=(p,rot)=>{ if(!p.boxes||!p.boxes.some(b=>b.z0<2&&b.z1-b.z0>1.5))return;   // floor-standing furniture only: skip flat things (rugs, litter) and anything up a wall
     let w=Math.abs(X(p.x1)-X(p.x0)), d=Math.abs(Z(p.y1)-Z(p.y0)); const a=w*d/(TILE*TILE); if(a<.08||a>5)return;   // skip tiny bits and room-spanning counters/walls
     if(rot&1){ const t=w; w=d; d=t; } SHAD.blob(scene,X((p.x0+p.x1)/2),Y(0),Z((p.y0+p.y1)/2),w*1.12,d*1.15,{mat:sBlobM}); };
   const put=(kind,x,y,rot=0)=>{ const f=CATALOG[kind]; if(!f){ console.warn('store: no',kind); return null; } const p=f(+x.toFixed(3),+y.toFixed(3)); if(!p)return null; p.kind=kind; place(p,rot); storeBlob(p,rot); return p; };
@@ -26,7 +26,7 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
   const CEIL=(x0,z0,x1,z1,y)=>{ '@later'; const g=new THREE.PlaneGeometry(Math.abs(x1-x0),Math.abs(z1-z0)).rotateX(Math.PI/2), me=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x5a544c,clippingPlanes:[new THREE.Plane(new THREE.Vector3(0,-1,0),1e6)]})); me.position.set((x0+x1)/2,y,(z0+z1)/2); me.receiveShadow=true; scene.add(me); return me; }; STORE.CEIL=CEIL;
   STORE.streetDoor={};
   const turnIn=(TB,n0,l0)=>{ if(!TB.q)return; for(const p of PROPS.slice(n0))SHARED.BOD.placeAt(p,TB.q,TB.cx,TB.cy,TB.cx,TB.cy); for(const l of LAMPS.slice(l0))[l.x,l.y]=TB.pt(l.x,l.y); }; STORE.turnIn=turnIn;
-  const room=(id,name,B,look,door,set,o={})=>{ '@later'; const n0=PROPS.length, l0=LAMPS.length; set(B,l0); const all=PROPS.slice(n0), lamAll=LAMPS.slice(l0);
+  const room=(id,name,B,look,door,set,o={})=>{ const n0=PROPS.length, l0=LAMPS.length; set(B,l0); const all=PROPS.slice(n0), lamAll=LAMPS.slice(l0);
     const lazy=!!(door&&look.in&&!o.now&&!STORE.now), inB=b=>b.x0>=B.x0-.2&&b.x1<=B.x1+.2&&b.y0>=B.y0-.2&&b.y1<=B.y1+.2;
     const mid=p=>{ const bs=p.boxes; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const b of bs){ x0=Math.min(x0,b.x0); y0=Math.min(y0,b.y0); x1=Math.max(x1,b.x1); y1=Math.max(y1,b.y1); } const cx=(x0+x1)/2, cy=(y0+y1)/2; return cx>B.x0&&cx<B.x1&&cy>B.y0&&cy<B.y1; };   // a prop whose middle is inside belongs to the inside (a soffit or a stair may poke into the wall)
     const inner=lazy?all.filter(p=>p.boxes&&p.boxes.length&&(p.boxes.every(inB)||mid(p))):[], outer=all.filter(p=>!inner.includes(p));
@@ -174,7 +174,7 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
 
 
   const bake=()=>{ BATCH.cast=true;
-  BATCH.build((k,map,emap)=>{ '@later'; const pl=planes[k], cp=pl?{clippingPlanes:[pl]}:{};
+  BATCH.build((k,map,emap)=>{ const pl=planes[k], cp=pl?{clippingPlanes:[pl]}:{};
     if(k==='B')return new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,alphaTest:.5});
     return new THREE.MeshLambertMaterial({map,alphaTest:.5,side:THREE.DoubleSide,...(emap?{emissiveMap:emap,emissive:0xffffff,emissiveIntensity:1.3}:{}),...cp}); });
   BATCH.cast=false; const M=BATCH.meshes||{}; BATCH.meshes={}; for(const me of BATCH.all(M,'G'))me.castShadow=false;
@@ -189,7 +189,7 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
     const lit=()=>{ if(!LITE.recs.length)return; const nl=[]; scene.traverse(o=>{ if(o.isPointLight&&!o.userData.pool)nl.push(o); }); for(const L of nl){ L.userData.grp=null; L.castShadow=false; L.removeFromParent(); LITE.recs.push(L); } };
     const need=()=>[...new Set(['later',...STEPS.map(f=>f.chunk).filter(Boolean)])];
     const step=()=>{ STEPS.shift()(); pend.push(...BATCH.items.splice(0)); lit(); STORE.doorThings(); };
-    const finish=()=>{ '@later'; if(done)return; done=true; while(STEPS.length)step(); if(WEEDS.lawnDrop)WEEDS.lawnDrop([-1e9,-1e9,1e9,1e9]); if(!pend.length)return; BATCH.items=pend; Object.assign(STORE.meshes,bake());
+    const finish=()=>{ if(done)return; done=true; while(STEPS.length)step(); if(WEEDS.lawnDrop)WEEDS.lawnDrop([-1e9,-1e9,1e9,1e9]); if(!pend.length)return; BATCH.items=pend; Object.assign(STORE.meshes,bake());
       const Tk=STORE.tank; if(Tk){ WATER.body({name:'tank',X0:X(Tk.x0),X1:X(Tk.x1),Z0:Z(Tk.y0),Z1:Z(Tk.y1),lvl:Y(Tk.z+(Tk.dz||0)),GX:110,GY:40,dep:()=>(Tk.z-Tk.bed)/50*1.8});
     const gm=new THREE.MeshLambertMaterial({color:new THREE.Color(.5,.62,.7),transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}), gh=Y(Tk.z+4)-Y(Tk.bed), gy=(Y(Tk.z+4)+Y(Tk.bed))/2+Y(Tk.dz||0)-Y(0);
     for(const [x,z,w,ry] of [[(Tk.x0+Tk.x1)/2,Tk.y0,Tk.x1-Tk.x0,0],[(Tk.x0+Tk.x1)/2,Tk.y1,Tk.x1-Tk.x0,0],[Tk.x0,(Tk.y0+Tk.y1)/2,Tk.y1-Tk.y0,Math.PI/2],[Tk.x1,(Tk.y0+Tk.y1)/2,Tk.y1-Tk.y0,Math.PI/2]]){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w*TILE*BLDK,gh),gm); m.position.set(X(x),gy,Z(z)); m.rotation.y=ry; scene.add(m); }  }
@@ -220,11 +220,11 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
     const REC={}, rec=id=>{ const R=STORE.inside[id]; if(!R)return null; return REC[id]||(REC[id]={get name(){ return /^THE /.test(R.name)?R.name:'THE '+R.name; },get busy(){ return !!R.busy; },set busy(v){ R.busy=v; },
       gate:on=>on?!STORE.gate[id]||!!STORE.gate[id]():!FADE.busy,built:()=>!!R.done,need:()=>LOAD(...need()),pre:()=>STORE.pre[id]&&STORE.pre[id](),make:()=>STORE.inGo(id),
       arrive:opt=>{ if(opt.walk){ const [x,y]=DOORP(R,-1.4), d=R.door; STORE.goTo(X(x),Z(y),'up',d.w==='f'?Math.PI:d.w==='b'?0:d.w==='w'?Math.PI/2:-Math.PI/2); } if(UI.inIso)UI.inIso(); },
-      depart:()=>{ '@later'; const d=R.door, SD=STORE.streetDoor[id], [x,y]=SD?SD.out:DOORP(R,1.4); STORE.goTo(X(x),Z(y),'up',SD?SD.out[2]:d.w==='f'?0:d.w==='b'?Math.PI:d.w==='w'?-Math.PI/2:Math.PI/2); },
+      depart:()=>{ const d=R.door, SD=STORE.streetDoor[id], [x,y]=SD?SD.out:DOORP(R,1.4); STORE.goTo(X(x),Z(y),'up',SD?SD.out[2]:d.w==='f'?0:d.w==='b'?Math.PI:d.w==='w'?-Math.PI/2:Math.PI/2); },
       fade:(on,built,opt)=>on?{silent:built&&!opt.walk}:null}); };
     STORE.enter=(id,walk)=>ROOMS.run(rec(id),true,{walk:!!walk});   // nothing returned when it does not go (no ticket)
     STORE.exit=async id=>ROOMS.run(rec(id),false);
-    STORE.doorThings=()=>{ '@later'; if(typeof UI==='undefined'||!UI.thing)return; for(const id in STORE.inside){ const R=STORE.inside[id]; if(R.th)continue; if(WALKIN[id]){ STORE.door(id); continue; } const SD=STORE.streetDoor[id], [x,y]=SD?SD.door:DOORP(R,.35), hb=new THREE.Mesh(new THREE.BoxGeometry(1.4*TILE,2.6*TILE,.5*TILE),new THREE.MeshBasicMaterial({visible:false}));
+    STORE.doorThings=()=>{ if(typeof UI==='undefined'||!UI.thing)return; for(const id in STORE.inside){ const R=STORE.inside[id]; if(R.th)continue; if(WALKIN[id]){ STORE.door(id); continue; } const SD=STORE.streetDoor[id], [x,y]=SD?SD.door:DOORP(R,.35), hb=new THREE.Mesh(new THREE.BoxGeometry(1.4*TILE,2.6*TILE,.5*TILE),new THREE.MeshBasicMaterial({visible:false}));
       hb.position.set(X(x),1.3*TILE,Z(y)); scene.add(hb); R.th={name:/^THE /.test(R.name)?R.name:'THE '+R.name,ghost:1,obj:hb,reach:1.4*TILE,near:2.4*TILE,tall:2.6*TILE,act:()=>STORE.enter(id,true)}; UI.thing(R.th);
         const [ex,ey]=DOORP(R,-.35), he=new THREE.Mesh(new THREE.BoxGeometry(1.4*TILE,2.6*TILE,.5*TILE),new THREE.MeshBasicMaterial({visible:false})); he.position.set(X(ex),1.3*TILE,Z(ey)); scene.add(he);
         UI.thing({name:'OUT TO THE STREET',exit:1,ghost:1,obj:he,reach:1.4*TILE,near:2.4*TILE,tall:2.6*TILE,act:()=>STORE.exit(id)}); }};
@@ -232,7 +232,7 @@ await grab('store',async()=>{ const K=SHARED.BOD.STOREK, {X,Y,Z,gbox,faceTex,bq,
     STORE.held=new Set(); const DOORS={};
     STORE.open=id=>!!DOORS[id]&&DOORS[id].t>.6;
     STORE.openAt=(x,z)=>{ for(const id in DOORS){ if(DOORS[id].t<.05)continue; const B=STORE.inside[id].B, xa=X(B.x0), xb=X(B.x1), za=Z(B.y0), zb=Z(B.y1); if(x>Math.min(xa,xb)&&x<Math.max(xa,xb)&&z>Math.min(za,zb)&&z<Math.max(za,zb))return true; } return false; };
-    STORE.door=id=>{ '@later'; const W=WALKIN[id], R=STORE.inside[id]; if(!W||!R||DOORS[id])return; const P=(a,t)=>W.ax==='x'?new THREE.Vector3(X(a),0,Z(t)):new THREE.Vector3(X(t),0,Z(a)), p0=P(W.a0,W.at), p1=P(W.a1,W.at), wv=p1.clone().sub(p0), len=wv.length(), hgt=Y(W.h)-Y(0);
+    STORE.door=id=>{ const W=WALKIN[id], R=STORE.inside[id]; if(!W||!R||DOORS[id])return; const P=(a,t)=>W.ax==='x'?new THREE.Vector3(X(a),0,Z(t)):new THREE.Vector3(X(t),0,Z(a)), p0=P(W.a0,W.at), p1=P(W.a1,W.at), wv=p1.clone().sub(p0), len=wv.length(), hgt=Y(W.h)-Y(0);
       const B=R.B, c=new THREE.Vector3(X((B.x0+B.x1)/2),0,Z((B.y0+B.y1)/2)), mid=p0.clone().add(p1).multiplyScalar(.5), inN=c.clone().sub(mid); if(W.ax==='x')inN.x=0; else inN.z=0; inN.normalize();
       const cv=document.createElement('canvas'), Wp=Math.max(8,Math.round((W.a1-W.a0)*24)), Hp=Math.round(W.h); cv.width=Wp; cv.height=Hp; const g=cv.getContext('2d'), WD=[86,54,34], WL=[104,68,44], WK=[62,38,24], BR=[212,176,84];
       for(let jj=0;jj<Hp;jj++)for(let ii=0;ii<Wp;ii++){ const z=Hp-jj, m=(ii+.5)/Wp, top=z>Hp*.55; const q=ii<2||ii>=Wp-2||z>Hp-2?WK:m>.82&&m<.9&&Math.abs(z-Hp*.42)<2?BR:m>.16&&m<.84&&(top?z>Hp*.6&&z<Hp*.92:z>Hp*.1&&z<Hp*.48)?((ii+jj)%7?WL:WD):WD; g.fillStyle=`rgb(${q[0]},${q[1]},${q[2]})`; g.fillRect(ii,jj,1,1); }

@@ -41,7 +41,7 @@ const STALLS={all:{},mine:null,RENT:15,DAYS:7,CUT:.05}; window.STALLS=STALLS;
     if(d.put){ const id=d.put, n=d.n==='all'?INV.items[id]:1, inp=P.querySelector(`input[data-p="${CSS.escape(id)}"]`), p=Math.max(1,Math.floor(+(inp&&inp.value)||worth(id)));
       if(!can(id)||n<1)return; if(o&&!o.goods.some(q=>q.id===id)&&o.goods.length>=12)return say('THE TABLE HOLDS TWELVE KINDS OF THINGS.','#c8a090');
       const sid=cur; saved().then(()=>{ const k=Math.min(n,INV.items[id]||0); if(k<1)return; FORAGE.take(id,k); if(INV.save)INV.save(); if(FORAGE.draw)FORAGE.draw(); send({op:'put',id:sid,item:id,n:k,p}); }); } });
-  STALLS.open=sid=>{ '@later'; if(!ONLINE.on)return say('THE STALLS NEED THE BLOCK: YOU ARE NOT ONLINE.','#c8a090'); cur=sid; send({op:'list'}); P.hidden=false; draw(); };
+  STALLS.open=sid=>{ if(!ONLINE.on)return say('THE STALLS NEED THE BLOCK: YOU ARE NOT ONLINE.','#c8a090'); cur=sid; send({op:'list'}); P.hidden=false; draw(); };
   STALLS.close=()=>{ cur=null; P.hidden=true; P.innerHTML=''; };
   // what the server says
   ONLINE.hear.st=m=>{ '@later'; const op=m.op;
@@ -55,7 +55,7 @@ const STALLS={all:{},mine:null,RENT:15,DAYS:7,CUT:.05}; window.STALLS=STALLS;
   SYS.add('hi',()=>{ send({op:'list'}); },'159j-stalls');
   // the market row's tables (data/world.json 'mstall' and 'ftable', laid by 111fb): each one a stall to double-click
   const hit=new THREE.MeshBasicMaterial({visible:false});
-  const make=()=>{ '@later'; if(things.length||!MODS.flea||!MODS.flea.made)return false; const L=MODS.flea.made.filter(t=>t.k==='mstall'||t.k==='ftable').slice(0,5); if(!L.length)return false;
+  const make=()=>{ if(things.length||!MODS.flea||!MODS.flea.made)return false; const L=MODS.flea.made.filter(t=>t.k==='mstall'||t.k==='ftable').slice(0,5); if(!L.length)return false;
     L.forEach((t,i)=>{ const f=t.fix, w=Math.max(.2,f[3]-f[0]), d=Math.max(.2,f[4]-f[1]), hgt=Math.max(.2,f[5]-f[2]), m=new THREE.Mesh(new THREE.BoxGeometry(w,hgt,d),hit);
       m.position.set((f[0]+f[3])/2,f[2]+hgt/2,(f[1]+f[4])/2); (MAPG.bodega||MAPG.street||scene).add(m);
       const th={name:label('s'+(i+1),i),obj:m,reach:2.4*TILE,near:3*TILE,tall:hgt,act:()=>STALLS.open(th.sid),sid:'s'+(i+1)}; things.push(th); UI.thing(th); });

@@ -21,6 +21,7 @@ data/full/space/
 data/full/sushi/snd/
 .site-wrangler.jsonc
 .places-wrangler.jsonc
+.*-wrangler.jsonc
 data/full/rocketbox/
 data/full/sushi/src/
 data/full/ionfall/

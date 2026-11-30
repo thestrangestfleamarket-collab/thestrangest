@@ -58,7 +58,7 @@ const HUDSON={}; window.HUDSON=HUDSON;
       const m=mesh(g,new THREE.CircleGeometry(1.8*MW,14),silt,0,0,0); m.rotation.x=-Math.PI/2; m.scale.y=.7; const gl=[]; for(let j=0;j<4;j++){ const o=mesh(g,new THREE.OctahedronGeometry(.07*MW,0),glint,Math.cos(j*1.9)*.9*MW,.05*MW,Math.sin(j*1.9)*.6*MW); o.visible=false; gl.push(o); }
       return {k:'silt'+i,x:p[0],z:p[1],y,g,gl,lit:0}; });
     return {G,BL,bell,LB,book,SG,door,parts,safe,SI}; };
-  const takeBook=()=>{ '@later'; if(S.book)return; S.book=1; save(); FORAGE.give('logbook_capt',1); FORAGE.draw(); say('A LOGBOOK IN A SWOLLEN LEATHER COVER. READ IT FROM YOUR PACK.','#c8b0ff'); };
+  const takeBook=()=>{ if(S.book)return; S.book=1; save(); FORAGE.give('logbook_capt',1); FORAGE.draw(); say('A LOGBOOK IN A SWOLLEN LEATHER COVER. READ IT FROM YOUR PACK.','#c8b0ff'); };
   FORAGE.ROWB.push(id=>id==='logbook_capt'?[['READ','capread']]:[]);
   FORAGE.ACT.capread=()=>{ '@later'; if(!FORAGE.has('logbook_capt'))return;
     if(!S.read&&Math.random()>cl((int()-10)/30+S.tries*.15,.1,1)){ S.tries++; save(); return say('THE CAPTAIN\'S HAND IS CRAMPED AND FADED. YOU MAKE OUT LITTLE TODAY; READ IT AGAIN.','#c8b0ff'); }

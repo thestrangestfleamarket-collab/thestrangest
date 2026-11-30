@@ -62,9 +62,9 @@ import {PAWNS} from './087-npc-creatures.js';
     return {G,sides,SP}; };
   const armM=(B,out)=>{ out.identity(); for(let x=B;x&&x.isBone;x=x.parent){ x.updateMatrix(); out.premultiply(x.matrix); } return out; };
   const AS=new THREE.Vector3(), AW=new THREE.Vector3(), AE=new THREE.Vector3(), AD=new THREE.Vector3(), AP=new THREE.Vector3(), AX=new THREE.Vector3(), AZ=new THREE.Vector3(), SPM=new THREE.Matrix4(), HM=new THREE.Matrix4(), RTI=new THREE.Matrix4(), ONE=new THREE.Vector3();
-  const armSet=(bone,from,to,k)=>{ '@later'; AD.subVectors(to,from); const len=AD.length()||1e-6; AD.divideScalar(len); AZ.copy(AP).addScaledVector(AD,-AP.dot(AD)); if(AZ.lengthSq()<1e-8)AZ.set(0,0,1); AZ.normalize(); AX.crossVectors(AD,AZ);
+  const armSet=(bone,from,to,k)=>{ AD.subVectors(to,from); const len=AD.length()||1e-6; AD.divideScalar(len); AZ.copy(AP).addScaledVector(AD,-AP.dot(AD)); if(AZ.lengthSq()<1e-8)AZ.set(0,0,1); AZ.normalize(); AX.crossVectors(AD,AZ);
     ARMM.makeBasis(AX,AD,AZ).setPosition(from); ARMM.scale(ONE.set(1,k,1)); ARMI.multiplyMatrices(RTI,ARMM).decompose(bone.position,bone.quaternion,bone.scale); };
-  const armsSolve=(A,bones)=>{ '@later'; const root=bones[0]; root.updateMatrix(); RTI.copy(root.matrix).invert(); armM(bones[A.SP],SPM);
+  const armsSolve=(A,bones)=>{ const root=bones[0]; root.updateMatrix(); RTI.copy(root.matrix).invert(); armM(bones[A.SP],SPM);
     for(const s of A.sides){ AS.copy(s.Sl).applyMatrix4(SPM); AW.copy(s.Wl).applyMatrix4(armM(bones[s.hb],HM)); const d=AS.distanceTo(AW), L=s.L, k=Math.max(1,d/(2*L));
       AP.set(s.sg*.35,-.45,-1).transformDirection(SPM);
       if(d>=2*L*.999)AE.lerpVectors(AS,AW,.5); else{ AD.subVectors(AW,AS).divideScalar(d); const a=d/2, h=Math.sqrt(Math.max(0,L*L-a*a)); AZ.copy(AP).addScaledVector(AD,-AP.dot(AD)).normalize(); AE.copy(AS).addScaledVector(AD,a).addScaledVector(AZ,h); }
@@ -76,7 +76,7 @@ import {PAWNS} from './087-npc-creatures.js';
   MK=([key,kind,copy],i,X={})=>{ const D=PW[kind], rig=rigOf(D.rig), AR=armsOf(D,kind,rig,!!copy), mixer=new THREE.AnimationMixer(rig.bones[0]), A={}, act=n=>A[n]||(A[n]=mixer.clipAction(CLIPS[n])); let cur=null;
     const N=makeNPC(null,{key,name:key.toUpperCase().replace('_',' '),names:D.mesh.parts,lv:'up',group:'bodega',geo:X.cloth!=null?recloth(withArms(geomOf(D.mesh),AR),X.cloth):copy?golem(withArms(geomOf(D.mesh),AR),7):dressed(withArms(geomOf(D.mesh),AR),UNIFORM[key]),skin:rig,tall:D.tall,rank:D.mesh.parts.map(()=>0),metres:1.35,x:SHARED.BOD.XS(66+(i%12)*4.4+(copy?1.7*copy:0)),z:SHARED.BOD.ZS(i%2?SHARED.BOD.FAR+.8:-73.6),lane:STLANE,free:stfree,roam:true,ground:(x,z)=>MODS.bodega.ground(x,z),radius:.3,speed:.5,stride:0,rock:0,bob:0,...((copy||/^(skeleton|ogre)/.test(key))&&QS.get('sheet')!==key&&DUN()||{}),
       brain:HOLD?(dt,you,st)=>{ st.to=null; st.hold=true; }:undefined,...(X.npc||{}),
-      anim:(dt,moving,st,sc)=>{ '@later'; let want, ts=1;
+      anim:(dt,moving,st,sc)=>{ let want, ts=1;
         if(HOLD)want=HOLD; else if(N.sheet)want='UAL_A_TPose'; else{ const run=moving&&st.v>(N.gait?2.4:1.2)*TILE; const fast=moving&&N.gaitU>2.5; want=moving?(run&&!fast?'UAL_Sprint_Loop':N.gait||WALKC):N.dwell||N.idle||IDLEC; if(moving)ts=Math.max(.6,Math.min(1.8,st.v/((run&&!fast?RUNU:N.gaitU||WALK)*sc))); }
         if(want!==cur){ const a=act(want); a.reset().setLoop(THREE.LoopRepeat,Infinity).fadeIn(.2).play(); if(cur)act(cur).fadeOut(.2); cur=want; }
         act(cur).timeScale=N.sheet&&!HOLD?0:ts; mixer.update(dt); armsSolve(AR,rig.bones); }});

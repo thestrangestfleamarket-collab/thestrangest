@@ -1,12 +1,10 @@
-# The Strangest Flea Market in 3D (three.js)
+# thestrangest
 
-The owner (Bralynn) is rebuilding The Strangest Flea Market in three.js, one piece at a time. This repo is `thestrangestfleamarket-collab/thestrangest` (once `bralynnbell/thestrangest`, then `bralynnb/thestrangest`, under the owner's old GitHub names; it moved to the `thestrangestfleamarket-collab` account on 19 Oct 2026): start sessions from `thestrangestfleamarket-collab/thestrangest`, or pull request updates never reach them.
-It is not the live game (`bralynnb/tsfm`); since 18 Oct 2026 (after tsfm#803) nothing here reads it or goes there. The game is THE MARKET, one page,
-live on the website thestrangestfleamarket.com (Cloudflare Workers Builds deploy `main`). There is no claude.ai copy any more
-(owner, 20 Oct 2026): never publish the game as a claude.ai artifact.
+three.js games, live at thestrangestfleamarket.com (`main` deploys). Each game is its own page: `src/<game>/`, bundled by `tools/<game>.cjs`, checked by `tests/<game>.cjs`. THE MARKET is `src/NNN-*.js`, built by `python3 build.py` (`SKIP=g` for a quick one).
 
-**The archive (owner, 5 Nov 2026)**: most of the game is in `archive/` (sources, tests, data the build never reads); archived characters are hidden by `ARCH`, archived items by `ARCHI` (both in `003b-systems.js`); nothing comes back unless the owner names it. All editors are removed for now.
+No standing rules: build what is asked. Keep replies and commits short.
 
+<<<<<<< HEAD
 Every decision the owner has made, with his words and dates, is in `docs/HISTORY.md` (large: search it, don't read it whole).
 What is still to do, shared by every chat, is in `TODO.md` (take a line before starting it, tick it when done).
 Look there before changing how something looks or behaves, and add a dated entry there for each new decision. **Keep entries lean (owner, 22 Oct 2026: "i dont want anything verbose")**: the decision, the owner's words, the date, and any rule — no engineering detail, measurements or how-it-works; those go in the commit message. This applies everywhere: commit messages, pull requests, comments and replies stay short too.
@@ -192,3 +190,7 @@ background), never where trees, buildings or the street hide it, unless the shot
 pull request: add a line there when you add to the core. `tests/*.cjs` drive `dist/market.html` in headless Chromium (Playwright; software rendering here, slow: run in the
 background). The page takes `?at=x,z`, `?place=NAME`, `?hour=H`, `?fresh=1`, `?furnished=1` (your apartment as built, not empty) for tests.
 `tools/mocap-rig.cjs` and `tests/jumpcheck.cjs` read the rig out of the built page: build with `MIN=0` first.
+=======
+- `docs/GUIDE.md` says what each folder, tool and test is. Grep it for the game in hand; never read it whole.
+- In `src/NNN-*.js` the import and export lines are written by `node tools/imports.cjs`, not by hand.
+>>>>>>> origin/main

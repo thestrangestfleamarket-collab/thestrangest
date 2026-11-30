@@ -1,10 +1,12 @@
-// THE WAR TABLE CHECK: node tests/war.cjs [dist/war.html] [folder for pictures]. With no game data (the website has none): the data reader on a made-up disc, the engine's interface, the page asking for your data on a screen and in an emulated Quest 3. With WAR_DATA=<folder from tools/war-data.mjs>: a mission on a screen (a box of units picked and sent, the base deployed, a power plant built and placed), the ground with height and bodies standing on it; then the same table in an emulated Quest 3 in passthrough and in VR, worked by a controller's ray.
+// THE WAR TABLE CHECK: node tests/war.cjs [dist/war.html] [folder for pictures]. With no game data (the website has none): the data reader on a made-up disc, the engine's interface, the page asking for your data on a screen and in an emulated Quest 3. With WAR_DISC=<a disc image>: the page fetching the game through /war/disc. With WAR_DATA=<folder from tools/war-data.mjs>: a mission on a screen (a box of units picked and sent, the base deployed, a power plant built and placed), the ground with height and bodies standing on it; then the same table in an emulated Quest 3 in passthrough and in VR, worked by a controller's ray.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=war::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
-const PAGE = path.resolve(process.argv[2] || 'dist/war.html'), OUT = process.argv[3], ASSETS = path.join(path.dirname(PAGE), 'war-assets'), DATA = process.env.WAR_DATA && path.resolve(process.env.WAR_DATA);
+const PAGE = path.resolve(process.argv[2] || 'dist/war.html'), OUT = process.argv[3], ASSETS = path.join(path.dirname(PAGE), 'war-assets'), DATA = process.env.WAR_DATA && path.resolve(process.env.WAR_DATA), DISC = process.env.WAR_DISC && path.resolve(process.env.WAR_DISC);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' };
 const srv = require('http').createServer((q, r) => {
   const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (p === '/war/disc' || p === '/war/disc-real') { const m = /^bytes=(\d+)-(\d+)$/.exec(q.headers.range || ''); if (!DISC || !m || p === '/war/disc') { r.writeHead(502); r.end(); return; }
+    const n = +m[2] - +m[1] + 1, buf = Buffer.alloc(n), fd = fs.openSync(DISC, 'r'); fs.readSync(fd, buf, 0, n, +m[1]); fs.closeSync(fd); r.writeHead(206, { 'content-type': 'application/octet-stream' }); r.end(buf); return; }
   const f = p === '/war' ? PAGE : p.startsWith('/war-assets/') ? path.join(ASSETS, p.slice(12)) : DATA && p.startsWith('/war-data/') ? path.join(DATA, p.slice(10)) : null;
   if (!f || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
   r.writeHead(200, { 'content-type': TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
@@ -53,15 +55,19 @@ function iso(label, files) {
 
   // the page with no data, as the website serves it
   let pg = await b.newPage({ viewport: { width: 960, height: 540 } }); watch(pg);
-  await pg.goto(URL); ok(await until(pg, () => window.__war && !document.getElementById('data').hidden), 'with no data in the browser the page asks for yours');
+  await pg.goto(URL); ok(await until(pg, () => window.__war && !document.getElementById('data').hidden), 'when the game cannot be fetched the page asks for a copy of yours');
   ok(await pg.evaluate(() => document.getElementById('play').hidden && __war.state === 'lobby' && !__war.engine), 'and starts nothing until it has it');
   await pg.setInputFiles('#pick', [{ name: 'CONQUER.MIX', mimeType: 'application/octet-stream', buffer: Buffer.from(mix(2, 64)) }]);
   ok(await until(pg, () => /missing/i.test(document.getElementById('status').textContent)), 'a file that is not enough is refused, and what is missing is named');
   await shot(pg, '01-no-data'); await pg.close();
   pg = await b.newPage({ viewport: { width: 960, height: 540 } }); watch(pg); await pg.addInitScript(XRD);
-  await pg.goto(URL); ok(await until(pg, () => window.__war && !document.getElementById('data').hidden), 'in a headset the page asks for your data the same');
+  await pg.goto(URL); ok(await until(pg, () => window.__war && !document.getElementById('data').hidden), 'in a headset the same');
   await pg.close();
 
+  if (DISC) { pg = await b.newPage({ viewport: { width: 960, height: 540 } }); watch(pg);
+    await pg.goto(URL + '?disc=/war/disc-real'); ok(await until(pg, () => window.__war && __war.engine && !document.getElementById('play').hidden), 'with a disc behind /war/disc the page fetches the game itself and is ready, nothing asked');
+    await pg.reload(); ok(await until(pg, () => window.__war && __war.engine && !document.getElementById('play').hidden), 'and after a reload it is ready from what the browser kept');
+    await pg.close(); }
   if (!DATA) console.log('     (no WAR_DATA folder: the game itself is not played; see tools/war-data.mjs)');
   else {
     const Q = '?data=/war-data/&fast=6';

@@ -206,6 +206,9 @@ export default {
     // GIANT (src/giant/): a test, its own page at /giant, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/giant") return page(env, url, "/giant", request, "no-cache");
     if (p === "/giant/") return Response.redirect(url.origin + "/giant" + url.search, 301);
+    // EMBER BOWL (src/ember/): its own page at /ember, to anyone with the link
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/ember") return page(env, url, "/ember", request, "no-cache");
+    if (p === "/ember/") return Response.redirect(url.origin + "/ember" + url.search, 301);
     // CINDERWATCH (src/cinder/): its own page at /cinder, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/cinder") return page(env, url, "/cinder", request, "no-cache");
     if (p === "/cinder/") return Response.redirect(url.origin + "/cinder" + url.search, 301);

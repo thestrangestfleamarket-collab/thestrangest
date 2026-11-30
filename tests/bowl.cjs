@@ -9,6 +9,19 @@ const srv = require('http').createServer((q, r) => { if (q.url.split('#')[0].spl
   const errs = [], watch = pg => pg.on('pageerror', e => errs.push(e.message.slice(0, 300)));
   const until = (pg, fn, arg) => pg.waitForFunction(fn, arg, { polling: 50, timeout: 120000 }).then(() => true, () => false);
   const shot = async (pg, n) => { if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await pg.screenshot({ path: path.join(OUT, n + '.png') }); } };
+  // a dozen headset frames with the head leant and turned: how often the board goes to the GPU, the point lights and shadow casters, the most shadow maps drawn in a frame, how far the board moved in the room
+  const xrFrames = (pg, g) => pg.evaluate(async g => {
+    const W = window[g], r = W.R.renderer, gl = r.getContext(), hud = document.getElementById('hud'), s = r.xr.getSession(), X = W.XR, p0 = X.panel.position.clone(), ti = gl.texImage2D, ts = gl.texSubImage2D, sr = r.shadowMap.render;
+    let ups = 0, frames = 0, sh = 0, maxSh = 0;
+    gl.texImage2D = function (...a) { if (a.includes(hud)) ups++; return ti.apply(this, a); }; gl.texSubImage2D = function (...a) { if (a.includes(hud)) ups++; return ts.apply(this, a); };
+    r.shadowMap.render = function (ls) { for (const l of ls) if (l.castShadow && l.visible && l.shadow.needsUpdate && l.intensity > 0) sh += l.isPointLight ? 6 : 1; return sr.apply(this, arguments); };
+    __xrd.position.set(.2, 1.55, .1); __xrd.quaternion.set(0, .2588, 0, .9659);
+    await new Promise(done => { const f = () => { maxSh = Math.max(maxSh, sh); sh = 0; if (++frames < 13) s.requestAnimationFrame(f); else done(); }; s.requestAnimationFrame(f); });
+    gl.texImage2D = ti; gl.texSubImage2D = ts; r.shadowMap.render = sr; __xrd.position.set(0, 1.6, 0); __xrd.quaternion.set(0, 0, 0, 1);
+    let pl = 0, cast = 0; W.R.scene.traverseVisible(o => { if (o.isPointLight) pl++; if (o.isLight && o.castShadow) cast++; });
+    return { ups, frames: frames - 1, maxSh, pl, cast, moved: X.panel.position.distanceTo(p0) };
+  }, g);
+  const xrCheap = (h, mode) => ok(h.ups <= h.frames / 2 && h.maxSh <= 1 && h.pl <= 7 && h.cast <= 2 && h.moved < 1e-3, mode + ': a headset frame stays cheap and steady (the board sent to the GPU ' + h.ups + ' times in ' + h.frames + ' frames, ' + h.pl + ' point lights, ' + h.cast + ' shadow casters, at most ' + h.maxSh + ' shadow map a frame) and the board stays put as the head leans and turns (' + h.moved.toFixed(4) + ' m)');
   const GO = '#seed=3&noko=1&noscale=1';
 
   const pg = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(pg);
@@ -31,6 +44,7 @@ const srv = require('http').createServer((q, r) => { if (q.url.split('#')[0].spl
     await vr.goto(URL + GO, { timeout: 180000, waitUntil: 'domcontentloaded' }); ok(await until(vr, btn => window.__bowl && !document.querySelector(btn).hidden, btn), mode + ': its button shows in a headset');
     await vr.click(btn); ok(await until(vr, () => __bowl.XR.on && __bowl.XR.placed && __bowl.R.renderer.xr.isPresenting), mode + ': the session starts');
     ok(await vr.evaluate(() => { const X = __bowl.XR; return Math.abs(X.pos.z + .95) < .05 && X.pos.y > .9 && X.pos.y < 1.05 && X.panel.visible && X.view === 'table' && Math.abs(X.scale - 1 / 64) < 1e-6; }), mode + ': the field is a table before you, the board behind it');
+    xrCheap(await xrFrames(vr, '__bowl'), mode);
     ok(await vr.evaluate(m => __bowl.R.renderer.getClearAlpha() === (m === 'VR' ? 1 : 0), mode), mode + (mode === 'VR' ? ': the dark is drawn round the table' : ': the room shows round the table'));
     await vr.evaluate(() => { const X = __bowl.XR, c = __xrd.controllers.right, o = new THREE.Vector3(.2, 1.3, -.2), bt = __bowl.UI.btns.find(q => q.id.startsWith('play:')), t = new THREE.Vector3(((bt.x + bt.w / 2) / X.W - .5) * X.PW, (.5 - (bt.y + bt.h / 2) / X.H) * X.PH, 0).applyMatrix4(X.panel.matrix);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(o, t, new THREE.Vector3(0, 1, 0))); c.position.set(o.x, o.y, o.z); c.quaternion.set(q.x, q.y, q.z, q.w); });

@@ -128,7 +128,7 @@ function frame(now) {
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
   if (G.paused) { updateCamera(rdt); UI.update(rdt); } else for (let i = 0; i < G.speed; i++) step(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
-  if (XR.on) { applyCamera(); XR.update(rdt); UI.draw(); XR.render(); return; }
+  if (XR.on) { XRP.budget(raw); applyCamera(); XR.update(rdt); XR.hud(); XR.render(); return; }
   applyCamera(); renderFrame(); UI.draw();
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
   _acc += raw; _frames++;

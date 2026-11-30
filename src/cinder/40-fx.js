@@ -31,6 +31,91 @@ function scheduleShadows(busy) {
   set(LT.beacon, f === 1);
   set(LT.spots[0].l, f === 0); set(LT.spots[1].l, f === 2); set(LT.spots[2].l, f === 2);
 }
+// In a headset a frame missed is the world smearing as you turn your head (the compositor shows the last one again), so a headset
+// session gets a cheaper, steadier set, and the screen keeps its own. XRP.enter() swaps the lights once as the session starts (its tone
+// mapping recompiles every shader then anyway): the 24 small point lights (towers, flashes, torches, fires) are hidden and the
+// brightest XRP.K of them are copied each frame onto XRP.K stand-ins; the beacon and two of the three tower spots stop casting
+// shadows (a point light's shadow is six passes of the scene); the moon's map is 1024. XRP.shadows() then draws at most one shadow
+// map a frame, XRP.hud() redraws and uploads the board every third frame (or at once when what the ray is on changes), and
+// XRP.budget() counts late frames and steps the view's resolution (WebXR's viewport scale, where the browser has it), the shadow
+// refresh and the board's refresh down, and back up once frames run on time again.
+const XRP = { on: false, K: 6, pool: [], cand: [], small: null, save: null, tick: 0, level: 0, vs: 1, every: 3, hudN: 0, hudKey: null, n: 0, late: 0, good: 0, hold: 0, back: 4, warm: 0, per: 0, ups: 0, hooked: '' };
+const XRP_VS = [1, .85, .72, .6];
+function xrpMoonMap(n) { const s = LT.moon.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); if (s.map) { s.map.dispose(); s.map = null; } }
+XRP.enter = () => {
+  if (XRP.on) return; XRP.on = true;
+  if (!XRP.pool.length) for (let i = 0; i < XRP.K; i++) { const l = new THREE.PointLight(0xff9646, 0, 10, 2); l.visible = false; R.scene.add(l); XRP.pool.push({ l, src: null }); }
+  XRP.small = [...LT.towers, ...LT.flashes.map(f => f.l), ...LT.torches.map(s => s.l), ...LT.env];
+  XRP.save = { beacon: LT.beacon.castShadow, spots: LT.spots.map(s => s.l.castShadow), moon: LT.moon.shadow.mapSize.x };
+  for (const l of XRP.small) { l.visible = false; l.userData.xrpAt = -1; }
+  for (const p of XRP.pool) { p.l.visible = true; p.l.intensity = 0; p.src = null; }
+  LT.beacon.castShadow = false; for (let i = 1; i < LT.spots.length; i++) LT.spots[i].l.castShadow = false;
+  xrpMoonMap(Math.min(1024, XRP.save.moon)); LT.shadowsAt = -1;
+  XRP.level = 0; XRP.vs = 1; XRP.every = 3; XRP.hudN = 0; XRP.hudKey = null; XRP.n = XRP.late = XRP.good = 0; XRP.hold = 0; XRP.back = 4; XRP.warm = 2.5; XRP.per = 0;
+  // the view's resolution, asked of each eye's view just before three.js reads its viewport (a no-op where the browser lacks it)
+  const xr = R.renderer.xr, lay = xr.getBaseLayer && xr.getBaseLayer(), bind = xr.getBinding && xr.getBinding(), ask = v => { if (v && v.requestViewportScale) v.requestViewportScale(XRP.vs); };
+  if (lay && lay.getViewport && !lay.__xrp) { const f = lay.getViewport.bind(lay); lay.getViewport = v => { ask(v); return f(v); }; lay.__xrp = 1; XRP.hooked = 'layer'; }
+  if (bind && bind.getViewSubImage && !bind.__xrp) { const f = bind.getViewSubImage.bind(bind); bind.getViewSubImage = (l, v) => { ask(v); return f(l, v); }; bind.__xrp = 1; XRP.hooked = 'binding'; }
+};
+XRP.leave = () => {
+  if (!XRP.on) return; XRP.on = false;
+  for (const l of XRP.small) l.visible = true;
+  for (const p of XRP.pool) { p.l.visible = false; p.src = null; }
+  LT.beacon.castShadow = XRP.save.beacon; LT.spots.forEach((s, i) => { s.l.castShadow = XRP.save.spots[i]; });
+  if (!R.lite) xrpMoonMap(XRP.save.moon); LT.shadowsAt = -1;
+};
+const _xrpBy = (a, b) => b.userData.xrpS - a.userData.xrpS;
+// each frame in a headset, after the game has set its lights: the brightest small lights onto the stand-ins (one that holds a stand-in keeps it unless another is a quarter brighter)
+XRP.lights = () => {
+  const c = XRP.cand, t = XRP.tick; c.length = 0;
+  for (const l of XRP.small) if (l.intensity > 0) { l.userData.xrpS = l.intensity * (l.userData.xrpAt >= 0 ? 1.25 : 1); c.push(l); }
+  c.sort(_xrpBy); const n = Math.min(XRP.K, c.length);
+  for (let i = 0; i < n; i++) c[i].userData.xrpTop = t;
+  for (const p of XRP.pool) if (p.src && p.src.userData.xrpTop !== t) { p.src.userData.xrpAt = -1; p.src = null; }
+  for (let i = 0; i < n; i++) { const l = c[i]; if (l.userData.xrpAt >= 0) continue; for (let k = 0; k < XRP.pool.length; k++) if (!XRP.pool[k].src) { XRP.pool[k].src = l; l.userData.xrpAt = k; break; } }
+  for (const p of XRP.pool) { const l = p.l, s = p.src; if (s) { l.position.copy(s.position); l.color.copy(s.color); l.intensity = s.intensity; l.distance = s.distance; l.decay = s.decay; } else l.intensity = 0; }
+  LT.beacon.position.copy(LT.bp);
+};
+// at most one shadow map a frame: the moon and the lit spot by turns (the moon every frame while the board itself moves); half as often when frames run late
+XRP.shadows = busy => {
+  const P = XRP.level >= 2 ? 4 : 2, f = XRP.tick % P, sp = LT.spots[0].l, all = LT.shadowsAt < 0; LT.shadowsAt = 0;
+  const set = (l, on) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = (on || all) && l.intensity > 0; };
+  set(LT.moon, busy || f === 0); set(sp, sp.castShadow && !busy && f === P / 2);
+};
+// the board behind the table: drawn and sent to the GPU (a 1600 by 900 upload) every XRP.every frames, or at once when key (what the ray is on, an open menu) changes;
+// dirty false (a board that keeps its own note of change) skips it while nothing has
+XRP.hud = (key, draw, tex, dirty = true) => {
+  XRP.hudN++; if (!dirty || (XRP.hudN < XRP.every && key === XRP.hudKey)) return false;
+  XRP.hudN = 0; XRP.hudKey = key; if (draw) draw(); tex.needsUpdate = true; XRP.ups++; return true;
+};
+// the headset's frame budget: raw is the time since its last frame; more than a fifth of frames late in a stretch of 90 steps down, three clean stretches (after a hold that doubles each time) step back up
+XRP.budget = raw => {
+  XRP.tick++;
+  if (XRP.warm > 0) { XRP.warm -= raw; return; }
+  const s = R.renderer.xr.getSession(), fr = s && s.frameRate;
+  XRP.per = fr ? 1 / fr : XRP.per ? Math.min(XRP.per * 1.002, raw) : raw;
+  XRP.n++; if (raw > XRP.per * 1.45) XRP.late++; XRP.hold -= raw;
+  if (XRP.n < 90) return;
+  const f = XRP.late / XRP.n; XRP.n = XRP.late = 0;
+  if (f > .2 && XRP.level < XRP_VS.length - 1) { XRP.level++; XRP.hold = XRP.back; XRP.back = Math.min(120, XRP.back * 2); XRP.good = 0; }
+  else if (f < .04 && XRP.level > 0) { if (++XRP.good >= 3 && XRP.hold <= 0) { XRP.level--; XRP.good = 0; } }
+  else XRP.good = 0;
+  XRP.vs = XRP_VS[XRP.level]; XRP.every = XRP.level >= 2 ? 4 : 3;
+};
+// a headset's board (X.panel) on the far side of the table (X.pos) from you, dist beyond its middle and up above it: held to the table,
+// so it stays put while you lean or look round (it used to follow the head every frame and swam); only once you have walked more than
+// some 45 degrees round the table does it glide round to the far side again
+function xrPanelAt(X, head, dist, up, dt) {
+  const dx = X.pos.x - head.x, dz = X.pos.z - head.z, bear = dx * dx + dz * dz < 1e-4 ? (X.panelSide || 0) : Math.atan2(-dx, -dz);
+  if (!X.panelAt) { X.panelAt = new THREE.Vector3(); X.panelSide = X.panelYaw = bear; }
+  else {
+    let d = bear - X.panelSide; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > .78) X.panelSide = bear;
+    let e = X.panelSide - X.panelYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); X.panelYaw += e * (1 - Math.exp(-dt * 2.5));
+  }
+  const sy = Math.sin(X.panelYaw), cy = Math.cos(X.panelYaw), p = X.panel;
+  X.panelAt.set(X.pos.x - sy * dist, X.pos.y + up, X.pos.z - cy * dist);
+  p.position.copy(X.panelAt); p.rotation.set(0, X.panelYaw, 0); p.updateMatrixWorld(true);
+}
 function lightFlash(x, y, z, color, intensity, dur, range = 24) {
   let best = LT.flashes[0];
   for (const f of LT.flashes) { if (f.t >= 1) { best = f; break; } if (f.l.intensity < best.l.intensity) best = f; }
@@ -96,11 +181,12 @@ function updateTorchLights(dt, cands, focusX, focusZ) {
     s.l.intensity = s.cur * (.85 + .15 * n1(SH.uTime.value * 9, o.lseed || 0));
   }
 }
+const _mistTw = [], _mistBy = (a, b) => b.intensity - a.intensity;
 function collectMistLights() {
   let k = 0; const put = (l, gain) => { if (k >= R.NL) return; R.lightPos[k].copy(l.position); R.lightCol[k].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * gain); k++; };
   put(LT.beacon, .05);
   for (const f of LT.flashes) put(f.l, .06);
-  const tw = LT.towers.filter(l => l.intensity > 0).sort((a, b) => b.intensity - a.intensity);
+  const tw = _mistTw; tw.length = 0; for (const l of LT.towers) if (l.intensity > 0) tw.push(l); tw.sort(_mistBy);
   for (const l of tw) put(l, .16);
   for (const l of LT.env) if (l.intensity > 0) put(l, .1);
   for (; k < R.NL; k++) R.lightCol[k].set(0, 0, 0);

@@ -67,14 +67,14 @@ const XR = (() => {
         const hud = document.getElementById('hud'); hud.width = X.W; hud.height = X.H; hud.style.visibility = 'hidden'; document.getElementById('xr').hidden = true; UI.ctx.imageSmoothingEnabled = false;
         r.toneMapping = THREE.CustomToneMapping; r.getClearColor(_c); r.setClearColor(_c, X.ar ? 0 : 1);
         SH.uXR.value.x = 1; X.panel.visible = true; X.bars.visible = true; UI.closeMenu();
-        if (LT.moon.shadow.mapSize.x > 1024) { LT.moon.shadow.mapSize.set(1024, 1024); if (LT.moon.shadow.map) { LT.moon.shadow.map.dispose(); LT.moon.shadow.map = null; } }
+        XRP.enter();
       });
     }).catch(e => { console.warn('headset session', e); if (X.session) { try { X.session.end(); } catch (_) {} } X.session = null; });
   }
   const _c = new THREE.Color();
   function leave() {
     const r = R.renderer;
-    X.on = false; X.ar = false; X.session = null; X.ray.has = false; SH.uXR.value.x = 0; X.panel.visible = false; X.bars.visible = false;
+    X.on = false; X.ar = false; X.session = null; X.ray.has = false; SH.uXR.value.x = 0; X.panel.visible = false; X.bars.visible = false; XRP.leave();
     r.toneMapping = THREE.NoToneMapping; r.getClearColor(_c); r.setClearColor(_c, 1);
     document.getElementById('hud').style.visibility = ''; document.getElementById('xr').hidden = false; UI.inside = false; UI.mx = UI.my = -1; UI.closeMenu(); setTimeout(resizeRenderer, 0);
   }
@@ -125,18 +125,15 @@ const XR = (() => {
       }
     }
     placeRig();
-    _v.copy(X.pos).sub(_head); _v.y = 0; if (_v.lengthSq() < 1e-4) _v.set(0, 0, -1); _v.normalize();
-    _w.copy(X.pos).addScaledVector(_v, 17 * X.scale + .1); _w.y = X.pos.y + 5 * X.scale + .06 + X.PH / 2;
-    const p = X.panel;
-    if (!X.panelAt) { X.panelAt = _w.clone(); X.panelYaw = Math.atan2(-_v.x, -_v.z); }
-    else { const k = 1 - Math.exp(-dt * 2.5); X.panelAt.lerp(_w, k); let d = Math.atan2(-_v.x, -_v.z) - X.panelYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); X.panelYaw += d * k; }
-    p.position.copy(X.panelAt); p.rotation.set(0, X.panelYaw, 0); p.updateMatrixWorld(true);
+    xrPanelAt(X, _head, 17 * X.scale + .1, 5 * X.scale + .06 + X.PH / 2, dt);
     aim();
   }
 
+  const BAR_MAN = [.5, .71, .92], BAR_HI = [.85, .63, .24], BAR_MID = [.88, .46, .17], BAR_LO = [.88, .29, .2];
   function drawBars() {
     const P = X.bars.geometry.attributes.position, K = X.bars.geometry.attributes.color, a = P.array, c = K.array;
-    _hr.applyAxisAngle(_upv, X.yaw); _hu.applyAxisAngle(_upv, X.yaw);
+    // upright, turned to face you: the head's roll leaves them be
+    _hr.y = 0; if (_hr.lengthSq() < 1e-4) _hr.set(1, 0, 0); _hr.normalize().applyAxisAngle(_upv, X.yaw); _hu.set(0, 1, 0);
     let n = 0;
     const quad = (x, y, z, w, h, r, g, b) => {
       const o = n * 12, hw = w / 2;
@@ -147,7 +144,7 @@ const XR = (() => {
       if (b.f >= .999 && !b.boss) continue; if (n + 2 > NB * 2) break;
       const w = b.boss ? 3 : .8, h = b.boss ? .2 : .1, f = Math.max(.04, b.f);
       quad(b.x, b.y, b.z, w + .08, h + .08, .02, .02, .03);
-      const col = b.man ? [.5, .71, .92] : b.f > .5 ? [.85, .63, .24] : b.f > .25 ? [.88, .46, .17] : [.88, .29, .2];
+      const col = b.man ? BAR_MAN : b.f > .5 ? BAR_HI : b.f > .25 ? BAR_MID : BAR_LO;
       quad(b.x - _hr.x * w * (1 - f) / 2 + _hu.x * .04, b.y - _hr.y * w * (1 - f) / 2 + _hu.y * .04, b.z - _hr.z * w * (1 - f) / 2 + _hu.z * .04, w * f, h, col[0], col[1], col[2]);
     }
     X.bars.geometry.setDrawRange(0, n * 6); P.needsUpdate = true; K.needsUpdate = true;
@@ -156,13 +153,14 @@ const XR = (() => {
   function render() {
     const r = R.renderer;
     r.info.reset();
-    scheduleShadows(G.phase === 'crumble' || G.phase === 'rise');
+    XRP.lights(); XRP.shadows(G.phase === 'crumble' || G.phase === 'rise');
     drawBars();
     r.toneMappingExposure = R.exposure * R.fade; SH.uXR.value.y = R.exposure * R.fade;
-    X.tex.needsUpdate = true;
     r.render(R.scene, X.cam);
   }
 
+  // the board: redrawn and uploaded every few frames, or at once when the ray comes onto or off a button or a menu opens or shuts
+  X.hud = () => XRP.hud((UI.over(UI.mx, UI.my) ? 1 : 0) + (UI.menu ? 2 : 0), UI.draw, X.tex);
   X.init = init; X.update = update; X.render = render;
   return X;
 })();

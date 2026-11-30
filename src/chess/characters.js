@@ -15,8 +15,13 @@ const SPEC = {
   alchemist: H(SM, M, 'OverhandThrow', { rate: 1.5 }), necro: H(SF, F, 'Spell_Simple_Shoot'), captain: H(SM, M, 'Sword_Attack', { rate: 1.6 }),
   ogre: H('Idle_Loop', 'Walk_Loop', 'TreeChopping_Loop', { ...slow, hit: 'Hit_Head', rate: 1.05, pace: 1.25 }), ghost: H('Zombie_Idle_Loop', 'Zombie_Idle_Loop', 'Zombie_Scratch', { ...slow, rate: 1.6, glide: 1.7, sheer: true }),
   skeleton: H('Sword_Idle', M, 'Sword_Attack', { rate: 1.6 }),
+  goblin: H(SM, M, 'Punch_Jab', { rate: 1.6, pace: 1.5 }), gobshot: H(SF, F, 'Pistol_Shoot', { rate: 1.1 }), troll: H('Idle_Loop', 'Walk_Loop', 'TreeChopping_Loop', { ...slow, hit: 'Hit_Head', rate: 1, pace: 1.2 }),
   wolf: { ...OWN, pace: 1.3 }, whelp: { ...OWN, rate: 1.4, glide: 2.2 },   // the whelp flies: its Walk is its wings
 };
+// the horde's bodies are others' made over: whose file each is, how big it stands beside a person, and the cast of its skin and cloth
+const LIKE = { goblin: 'strider', gobshot: 'slinger', troll: 'ogre' }, SIZE = { goblin: 0.8, gobshot: 0.78, troll: 1.08 }, CAST = { goblin: [0.5, 0.66, 0.38], gobshot: [0.46, 0.6, 0.4], troll: [0.52, 0.56, 0.5] };
+const recast = (root, k) => root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry = o.geometry.clone(), C = g.attributes.color.clone(); g.setAttribute('color', C);
+  for (let i = 0; i < C.count; i++) if (C.itemSize < 4 || C.getW(i) >= 0.38) C.setXYZ(i, C.getX(i) * k[0], C.getY(i) * k[1], C.getZ(i) * k[2]); C.needsUpdate = true; });
 const SCALE = 0.78;   // board units to a metre: a figure, 1.8 m, stands 1.4 tiles high
 const TEAM = [0x3fa497, 0xd58a4a], REST = 0.5, MAX = 64;
 const models = {}, own = {}, still = {}, asked = {}, info = {}, loader = new GLTFLoader(), team = TEAM.map(c => new THREE.Color(c));
@@ -63,7 +68,7 @@ export function need(types) {
   const jobs = [];
   for (const t of new Set(types)) {
     if (!SPEC[t]) continue;
-    asked[t] = asked[t] || loader.loadAsync(`/chess-assets/units/${t}.glb`).then(g => { models[t] = g.scene; own[t] = g.animations; info[t] = { k: 1 }; g.scene.traverse(o => { if (o.userData && o.userData.k) info[t] = o.userData; }); if (ready) { still[t] = pose(t); changed(); } }).catch(e => { delete asked[t]; throw e; });
+    asked[t] = asked[t] || loader.loadAsync(`/chess-assets/units/${LIKE[t] || t}.glb`).then(g => { if (CAST[t]) recast(g.scene, CAST[t]); models[t] = g.scene; own[t] = g.animations; info[t] = { k: 1 }; g.scene.traverse(o => { if (o.userData && o.userData.k) info[t] = o.userData; }); if (ready) { still[t] = pose(t); changed(); } }).catch(e => { delete asked[t]; throw e; });
     jobs.push(asked[t]);
   }
   return Promise.all(jobs);
@@ -95,7 +100,7 @@ export function makeCharacter(type, force) {
   mesh.removeFromParent();
   mesh.bindMode = THREE.DetachedBindMode; mesh.material = live[0];
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 2.6);   // wide enough for a strike and a fall
-  mesh.scale.setScalar(SCALE); mesh.rotation.y = Math.PI;                      // the models face +Z; units face -Z
+  mesh.scale.setScalar(SCALE * (SIZE[type] || 1)); mesh.rotation.y = Math.PI;                      // the models face +Z; units face -Z
   mesh.raycast = () => {}; mesh.userData.sheer = !!spec.sheer;
 
   const mixer = new THREE.AnimationMixer(root), from = spec.own ? own[type] : clips, I = info[type] || { k: 1 };
@@ -165,7 +170,7 @@ export class Crowd {
     const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     this.shade = this.inst(new THREE.PlaneGeometry(1.36, 1.36).rotateX(-Math.PI / 2).translate(0.07, 0.012, 0.03), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false }));
     this.shade.renderOrder = 2;
-    this.m = new THREE.Matrix4(); this.fig = new THREE.Matrix4().makeRotationY(Math.PI).scale(new THREE.Vector3(SCALE, SCALE, SCALE)); this.c = new THREE.Color(); this.v = new THREE.Vector4();
+    this.m = new THREE.Matrix4(); this.fig = new THREE.Matrix4().makeRotationY(Math.PI).scale(new THREE.Vector3(SCALE, SCALE, SCALE)); this.c = new THREE.Color(); this.v = new THREE.Vector4(); this.s = new THREE.Vector3();
   }
   inst(geo, mat) {
     const m = new THREE.InstancedMesh(geo, mat, MAX);
@@ -197,7 +202,7 @@ export class Crowd {
       const thin = SPEC[u.type].sheer, b = thin ? this.ghosts() : solid, geo = thin ? this.geo2 : this.geo, ids = thin ? this.ids2 : this.ids, at = thin ? k2++ : k++;
       const gid = geo[u.type] ?? (geo[u.type] = b.addGeometry(still[u.type]));
       let id = ids[at]; if (id === undefined) id = ids[at] = b.addInstance(gid); else b.setGeometryIdAt(id, gid);
-      b.setVisibleAt(id, true); b.setMatrixAt(id, this.m.multiplyMatrices(g.matrix, this.fig)); { const d = u.rested ? REST : 1, c = team[u.owner] || team[0]; b.setColorAt(id, this.v.set(c.r * d, c.g * d, c.b * d, d)); }   // its side's colour for the marked points, and how dim the rest is
+      b.setVisibleAt(id, true); this.m.multiplyMatrices(g.matrix, this.fig); if (SIZE[u.type]) this.m.scale(this.s.setScalar(SIZE[u.type])); b.setMatrixAt(id, this.m); { const d = u.rested ? REST : 1, c = team[u.owner] || team[0]; b.setColorAt(id, this.v.set(c.r * d, c.g * d, c.b * d, d)); }   // its side's colour for the marked points, and how dim the rest is
     }
     this.types.rest.count = k + k2; if (this.thin) this.thin.visible = k2 > 0;
     for (; k < this.ids.length; k++) solid.setVisibleAt(this.ids[k], false);

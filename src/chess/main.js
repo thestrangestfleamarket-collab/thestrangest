@@ -9,6 +9,7 @@ import { makeDungeon, HAZE } from './dungeon.js';
 import { makeJungle } from './jungle.js';
 import { makeCavern } from './cavern.js';
 import { makeMeadow } from './meadow.js';
+import { makeHalls } from './halls.js';
 import { LEVELS } from './ai.js';
 import { CAMPAIGN, nodeOf, budgetFor, isOpen, finished } from './campaign.js';
 import { FX } from './fx.js';
@@ -97,7 +98,7 @@ const hall = () => { if (!dungeon) { dungeon = makeDungeon(renderer); world.add(
 let cols = G.COLS, rows = G.ROWS, field = null;
 let place = null, nextDrop = 0, nextRumble = 40;
 let kind = null;
-const PLACES = { jungle: makeJungle, cavern: makeCavern, meadow: makeMeadow }, places = {};   // what is round a table whose map names its place (maps.js look.place), built and fetched the first time; the hall otherwise
+const PLACES = { jungle: makeJungle, cavern: makeCavern, meadow: makeMeadow, halls: makeHalls }, places = {};   // what is round a table whose map names its place (maps.js look.place), built and fetched the first time; the hall otherwise
 const tx = x => x - (cols - 1) / 2;
 const tz = y => y - (rows - 1) / 2;
 const ty = (x, y) => (field ? field.yAt(x, y) : 0);
@@ -434,6 +435,7 @@ function playEvents(events) {
     const g = unitMeshes.get(e.id);
     if (e.t === 'immune') say(g, impact, 'No effect', '#b9bec8');
     else if (e.t === 'summon') wait = Math.max(wait, impact + 0.35);
+    else if (e.t === 'wave') later(wait + 0.2, () => sound.play('rumble', { vol: 0.7, rate: 0.8 }));
     else if (e.t === 'rout') later(impact + 0.6, () => floatText(V(0, 0.4, 0), 'Leaderless', '#e6c36c'));
     else if (e.t === 'skip') later(wait + 0.5, () => floatText(V(0, 0.4, 0), 'Turn lost', '#e6c36c'));
     if (e.t === 'move') { if (g) moveFx(g, e); }
@@ -485,7 +487,7 @@ function statusLines() {
     l1 = `Room ${code} - waiting for opponent`;
   } else {
     const secs = deadline ? Math.max(0, Math.ceil((deadline - (Date.now() + skew)) / 1000)) : 0;
-    const who = me < 0 ? `Player ${state.turn + 1}'s turn` : myTurn() ? 'Your turn' : solo ? 'The computer is moving' : "Opponent's turn";
+    const who = (state.horde ? `Wave ${state.horde.wave} - ` : '') + (me < 0 ? `Player ${state.turn + 1}'s turn` : myTurn() ? 'Your turn' : state.horde ? 'The horde is moving' : solo ? 'The computer is moving' : "Opponent's turn");
     l1 = deadline ? `${who} - ${secs}s` : who;
     if (me >= 0 && !present[1 - me]) l1 += ' (opponent offline)';
   }
@@ -761,7 +763,7 @@ function showAfter() {
   $('afterXp').textContent = Object.keys(gained).length ? (keeps ? 'Experience: ' + Object.entries(gained).map(([k, n]) => `${G.TYPES[k].name} +${n}`).join(', ') + '.' : 'Sign in on the website to earn experience in duels.') : '';
   const won = state.winner === me, n = campNode && nodeOf(campNode);
   if (n && won && !camp.done.includes(n.id)) { camp.done.push(n.id); if (!signedIn) { try { localStorage.setItem('chess-camp', JSON.stringify(camp)); } catch { /* storage blocked */ } } }
-  $('afterTitle').textContent = n ? (won ? n.name + ': won' : n.name + ': lost') : won ? 'You win' : state.winner === -1 ? 'A draw' : 'You lose';
+  $('afterTitle').textContent = n ? (won ? n.name + ': won' : n.name + ': lost') : won ? 'You win' : state.winner === -1 ? 'A draw' : state.horde ? `Overrun in wave ${state.horde.wave}: ${state.horde.wave - 1} held` : 'You lose';
   $('afterText').textContent = n ? (won ? n.won + (n.gain ? ` You may field ${n.gain} more points.` : '') + (n.last ? ' The campaign is won.' : '') : 'The company falls back to its camp. Everyone will be on their feet to try again.') : '';
   $('afterBtn').textContent = n ? 'Back to the campaign' : 'Menu';
   $('after').hidden = renderer.xr.isPresenting; after3D.visible = true; after3D.userData.label(n ? 'CAMPAIGN' : 'MENU', '#3f66b8');
@@ -1012,13 +1014,14 @@ renderer.setAnimationLoop(time => {
   camUp.set(0, 1, 0).applyQuaternion(viewCam.quaternion);
   sound.setListener(camPos, camDir, camUp);
   sound.fallsAt(world.localToWorld(place && places[place].water ? tmpV.copy(places[place].water) : tmpV.set(-52, -18, 0)));   // the place's own sounds: the waterfall where it falls, a bird's cry now and then from over the gorge
-  if (kind === 'cavern' && now > nextDrop) { nextDrop = now + 1.5 + Math.random() * 3.5; const a = Math.random() * 6.283, r = 6 + Math.random() * 20; sound.drop(world.localToWorld(tmpV.set(Math.sin(a) * r, 0, Math.cos(a) * r))); }
-  if (kind !== 'cavern' && now > nextCry) { nextCry = now + 50 + Math.random() * 70; sound.cry(world.localToWorld(tmpV.set(-44, 24, (Math.random() - 0.5) * 60))); }
+  const under = kind === 'cavern' || kind === 'halls';
+  if (under && now > nextDrop) { nextDrop = now + 1.5 + Math.random() * 3.5; const a = Math.random() * 6.283, r = 6 + Math.random() * 20; sound.drop(world.localToWorld(tmpV.set(Math.sin(a) * r, 0, Math.cos(a) * r))); }
+  if (!under && now > nextCry) { nextCry = now + 50 + Math.random() * 70; sound.cry(world.localToWorld(tmpV.set(-44, 24, (Math.random() - 0.5) * 60))); }
   tmpQ.copy(world.quaternion).invert();
   eyeU.copy(camUp).applyQuaternion(tmpQ); eyeR.set(1, 0, 0).applyQuaternion(viewCam.quaternion).applyQuaternion(tmpQ);
   fx.update(dt, eyeR, eyeU);
   if (dungeon && dungeon.group.visible) dungeon.tick(now); if (place && places[place].tick) places[place].tick(now);
-  if (kind === 'cavern' && now > nextRumble) { nextRumble = now + 70 + Math.random() * 80; const a = Math.random() * 6.283; sound.play('rumble', { pos: world.localToWorld(tmpV.set(Math.sin(a) * 40, 6, Math.cos(a) * 40)), vol: 0.3, rate: 0.7 }); }
+  if (under && now > nextRumble) { nextRumble = now + 70 + Math.random() * 80; const a = Math.random() * 6.283; sound.play('rumble', { pos: world.localToWorld(tmpV.set(Math.sin(a) * 40, 6, Math.cos(a) * 40)), vol: 0.3, rate: 0.7 }); }
   named.clear(); if (selected) named.add(selected); if (inspected) named.add(inspected); if (setupSel) named.add(setupSel); if (aimedUnit) named.add(aimedUnit);
   labels.update(placeOf, camLocal, charsFailed || window.__names ? true : named, renderer.xr.isPresenting ? null : eyeR, renderer.xr.isPresenting ? 1.5 : 1);
 

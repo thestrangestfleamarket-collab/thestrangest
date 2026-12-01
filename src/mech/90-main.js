@@ -171,17 +171,17 @@ function frame(now) {
 // ---- starting a game: the land from its seed, the chunks round where you land, your mech, and (the host's) everything else
 function startGame(o) {
   const ld = document.getElementById('load');
-  WLD = makeWorld(o.seed); R.scene.add(WLD.group); FX.groundAt = mwGround; initCrates();
+  WLD = makeWorld(o.seed, o.mode === 'duel' ? 'isle' : 'wide'); R.scene.add(WLD.group); FX.groundAt = mwGround; initCrates();
   if (Array.isArray(o.fell)) for (const r of o.fell.slice(0, 300)) if (Array.isArray(r) && r[0] >= 0 && r[0] < MW.NC * MW.NC && Array.isArray(r[1])) WLD.fell.set(r[0] | 0, r[1].slice(0, 64).map(i => i | 0));
   if (Array.isArray(o.off)) for (const k of o.off) if (G.crates[k | 0]) G.crates[k | 0].on = false;
   G.mode = MODES[o.mode] ? o.mode : 'ffa'; G.skill = clamp(o.skill === undefined ? 1 : o.skill | 0, 0, 3); G.time = clamp(o.time | 0 || 600, 120, 1800); G.wave = clamp(o.wave | 0 || 1, 1, 99); G.waveK = 0; G.lives = typeof o.lives === 'number' ? o.lives | 0 : 5;
   G.limit = clamp(o.limit | 0 || 15, 3, 50); G.clock = typeof o.clock === 'number' ? clamp(o.clock, 0, G.time) : G.time; G.t = 0;
-  const me = G.me = addEnt({ id: NET.id, ci: o.ci, lo: o.lo, grp: o.grp, name: o.name, local: true, own: NET.id, team: G.mode === 'ffa' ? 0 : clamp(o.team | 0 || 1, 1, 2) }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : G.mode === 'ffa' ? WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0] : (s => s[Math.floor(Math.random() * s.length)])(WLD.pois[G.mode === 'team' && me.team === 2 ? 2 : 0].spawns));
-  if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : o.bots); i++) addBot(i); if (!HASH.quiet) spawnNeutrals(); }
+  const me = G.me = addEnt({ id: NET.id, ci: o.ci, lo: o.lo, grp: o.grp, name: o.name, local: true, own: NET.id, team: G.mode === 'ffa' || G.mode === 'duel' ? 0 : clamp(o.team | 0 || 1, 1, 2) }); spawnEnt(me, HASH.at ? (p => ({ x: +p[0], z: +p[1] }))(HASH.at.split(',')) : G.mode === 'duel' ? WLD.pois[NET.host ? 0 : 1].spawns[0] : G.mode === 'ffa' ? WLD.pois[NET.host ? 0 : 1 + Math.floor(Math.random() * 3)].spawns[0] : (s => s[Math.floor(Math.random() * s.length)])(WLD.pois[G.mode === 'team' && me.team === 2 ? 2 : 0].spawns));
+  if (NET.host) { for (let i = 0; i < (G.mode === 'hold' ? 2 : G.mode === 'duel' ? 1 : o.bots); i++) addBot(i); if (!HASH.quiet && G.mode !== 'duel') spawnNeutrals(); }
   G.focus.x = CAM.x = me.x; G.focus.z = CAM.z = me.z; G.focus.y = me.y; me.in.ax = me.x; me.in.az = me.z + 5;
   LOOKS.bi = -1; updateLand(0, true); applyCamera();
   mwFar(); mwReveal(me.x, me.z, 135); mwStream(me.x, me.z, (XR.on ? XR.clipR : G.detR) + 4, 999); G.left = 0;
-  G.started = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : 'FIRST TO ' + G.limit, 3); HUD.hint = 16;
+  G.started = true; setBanner(G.mode === 'hold' ? 'HOLD THE LINE' : G.mode === 'team' ? 'TEAM BATTLE' : G.mode === 'duel' ? 'DUEL: FIRST TO ' + G.limit : 'FIRST TO ' + G.limit, 3); HUD.hint = 16;
   if (ld) ld.remove(); document.getElementById('menu').hidden = true; document.getElementById('xr').hidden = !(XR.can.ar || XR.can.vr); _last = performance.now();
 }
 function initMenu() {
@@ -241,7 +241,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault()); R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });
   window.addEventListener('pagehide', () => netClose());
-  window.__mw = { mwReveal, touchBtn, refitMech, netTick, spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
+  window.__mw = { mwReveal, touchBtn, refitMech, netTick, spawnFireT: ev => spawnFire(ev, true), updateShotsT: updateShots, WPN_ALL: WPN, EQP, MECH_CLS, setLoadout, mechCoolant, mechTarget, mechKey, fireWeapon, G, R, CAM, XR, NET, FX, LT, MW, MODELS, MK, HUD, UIN, WPN, mwNear, mwFell, mwDamage, mwHp, MW_FALLS, get WLD() { return WLD; }, mwGround, mwPlan, step, startGame, hurt, applyDamage, addBot, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(dt); } };
   return mwFetchModels().then(() => {
     initKits(); initMechKits(); HUD.init(); XR.init(); initInput(); initMenu();
     const ld = document.getElementById('load'); if (ld && !G.started) ld.hidden = true;

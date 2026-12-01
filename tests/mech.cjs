@@ -1,4 +1,4 @@
-// THE CINDERSTRIDE CHECK: node tests/mech.cjs [dist/mech.html]. On a screen: the land is made from its seed (places, roads, the borrowed models), roads cross rivers on bridges, your mech walks, knocks a tree down and its guns hurt, heat, jams, sections, shields, missile locks and teams work as the MechWarrior games have them, the bots fight each other to kills; two pages find each other by a code (on one machine, #local) and one's shot hurts the other's bot; then in an emulated Quest 3 (IWER), in VR and in passthrough: the table is put before you, the left stick walks, the trigger fires, a grip carries the table, and leaving gives the screen back.
+// THE CINDERSTRIDE CHECK: node tests/mech.cjs [dist/mech.html]. On a screen: the land is made from its seed (places, roads, the borrowed models), roads cross rivers on bridges, your mech walks, knocks a tree down and its guns hurt, a duel is on an island and what is built there can be destroyed, heat, jams, sections, shields, missile locks and teams work as the MechWarrior games have them, the bots fight each other to kills; two pages find each other by a code (on one machine, #local) and one's shot hurts the other's bot; then in an emulated Quest 3 (IWER), in VR and in passthrough: the table is put before you, the left stick walks, the trigger fires, a grip carries the table, and leaving gives the screen back.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const fails = [], ok = (c, m) => { if (!c) { fails.push(m); console.log((process.env.GITHUB_ACTIONS ? '::error title=mech::' : 'FAIL ') + m); } else console.log('ok   ' + m); };
 const PAGE = path.resolve(process.argv[2] || 'dist/mech.html'), DIR = path.dirname(PAGE), OUT = process.argv[3];
@@ -87,6 +87,33 @@ const srv = require('http').createServer((q, r) => { const u = q.url.split('?')[
   const war = await sim.evaluate(() => { const M = __mw, G = M.G; for (let i = 0; i < 5400; i++) M.step(1 / 30); const m = G.ents.filter(e => e.kind === 'mech'); return { kills: m.reduce((s, e) => s + e.kills, 0), deaths: m.reduce((s, e) => s + e.deaths, 0), t: G.t }; });
   ok(war.kills >= 1 && war.deaths >= 1, 'left to it for three minutes the bots hunt and destroy each other (' + war.kills + ' kills)');
   await sim.evaluate(() => __mw.tick(1 / 30, true)); await shot(sim, '01-screen'); await sim.close();
+  // the duel: an island in the sea, a landing at each end, one opponent; what is built on it takes damage and comes down
+  const du = await b.newPage({ viewport: { width: 640, height: 360 } }); watch(du);
+  await du.goto(URL + '#seed=7&solo=1&manual=1&mode=duel'); ok(await until(du, () => window.__mw && __mw.G.started && __mw.G.mode === 'duel'), 'a duel starts');
+  const isle = await du.evaluate(() => { const M = __mw, W = M.WLD, G = M.G, WL = M.MW.WL; let land = 0, rim = 0, n = 0; for (let x = -316; x < 316; x += 8) for (let z = -316; z < 316; z += 8) { n++; const h = W.hAt(x, z) > WL; if (h) land++; if (h && Math.max(Math.abs(x), Math.abs(z)) > 290) rim++; } const a = W.pois[0], c = W.pois[1], bot = G.ents.find(e => e.bot); return { land: land / n, rim, pois: W.pois.length, d: Math.hypot(a.x - c.x, a.z - c.z), way: W.path(a.x, a.z, c.x, c.z).length, mechs: G.ents.filter(e => e.kind === 'mech').length, ents: G.ents.length, me: Math.hypot(G.me.x - a.x, G.me.z - a.z), bot: Math.hypot(bot.x - c.x, bot.z - c.z), dry: W.pois.every(p => W.hAt(p.x, p.z) > WL + .4) }; });
+  ok(isle.land > .12 && isle.land < .3 && isle.rim === 0, 'the duel\'s land is an island with the sea all round it (' + Math.round(isle.land * 100) + '% of the map is land, four times as far across as CINDERWAR\'s)');
+  ok(isle.pois >= 8 && isle.dry && isle.d > 170 && isle.way > 20, 'two landings at opposite ends (' + Math.round(isle.d) + ' apart), places between them, and a way on foot from one to the other');
+  ok(isle.mechs === 2 && isle.ents === 2 && isle.me < 20 && isle.bot < 20, 'one against one: you at your landing, the opponent at theirs, nothing else on the island');
+  const wr = await du.evaluate(() => {
+    const M = __mw, G = M.G, W = M.WLD, bot = G.ents.find(e => e.bot); bot.ai.tk = 1e9; bot.in.f1 = bot.in.f2 = bot.in.f3 = false;
+    const find = f => { for (const p of W.pois) for (const it of p.items) if (f(it)) return it; }, at = it => { const key = Math.floor((it.z + W.W) / 8) * 80 + Math.floor((it.x + W.W) / 8), pl = M.mwPlan(key % 80, Math.floor(key / 80)), i = pl.items.findIndex(q => q.x === it.x && q.z === it.z && q.t === it.t); return { pl, i, solid: () => pl.coll.some(c => c.it && c.it.x === it.x && c.it.z === it.z), gone: () => !!pl.items[i].gone }; };
+    const out = {}, house = find(it => it.t[0] === 'm' && M.mwHp(it) > 100 && M.mwHp(it) < 800), H = at(house), y = M.mwGround(house.x, house.z) + 1, hp = M.mwHp(house);
+    out.hp = hp; out.solid0 = H.solid(); M.mwDamage(house.x, y, house.z, 0, hp * .6, 'h'); out.stands = H.solid() && !H.gone(); M.mwDamage(house.x, y, house.z, 0, hp * .6, 'h'); out.down = !H.solid() && H.gone(); out.kept = (W.fell.get(H.pl.key) || []).includes(H.i);
+    out.rock = (() => { const r = find(it => it.t === 'p:repair'); return M.mwHp(r) === undefined; })();
+    // a guns' own shot does it too: a large laser fired into a wall or a cart until it is gone
+    const tgt = find(it => !it.gone && (it.t === 'p:cart' || it.t === 'p:stores' || it.t === 'p:well')), T = at(tgt), me = G.me, ty = M.mwGround(tgt.x, tgt.z) + .4; let shots = 0;
+    for (; shots < 12 && !T.gone(); shots++) M.spawnFireT({ id: me.id, w: 'llas', o: [tgt.x, ty + 3, tgt.z + 4], d: [0, -.6, -.8], sd: shots });
+    out.shot = T.gone(); out.shots = shots;
+    // fuel goes up and takes what is near with it
+    const silo = find(it => !it.gone && (it.t === 'm:silos' || it.t === 'm:nuke' || it.t === 'm:silo'));
+    if (silo) { const S = at(silo); bot.x = silo.x + 3; bot.z = silo.z; bot.y = M.mwGround(bot.x, bot.z); bot.shield = 0; bot.sp = 0; const h0 = bot.hp; M.mwDamage(silo.x, M.mwGround(silo.x, silo.z) + 1, silo.z, 0, 2000, 'h'); out.boom = S.gone() && bot.hp < h0; } else out.boom = true;
+    for (let i = 0; i < 8; i++) M.tick(1 / 30, false); out.falls = M.MW_FALLS.length;
+    return out;
+  });
+  ok(wr.solid0 && wr.stands && wr.down && wr.kept, 'a building takes damage and comes down: solid until its armour (' + wr.hp + ') is spent, then rubble you can walk over, kept for a pilot who joins later');
+  ok(wr.shot && wr.rock, 'a laser fired into a cart or a well destroys it (' + wr.shots + ' shots); a repair pad cannot be destroyed');
+  ok(wr.boom, 'a fuel silo blown up hurts the mech standing beside it');
+  await du.evaluate(() => __mw.tick(1 / 30, true)); await shot(du, '01-duel'); ok(!errs.length, 'the duel runs without an error' + (errs.length ? ': ' + errs[0] : '')); await du.close();
 
   const ctx = await b.newContext({ viewport: { width: 480, height: 270 } }), host = await ctx.newPage(), join = await ctx.newPage(); watch(host); watch(join);
   await host.goto(URL + '#seed=11&host=TEST&local=1&bots=2&noscale=1'); ok(await until(host, () => window.__mw && __mw.G.started && __mw.NET.host), 'a host opens a game by a code');

@@ -87,6 +87,7 @@ jobs:
           k ember   'src/ember/|src/cinder/|src/chess/(game|ai|maps)\.js|tools/ember\.cjs|tests/ember\.cjs'
           k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
+          k alley   'src/alley/|data/alley/|tools/alley|tests/alley\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
           k rush    'src/rush/|tools/rush\.cjs|tests/rush\.cjs'
@@ -386,6 +387,10 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' mech')
         run: node tests/mech.cjs dist/mech.html
+      - name: Yokocho (the rainy back alley at /alley; built, lit and walked on a screen, then walked in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' alley')
+        run: node tests/alley.cjs dist/alley.html
       - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' frontline')

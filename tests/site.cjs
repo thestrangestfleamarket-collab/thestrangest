@@ -59,6 +59,7 @@ let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c)bad++; };
   { const r=await fetch(BASE+'/rush'); ok(r.status===200&&/<title>Sodium Rush/.test(await r.text()),'/rush (SODIUM RUSH) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/mech'), a=await fetch(BASE+'/mech-assets/models.bin'); ok(r.status===200&&/<title>Cinderstride/.test(await r.text())&&a.status===200,'/mech (CINDERSTRIDE) and its models are handed to anyone, no login'); }
   { const r=await fetch(BASE+'/sodium',{redirect:'manual'}); ok(r.status===301&&/\/rush$/.test(r.headers.get('location')||''),'/sodium (SODIUM LOOP, gone) sends old links on to /rush'); }
+  { const r=await fetch(BASE+'/alley'), a=await fetch(BASE+'/alley-assets/font/brush.woff2'); ok(r.status===200&&/<title>Yokocho/.test(await r.text())&&a.status===200,'/alley (YOKOCHO) and its files are handed to anyone, no login'); }
   { const r=await fetch(BASE+'/frontline'); ok(r.status===200&&/<title>Tabletop Frontline/.test(await r.text()),'/frontline (TABLETOP FRONTLINE) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/qzar'); ok(r.status===200&&/Slowfire Duel/.test(await r.text()),'/qzar (SLOWFIRE DUEL) is handed to anyone, no login'); }
   { const r=await fetch(BASE+'/bowl'); ok(r.status===200&&/<title>Ember Bowl/.test(await r.text()),'/bowl (EMBER BOWL) is handed to anyone, no login'); }

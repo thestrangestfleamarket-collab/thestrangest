@@ -50,7 +50,7 @@ const RACEA = /^\/race-assets\/(?:snd\/)?[a-z0-9_-]+\.(json|ogg)$/, RACET = { js
 const JAMA = /^\/jam-assets\/[a-z0-9_-]+\.(glb|json|mp3)$/, JAMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg" };   // STADIUM JAM's avatars, hands and samples: to anyone
 const DRUMA = /^\/drums-assets\/(?:(?:tex|m|p)\/)?[A-Za-z0-9_-]+\.(glb|json|mp3|jpg|webp)$/, DRUMT = { glb: "model/gltf-binary", json: "application/json", mp3: "audio/mpeg", jpg: "image/jpeg", webp: "image/webp" };   // THE GARAGE's recorded kit, models and surfaces: to anyone
 const SAYNO = new Map();
-const GOLFA = /^\/(vr|mini|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|station|dogfight|chess|ionfall|giant)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
+const GOLFA = /^\/(vr|mini|plane|fly|golf|ball|duel|cantina|hide|zombie|sushi|tank|saloon|turret|station|dogfight|chess|ionfall|giant|alley)-assets\/(?!.*\.\.)[A-Za-z0-9_.\/-]+\.(jpg|json|txt|glb|mp3|hdr|fbx|webp|mp4|bin|png|bsp|md3|ogg|woff2)$/;   // HALCYON GREENS' pictures and models, AR DUEL's pictures, THE CANTINA's models and pictures, DEAD END's pictures, models and sounds, EYES DOWN's pictures and models, HULL DOWN's sky, surfaces, models and sounds, RAMEN's, SKIRMISH TABLE's people, sprites and sounds: to anyone
 const BOOK = /^\/book\/(\d{1,6})\.txt$/, FILM = /^\/film\/([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,120}\.mp4)$/, IA = /^\/ia\/([A-Za-z0-9_.-]{1,80})\.jpg$/, YT = /^\/yt\/([A-Za-z0-9_-]{11})\.jpg$/, BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const SKYJD = () => { const d = new Date(); return Date.UTC(1985, d.getUTCMonth(), d.getUTCDate()) / 864e5 + 2440587.5; },   // the sky's year is 1985 (src/134b DN.YEAR): that year's comets
    SBDB = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?", SWPC = "https://services.swpc.noaa.gov/";
@@ -228,6 +228,9 @@ export default {
       const out = new Response(r.body, r); out.headers.set("content-type", "application/octet-stream"); out.headers.set("cache-control", "public, max-age=3600"); out.headers.set("x-robots-tag", "noindex"); return out; }
     // SODIUM LOOP is gone (30 Nov 2026): its old links go to SODIUM RUSH
     if (p === "/sodium" || p === "/sodium/") return Response.redirect(url.origin + "/rush" + url.search, 301);
+    // YOKOCHO (src/alley/): its own page at /alley, to anyone with the link; its surfaces, props, fonts and sounds under /alley-assets/
+    if ((request.method === "GET" || request.method === "HEAD") && p === "/alley") return page(env, url, "/alley", request, "no-cache");
+    if (p === "/alley/") return Response.redirect(url.origin + "/alley" + url.search, 301);
     // TABLETOP FRONTLINE (src/frontline/): its own page at /frontline, to anyone with the link
     if ((request.method === "GET" || request.method === "HEAD") && p === "/frontline") return page(env, url, "/frontline", request, "no-cache");
     if (p === "/frontline/") return Response.redirect(url.origin + "/frontline" + url.search, 301);

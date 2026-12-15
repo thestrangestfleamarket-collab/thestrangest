@@ -88,6 +88,7 @@ jobs:
           k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k alley   'src/alley/|data/alley/|tools/alley|tests/alley\.cjs'
+          k contract 'src/contract/|tools/contract|tests/contract\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
           k rush    'src/rush/|tools/rush\.cjs|tests/rush\.cjs'
@@ -391,6 +392,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' alley')
         run: node tests/alley.cjs dist/alley.html
+      - name: Contract (the night harbour at /contract; two pages in one room, shots, the breaker, the knockout, each side's win, then the hitman in an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' contract')
+        run: node tests/contract.cjs dist/contract.html
       - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' frontline')

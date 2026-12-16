@@ -147,7 +147,7 @@ const fire = async (B, tx, ty, tz) => {
     await place(v.A, lane.x, lane.z, Math.PI); await place(v.B, lane.x, lane.z + 8, 0); await v.A.waitForTimeout(800);
     const z0 = await v.B.evaluate(() => __contract.game.player.pos.z);
     await v.B.evaluate(() => { const d = window.__xrDevice; d.controllers.left.updateAxes('thumbstick', 0, -1); });
-    await v.B.waitForTimeout(4000);
+    await v.B.waitForFunction((z0) => Math.abs(__contract.game.player.pos.z - z0) > 0.6, z0, { timeout: 30000 }).catch(() => {});
     await v.B.evaluate(() => { window.__xrDevice.controllers.left.updateAxes('thumbstick', 0, 0); });
     const z1 = await v.B.evaluate(() => __contract.game.player.pos.z);
     ok(Math.abs(z1 - z0) > 0.5, `the left stick walks: ${z0.toFixed(2)} -> ${z1.toFixed(2)}`);

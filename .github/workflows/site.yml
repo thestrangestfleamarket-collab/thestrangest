@@ -18,7 +18,7 @@ jobs:
   # (judged in the jobs' own if, with no machine; only a push starts one, to see whether it is a merge)
   gate:
     if: github.event_name == 'pull_request' && github.event.action == 'synchronize' && !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
       go: ${{ steps.g.outputs.go }}
@@ -36,7 +36,7 @@ jobs:
     concurrency:
       group: site-${{ github.head_ref || github.ref_name }}
       cancel-in-progress: true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: ${{ ((github.event_name == 'workflow_dispatch' && inputs.full) || contains(github.event.pull_request.labels.*.name, 'full')) && 300 || 150 }}
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +88,7 @@ jobs:
           k mech    'src/mech/|src/cinder/|data/mech/|tools/mech|tests/mech\.cjs'
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k alley   'src/alley/|data/alley/|tools/alley|tests/alley\.cjs'
+          k contract 'src/contract/|tools/contract|tests/contract\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
           k rush    'src/rush/|tools/rush\.cjs|tests/rush\.cjs'
@@ -391,6 +392,10 @@ jobs:
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' alley')
         run: node tests/alley.cjs dist/alley.html
+      - name: Contract (the night harbour at /contract; two pages in one room, shots, the breaker, the knockout, each side's win, then the hitman in an emulated Quest 3)
+        timeout-minutes: 15
+        if: contains(steps.f.outputs.run, ' contract')
+        run: node tests/contract.cjs dist/contract.html
       - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' frontline')
@@ -907,7 +912,7 @@ jobs:
   check:
     needs: gate
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && ((github.event.action == 'synchronize' && needs.gate.outputs.go == 'true') || (github.event.action == 'labeled' && contains(fromJSON('["go","full","measure"]'), github.event.label.name)) || contains(fromJSON('["opened","reopened","ready_for_review"]'), github.event.action)))) && ((github.event_name == 'workflow_dispatch' && inputs.measure) || contains(github.event.pull_request.labels.*.name, 'measure')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false

@@ -131,6 +131,7 @@ subprocess.run(['node', 'tools/cinderwar.cjs'], check=True)   # CINDERWAR (src/c
 subprocess.run(['node', 'tools/ember.cjs'], check=True)   # EMBERFALL (src/ember/, on CINDERWATCH's files and SKIRMISH TABLE's rules): its own page, dist/ember.html
 subprocess.run(['node', 'tools/mech.cjs'], check=True)   # CINDERSTRIDE (src/mech/ on src/cinder/'s engine): its own page, dist/mech.html, and the baked models, dist/mech-assets/
 subprocess.run(['node', 'tools/alley.cjs'], check=True)   # YOKOCHO (src/alley/): its own page, dist/alley.html, and its surfaces, props and fonts, dist/alley-assets/
+subprocess.run(['node', 'tools/contract.cjs'], check=True)   # CONTRACT (src/contract/): its own page, dist/contract.html, and what it borrows of COLD BORE's and HULL DOWN's, dist/contract-assets/
 subprocess.run(['node', 'tools/frontline.cjs'], check=True)   # TABLETOP FRONTLINE (src/frontline/): its own page, dist/frontline.html
 subprocess.run(['node', 'tools/war.cjs'], check=True)   # WAR TABLE (src/war/): its own page, dist/war.html, and its engine, dist/war-assets/
 subprocess.run(['node', 'tools/qzar.cjs'], check=True)   # SLOWFIRE DUEL (src/qzar/): its own page, dist/qzar.html

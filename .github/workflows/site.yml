@@ -89,6 +89,7 @@ jobs:
           k frontline 'src/frontline/|tools/frontline\.cjs|tests/frontline\.cjs'
           k alley   'src/alley/|data/alley/|tools/alley|tests/alley\.cjs'
           k contract 'src/contract/|tools/contract|tests/contract\.cjs'
+          k kilnbreaker 'src/kilnbreaker/|data/kilnbreaker/|tools/kilnbreaker\.cjs|tests/kilnbreaker\.cjs'
           k war     'src/war/|data/war/|tools/war|tests/war\.cjs'
           k bowl    'src/bowl/|src/cinder/|src/football/(sim|plays|audio)\.js|tools/bowl\.cjs|tests/bowl\.cjs'
           k rush    'src/rush/|tools/rush\.cjs|tests/rush\.cjs'
@@ -396,6 +397,10 @@ jobs:
         timeout-minutes: 15
         if: contains(steps.f.outputs.run, ' contract')
         run: node tests/contract.cjs dist/contract.html
+      - name: Kilnbreaker (the clay sentries at /kilnbreaker; a bell, each kind of sentry, a lost run and waves on a screen, then the hip, a slash, a glaze and the sticks in an emulated Quest 3)
+        timeout-minutes: 10
+        if: contains(steps.f.outputs.run, ' kilnbreaker')
+        run: node tests/kilnbreaker.cjs dist/kilnbreaker.html
       - name: Tabletop Frontline (the tabletop strategy game at /frontline; a battle on a screen, then VR and mixed reality in an emulated Quest 3)
         timeout-minutes: 10
         if: contains(steps.f.outputs.run, ' frontline')

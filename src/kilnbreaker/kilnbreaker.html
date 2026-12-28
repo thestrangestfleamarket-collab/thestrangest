@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kilnbreaker</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bone:#ffeeda;--clay:#c4512c;--teal:#0d4247;--deep:#082b30;--glaze:#45cdb8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--bone);font:16px/1.5 Karla,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0}
+[hidden]{display:none!important}
+#menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:flex;background:linear-gradient(90deg,rgba(8,43,48,.94) 0,rgba(8,43,48,.82) 420px,rgba(8,43,48,0) 760px)}
+#menu>div{margin:auto 0;padding:28px clamp(16px,5vw,72px);width:min(100%,600px)}
+h1{font:400 clamp(40px,8vw,68px)/1 Caprasimo,Georgia,serif;margin:0 0 14px}
+p{margin:0 0 18px;max-width:46ch}
+button{font:700 17px Karla,system-ui,sans-serif;color:var(--bone);background:none;border:2px solid var(--bone);border-radius:10px;min-height:52px;padding:0 22px;cursor:pointer;touch-action:manipulation}
+button.go{background:var(--clay);border-color:var(--clay)}
+button:hover{filter:brightness(1.12)}button:focus-visible{outline:3px solid var(--glaze);outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+#looks button{min-height:44px;font-size:15px;padding:0 16px}#looks [aria-pressed=true]{background:var(--glaze);border-color:var(--glaze);color:var(--deep)}
+#xrnote{font-size:15px;min-height:1.5em}
+h2{font:700 17px Karla,sans-serif;margin:18px 0 6px}
+dl{display:grid;grid-template-columns:minmax(0,132px) minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}
+dt{font-weight:700;color:var(--glaze)}dd{margin:0}
+#hud{position:fixed;inset:0;pointer-events:none}
+#bars{position:absolute;left:20px;bottom:20px;width:min(260px,44vw)}
+.bar{height:14px;border-radius:7px;background:rgba(8,43,48,.75);overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;width:100%;border-radius:7px;background:var(--clay)}
+#fo{background:var(--glaze)}
+#info{position:absolute;right:20px;top:16px;text-align:right;font-weight:700;text-shadow:0 1px 6px var(--deep)}
+#say small{display:block;font:700 17px/1.5 Karla,sans-serif}
+#gl{font-weight:700;text-shadow:0 1px 6px var(--deep)}
+#say{position:absolute;left:0;right:0;top:9%;text-align:center;font:400 clamp(24px,5vw,40px)/1.1 Caprasimo,Georgia,serif;text-shadow:0 2px 14px var(--deep);opacity:0;transition:opacity .3s;padding:0 16px}
+#dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--bone);opacity:.8}
+#hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(transparent 45%,#d6401c)}
+#pad button{position:absolute;pointer-events:auto;width:72px;height:72px;padding:0;border-radius:50%;font-size:14px;background:rgba(8,43,48,.6)}
+#err{position:fixed;inset:0;display:grid;place-content:center;padding:24px;text-align:center;background:var(--deep)}
+@media(max-width:700px){#menu{background:rgba(8,43,48,.82)}}
+</style>
+</head>
+<body>
+<div id="hud" hidden>
+  <div id="hurt"></div><div id="dot"></div><div id="say" role="status"></div>
+  <div id="info"></div>
+  <div id="bars"><span id="gl">Ember</span><div class="bar"><i id="hp"></i></div><div class="bar"><i id="fo"></i></div></div>
+  <div id="pad" hidden>
+    <button id="tStrike" style="right:24px;bottom:96px;width:88px;height:88px">Strike</button>
+    <button id="tGuard" style="right:124px;bottom:44px">Guard</button>
+    <button id="tCast" style="right:124px;bottom:132px">Cast</button>
+    <button id="tTake" style="right:32px;bottom:200px">Take</button>
+    <button id="tGlaze" style="right:32px;bottom:14px">Glaze</button>
+  </div>
+</div>
+<main id="menu"><div>
+  <h1>Kilnbreaker</h1>
+  <p id="lead">The kilns have woken and their clay sentries are walking. Take a weapon, strike the bell, and break every last one.</p>
+  <div class="row"><button class="go" id="play">Play on this screen</button><button id="vr" disabled>Enter VR</button></div>
+  <p id="xrnote">Looking for a headset…</p>
+  <h2 id="lk">Graphics</h2>
+  <div class="row" id="looks" role="group" aria-labelledby="lk"><button value="auto">Auto</button><button value="full">Full</button><button value="balanced">Balanced</button><button value="light">Light</button></div>
+  <h2>In a headset</h2>
+  <dl>
+    <dt>Grip</dt><dd>Hold a weapon, a shaft with both hands, or a sentry. Point at a distant weapon to pull it to you. Let go mid-swing to throw.</dd>
+    <dt>Trigger</dt><dd>Empty hand: charge, then release a glaze. Holding a weapon: coat it.</dd>
+    <dt>A or X</dt><dd>Jump</dd><dt>B or Y</dt><dd>Change glaze</dd>
+    <dt>Sticks</dt><dd>Left moves, right turns. Press the right stick to slow time.</dd>
+    <dt>Hips</dt><dd>Let go of a weapon at your hip to sheathe it.</dd>
+  </dl>
+  <h2>Keyboard and mouse</h2>
+  <dl>
+    <dt>W A S D, Space</dt><dd>Move, jump</dd>
+    <dt>Left click</dt><dd>Strike. Flick the mouse to choose the direction; click while still to thrust.</dd>
+    <dt>Right click</dt><dd>Guard. Raise it late for a ringing parry.</dd>
+    <dt>Q, 1 2 3</dt><dd>Hold and release to cast; choose glaze</dd>
+    <dt>E, G, R</dt><dd>Take a weapon, throw it, coat it</dd>
+    <dt>Shift, Esc</dt><dd>Slow time, pause</dd>
+  </dl>
+  <h2>Touch screen</h2>
+  <p style="font-size:15px">Drag on the left to move and on the right to look. Hold Cast, then let go to throw a glaze.</p>
+  <h2>Credits</h2>
+  <p style="font-size:15px">Surfaces, sky and props from Poly Haven and ambientCG, CC0, changed for the game. Sentries, weapons and sounds are original.</p>
+</div></main>
+<div id="err" hidden><p>The 3D engine could not start. Check that this browser has WebGL turned on, then reload.</p></div>
+<script>addEventListener('error',()=>{if(!window.__ready)document.getElementById('err').hidden=false},true)</script>
+<script type="module">__KILN__</script>
+</body>
+</html>

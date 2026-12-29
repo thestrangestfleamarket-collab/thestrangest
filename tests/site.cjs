@@ -1,6 +1,6 @@
 // THE SITE CHECK (18 Oct 2026, after the white screen: the copy on the website had an unclosed <!-- and showed nothing). Runs the
-// website's own worker (worker/door.js, wrangler dev) on dist/ and checks it as a visitor would: / without a login is the door (the
-// invite code box), / with a login (the dev: pass, only on this machine) is THE MARKET and it starts, and the files aren't handed out
+// website's own worker (worker/door.js, wrangler dev) on dist/ and checks it as a visitor would: / without a login is the door (make an
+// account, or log in), / with a login (the dev: pass, only on this machine) is THE MARKET and it starts, and the files aren't handed out
 // by themselves. The deploy (.github/workflows/site.yml) runs only if this passes. Exits 1 if anything fails.
 const {chromium}=require('playwright'), {spawn}=require('child_process');
 const PORT=8799, BASE='http://127.0.0.1:'+PORT;
@@ -161,12 +161,11 @@ let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c)bad++; };
   const b=await chromium.launch({...(process.env.PWCHROME?{executablePath:process.env.PWCHROME}:{}),args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const door=await b.newPage(), derr=[]; door.on('pageerror',e=>derr.push(e.message));
   await door.goto(BASE+'/',{waitUntil:'load'}); await door.waitForTimeout(1500);
-  ok(await door.locator('#dcode').isVisible().catch(()=>false),'/ without a login: the door, with its invite code box');
+  ok(await door.locator('[data-a="make"]').isVisible().catch(()=>false)&&!await door.locator('#dcode').count(),'/ without a login: the door, with MAKE AN ACCOUNT and no invite code box');
   ok(!derr.length,'the door: no page errors '+derr.join(' | '));
-  await door.click('[data-a="ask"]'); await door.fill('#dmail','asker@example.com'); await door.click('[data-a="doask"]'); await door.waitForTimeout(1000);
-  ok(/asker@example\.com/i.test(await door.locator('#door').innerText()),'the door: asking for an invite takes an email');
+  await door.click('[data-a="make"]'); ok(await door.locator('#dmail').isVisible()&&await door.locator('#dpw2').isVisible(),'the door: MAKE AN ACCOUNT asks for an email and a password');
   { const pc=await b.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true}), ph=await pc.newPage(); await ph.goto(BASE+'/',{waitUntil:'load'}); await ph.waitForTimeout(1500);
-    ok(await ph.locator('#dcode').isVisible().catch(()=>false),'the door on a phone: the invite code box, not turned away'); await pc.close(); }
+    ok(await ph.locator('[data-a="make"]').isVisible().catch(()=>false),'the door on a phone: MAKE AN ACCOUNT, not turned away'); await pc.close(); }
   const ctx=await b.newContext(); await ctx.addCookies([{name:'tsfm-pass',value:'dev:site-check',url:BASE}]);
   const g=await ctx.newPage(), gerr=[]; g.on('pageerror',e=>gerr.push(e.message));
   await g.goto(BASE+'/',{waitUntil:'commit',timeout:180000});

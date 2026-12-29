@@ -10,8 +10,6 @@ html,body{height:100%;margin:0;background:#000;color:var(--ink);overflow:hidden}
 h1.logo{font:900 clamp(19px,4.8vw,61px)/.95 'Cooper Logo',Georgia,'Times New Roman',serif;color:#eeece6;text-transform:uppercase;margin:0 0 4vh;white-space:nowrap;animation:logofloat 5s ease-in-out infinite alternate}
 @keyframes logofloat{from{transform:translateY(0)}to{transform:translateY(-5px)}}
 h2{font:inherit;font-size:14px;color:#e8c46a;margin:0;letter-spacing:.12em;text-shadow:0 0 6px rgba(232,196,106,.5)}
-#dcode:focus{outline:none;border-color:var(--accent)}
-#dcode{width:260px;font-size:15px;text-align:center;padding:8px 10px;letter-spacing:.14em;text-transform:uppercase}
 .k{color:var(--dim);font-size:11px;text-shadow:0 0 4px rgba(154,150,134,.4)}.err{color:#e0725f;font-size:11px}.ok{color:var(--accent);font-size:11px}
 button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);padding:4px 12px;cursor:pointer;margin:2px}
 .box button{text-shadow:0 0 4px rgba(233,228,212,.35)}button.on{border-color:var(--accent);color:var(--accent);text-shadow:0 0 5px rgba(217,180,90,.5);box-shadow:0 0 6px rgba(217,180,90,.25)}
@@ -23,18 +21,16 @@ input{font:inherit;letter-spacing:inherit;background:rgba(0,0,0,.35);color:var(-
 <script type="module">
 const SB_URL='https://jvcetttmqseoteidfggn.supabase.co', SB_KEY='sb_publishable_UkzD8hOizW1hPr6hm3duQQ_07ZodPik';
 const T={name:'The Strangest Flea Market',login:'log in',have:'already have an account? log in',back:'back',
-  'code.title':'your invitation','code.body':'the market is invite only for now','code.ph':'invite code','code.go':'next','code.bad':'that invite code is not valid or already used',
-  'ask':'no code? ask for one','ask.title':'ask for an invite','ask.body':'leave your email and we\'ll send you a code when a spot opens','ask.go':'ask','ask.sent':'thanks: we\'ll email {email} when your code is ready.',
-  'make.ok':'code accepted ✓','make.body':'your email and a password, to log in again later','make.go':'start day 1','make.exists':'that email already has an account: log in instead',
+  'make.new':'make an account','make.title':'make your account','make.body':'your email and a password, to log in again later','make.go':'start day 1','make.exists':'that email already has an account: log in instead',
   email:'email',password:'password',password2:'password again',short:'the password needs at least 8 characters',match:'the two passwords are different',bademail:'enter your email',
   'login.title':'welcome back','login.bad':'wrong email or password','login.forgot':'forgot password?','login.link':'email me a login link instead',
   'forgot.title':'forgot your password?','forgot.body':'we\'ll email you a link to choose a new one','forgot.go':'email me a reset link','forgot.sent':'a reset link is on its way to {email}. open it in this browser.',
   'link.title':'who are you?','link.go':'email me a login link','link.sent':'a letter from the strangest flea market is on its way to {email}. open the link in this browser.','wait':'waiting for you…',
-  'newpass.title':'choose a new password','newpass.go':'save password','nocode.body':'this account has no invite yet: enter your code','opening':'opening the doors…','again':'please log in again'};
+  'newpass.title':'choose a new password','newpass.go':'save password','opening':'opening the doors…','again':'please log in again'};
 const tx=(k,v)=>{ let s=T[k]??k; for(const [a,b] of Object.entries(v||{}))s=s.split('{'+a+'}').join(b); return s; };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const el=document.getElementById('door');
-const S={step:'title',email:'',code:'',err:'',busy:false};
+const S={step:'title',email:'',err:'',busy:false};
 let recovery=false; try{ recovery=/[?&]code=/.test(location.search)&&Object.keys(localStorage).some(k=>/-code-verifier$/.test(k)&&/PASSWORD_RECOVERY/.test(localStorage.getItem(k)||'')); }catch(e){}
 let sbP=null; const sb=()=>sbP||(sbP=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm').then(m=>m.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})));
 const post=(path,body,token)=>fetch(path,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body||{})}).then(r=>r.json()).catch(()=>({why:'the market is closed right now'}));
@@ -42,7 +38,6 @@ const post=(path,body,token)=>fetch(path,{method:'POST',headers:{'content-type':
 async function enter(){ const c=await sb(), {data}=await c.auth.getSession(), s=data&&data.session; if(!s){ S.step='login'; return; }
   S.step='opening'; draw(); const j=await post('/enter',{},s.access_token);
   if(j.ok){ document.cookie='tsfm-pass='+s.access_token+'; path=/; max-age=3600; secure; samesite=strict'; c.auth.stopAutoRefresh(); const bk=new URLSearchParams(location.search).get('back')||''; location.replace(/^\/[a-z][a-z0-9-]{0,30}$/.test(bk)?bk:'/'); return new Promise(()=>{}); }
-  if(j.why==='code'){ S.step='nocode'; return; }
   if(j.why==='login'){ await c.auth.signOut(); S.step='login'; S.err=tx('again'); return; }
   S.step='title'; S.err=j.why||'the market is closed right now'; }
 
@@ -50,14 +45,9 @@ function draw(){ const s=S, e=esc, b=(a,t,cls='')=>'<button type="button" class=
   const err=s.err?'<div class="err">'+e(s.err)+'</div>':'', inp=(id,type,ph,ac,v)=>'<input id="'+id+'" type="'+type+'" autocomplete="'+ac+'" placeholder="'+e(tx(ph))+'"'+(v!=null?' value="'+e(v)+'"':'')+'>', box=h=>'<div class="box">'+h+'</div>';
   const step=s.step; let h='';
   if(step==='title')h='<div class="box title"><h1 class="logo">'+e(tx('name')).replace(/^(the)\s+(strangest)\s+/i,'$1<br>$2<br>')+'</h1>'+
-    ('<input id="dcode" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="'+e(tx('code.ph'))+'"'+(s.code?' value="'+e(s.code)+'"':'')+'>'+
-    '<div>'+b('docode','code.go','on')+'</div>'+err+'<div>'+b('ask','ask','link')+'</div><div>'+b('login','have','link')+'</div>')+'</div>';
-  else if(step==='ask')h=box('<h2>'+e(tx('ask.title'))+'</h2><div class="k">'+e(tx('ask.body'))+'</div>'+inp('dmail','email','email','email',s.email)+'<div>'+b('doask','ask.go','on')+'</div>'+err+'<div>'+b('home','back','link')+'</div>');
-  else if(step==='asked')h=box('<div class="k">'+e(tx('ask.sent',{email:s.email}))+'</div><div>'+b('home','back','link')+'</div>');
+    '<div>'+b('make','make.new','on')+'</div>'+err+'<div>'+b('login','have','link')+'</div></div>';
   else if(step==='opening')h=box('<div class="k blink">'+e(tx('opening'))+'</div>');
-  else if(step==='nocode')h=box('<h2>'+e(tx('code.title'))+'</h2><div class="k">'+e(tx('nocode.body'))+'</div><input id="dcode" type="text" maxlength="32" autocomplete="off" placeholder="'+e(tx('code.ph'))+'"'+(s.code?' value="'+e(s.code)+'"':'')+'>'+
-    '<div>'+b('dojoin','code.go','on')+'</div>'+err+'<div>'+b('out','back','link')+'</div>');
-  else if(step==='make')h=box('<h2>'+e(tx('make.ok'))+'</h2><div class="k">'+e(tx('make.body'))+'</div>'+inp('dmail','email','email','email',s.email)+inp('dpw','password','password','new-password')+inp('dpw2','password','password2','new-password')+
+  else if(step==='make')h=box('<h2>'+e(tx('make.title'))+'</h2><div class="k">'+e(tx('make.body'))+'</div>'+inp('dmail','email','email','email',s.email)+inp('dpw','password','password','new-password')+inp('dpw2','password','password2','new-password')+
     '<div>'+b('domake','make.go','on')+'</div>'+err+'<div>'+b('home','back','link')+'</div>');
   else if(step==='login')h=box('<h2>'+e(tx('login.title'))+'</h2>'+inp('dmail','email','email','email',s.email)+inp('dpw','password','password','current-password')+'<div>'+b('dologin','login','on')+'</div>'+err+
     '<div>'+b('forgot','login.forgot','link')+b('link','login.link','link')+'</div><div>'+b('home','back','link')+'</div>');
@@ -74,15 +64,11 @@ function draw(){ const s=S, e=esc, b=(a,t,cls='')=>'<button type="button" class=
   const back=location.origin+'/';
   on('login',async()=>{ const c=await sb(), {data}=await c.auth.getSession(); if(data&&data.session)return enter(); s.step='login'; });
   on('home',()=>{ s.step='title'; });
-  on('ask',()=>{ s.step='ask'; });
-  on('doask',async()=>{ const m=mail(), j=await post('/ask',{email:m}); if(!j.ok)throw new Error(j.why==='email'?tx('bademail'):j.why); s.step='asked'; });
+  on('make',()=>{ s.step='make'; });
   on('forgot',()=>{ s.step='forgot'; }); on('link',()=>{ s.step='link'; });
-  on('docode',async()=>{ const c=val('dcode').trim().toUpperCase(); s.code=c; const j=await post('/join/check',{code:c}); if(!j.ok)throw new Error(j.why==='code'?tx('code.bad'):j.why); s.step='make'; });
-  on('domake',async()=>{ const m=mail(), pw=pw2(), j=await post('/join',{code:s.code,email:m,password:pw});
-    if(!j.ok){ if(j.why==='code'){ s.step='title'; throw new Error(tx('code.bad')); } throw new Error(j.why==='exists'?tx('make.exists'):j.why==='short'?tx('short'):j.why==='email'?tx('bademail'):j.why); }
+  on('domake',async()=>{ const m=mail(), pw=pw2(), j=await post('/join',{email:m,password:pw});
+    if(!j.ok){ throw new Error(j.why==='exists'?tx('make.exists'):j.why==='short'?tx('short'):j.why==='email'?tx('bademail'):j.why); }
     const {error}=await (await sb()).auth.setSession({access_token:j.access_token,refresh_token:j.refresh_token}); if(error)throw error; await enter(); });
-  on('dojoin',async()=>{ const c=await sb(), {error}=await c.rpc('join_beta',{invite:val('dcode').trim()}); if(error)throw new Error(/invite/.test(error.message)?tx('code.bad'):error.message); await enter(); });
-  on('out',async()=>{ await (await sb()).auth.signOut(); s.step='title'; });
   on('dologin',async()=>{ const m=mail(), {error}=await (await sb()).auth.signInWithPassword({email:m,password:val('dpw')}); if(error)throw new Error(/invalid login/i.test(error.message)?tx('login.bad'):error.message); await enter(); });
   on('doforgot',async()=>{ const m=mail(), {error}=await (await sb()).auth.resetPasswordForEmail(m,{redirectTo:back}); if(error)throw error; s.step='sent'; });
   on('dolink',async()=>{ const m=mail(), {error}=await (await sb()).auth.signInWithOtp({email:m,options:{emailRedirectTo:back,shouldCreateUser:false}}); if(error)throw error; s.step='linksent'; });

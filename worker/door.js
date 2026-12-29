@@ -33,9 +33,7 @@ import { ZOMBIE } from "./zombie.js";
 import LIVESDATA from "../data/lives.json";
 import ITEMDATA from "../data/items.json";
 import WORLD from "../data/world.json";
-import GUIDEDATA from "../data/guide.json";
-const BOTMIND = FLYBOT.mind(GUIDEDATA);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, CODE = /^[A-Z0-9-]{6,32}$/, MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const json = (o, status = 200) => Response.json(o, { status, headers: { "cache-control": "no-store" } });
 const loopback = ip => !ip || ip === "::1" || ip === "localhost" || /^127\./.test(ip) || /^::ffff:127\./.test(ip);
 const SECROOMS = WORLD.sections.ids.flat().map(i => "s-" + String(i).toLowerCase().replace(/[^a-z0-9-]/g, "")), ROOM = /^[a-z0-9-]{1,32}$/, GUESS_MAX = 20, guesses = new Map(), passed = new Map(), FILE = /^\/g\/[a-z0-9_-]+\.[0-9a-f]{10}\.(js|json|bin|mp3|jpg|png|webp)$/;
@@ -387,11 +385,10 @@ export default {
       const id = await who(env, request, dev); if (!id) return json({ why: "login" }, 401); if (!env.AI) return json({ why: "the website has no AI binding yet" }); if (tooMany("hear:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
       const buf = await request.arrayBuffer(); if (!buf.byteLength || buf.byteLength > 2 << 20) return json({ why: "too long, say it shorter" }, 400);
       try { const r = await env.AI.run("@cf/openai/whisper", { audio: [...new Uint8Array(buf)] }); return json({ text: String((r && r.text) || "").trim().slice(0, 400) }); } catch (e) { return json({ why: "it could not be made out" }); } }
-    if (request.method === "POST" && (p === "/post" || p === "/admin" || p === "/home" || p === "/owned" || p === "/name" || p === "/scores" || p === "/art" || p === "/orchard" || p === "/bot" || p === "/holmes" || p === "/cantina/talk" || p === "/crumbs/talk" || p === "/sushi/talk" || p === "/sushi/say" || p === "/sushi/report" || p === "/crumbs/report" || p === "/tank/report" || p === "/sushi/log" || p === "/sushi/save" || p === "/sushi/load" || p === "/zombie/mind" || p === "/zombie/save" || p === "/saloon/talk" || p === "/saloon/save" || p === "/drums/talk" || p === "/drums/save" || p === "/drums/load")) {
+    if (request.method === "POST" && (p === "/post" || p === "/admin" || p === "/home" || p === "/owned" || p === "/name" || p === "/scores" || p === "/art" || p === "/orchard" || p === "/holmes" || p === "/cantina/talk" || p === "/crumbs/talk" || p === "/sushi/talk" || p === "/sushi/say" || p === "/sushi/report" || p === "/crumbs/report" || p === "/tank/report" || p === "/sushi/log" || p === "/sushi/save" || p === "/sushi/load" || p === "/zombie/mind" || p === "/zombie/save" || p === "/saloon/talk" || p === "/saloon/save" || p === "/drums/talk" || p === "/drums/save" || p === "/drums/load")) {
       if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
       const id = await who(env, request, dev); if (!id) return json({ why: "login" }, 401);
       let body; try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {};
-      // a player's flying bot asks its mind (worker/flybot.js): the answer to say aloud; its memory and the day's count are the player's, in Home
       // a regular of THE CANTINA answers a visitor (worker/cantina.js); what the two have said is the visitor's, kept beside their bot's, and the day's count is one for the whole bar
       // a bug report from inside YATAI '86: a picture, what was said (written down here) and the game's state, into the owners' queue beside the market's reports; HULL DOWN sends its pictures the same way (/tank/report)
       if (p === "/sushi/log") { if (!UUID.test(id)) return json({ why: "login" }, 401); if (tooMany("slog:" + id, 20)) return json({ why: "too much at once" }, 429); if (!env.SUPABASE_SERVICE_KEY) return json({ why: "no service key" }, 501); // YATAI '86: everything said at the cart, kept for the owner to read back (Supabase sushi_talk)
@@ -455,9 +452,6 @@ export default {
         const out = await CRUMBS.MINDS[c].ask(env, { get: () => H.botGet(k + "~" + c), put: v => H.botPut(k + "~" + c, { ...v, all: talks + 1 }) }, { say: body.say, state: String(body.state || "").slice(0, 480) + ", " + seen, name: await H.nameGet(id) });
         if (out.say) await H.botPut(k, { day, n: D.day === day ? D.n + 1 : 1 });
         return json(out); }
-      if (p === "/bot") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
-        if (tooMany("bot:" + id, 12)) return json({ why: "too much at once, wait a minute" }, 429);
-        const H = homeOf(env); return json(await BOTMIND.ask(env, { get: () => H.botGet(id), put: v => H.botPut(id, v) }, { say: body.say, state: body.state, name: await H.nameGet(id) })); }
       // EYES DOWN's visitors think (worker/zombie.js): where each waits next and how it tests; the day's count and the night reached are the player's, in Home
       if (p === "/zombie/mind") { if (!env.ANTHROPIC_API_KEY) return json({ why: "the website has no ANTHROPIC_API_KEY secret yet" });
         if (tooMany("zombie:" + id, 40)) return json({ why: "too much at once, wait a minute" }, 429);
@@ -527,16 +521,14 @@ export default {
       const own = await owner(env, id, dev); if (own !== true) return json({ why: "only the owner (" + own + ")" }, 403);
       if (body.do === "text") { const key = String(body.key || ""), text = String(body.text || ""); if (!/^[a-z0-9_.\- ]{1,80}$/i.test(key) || text.length > 400) return json({ why: "bad text" }, 400); return json({ ok: await postOf(env).putText(key, text) }); }
       return json(await admin(env, body, url.origin)); }
-    if (request.method !== "POST" || !["/enter", "/join/check", "/join", "/ask"].includes(p)) return new Response("not found", { status: 404 });
+    if (request.method !== "POST" || !["/enter", "/join"].includes(p)) return new Response("not found", { status: 404 });
     if (request.headers.get("Origin") !== url.origin && !(dev && !request.headers.get("Origin"))) return json({ why: "not from the game's page" }, 403);
     if (tooMany(request.headers.get("CF-Connecting-IP") || "local")) return json({ why: "too many tries, wait a minute" }, 429);
-    if (p === "/enter") { const t = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, ""); return json(t && t.length < 5000 ? await pass(env, t, dev) : { why: "login" }); }
+    if (p === "/enter") { const t = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, ""); return json(t && t.length < 5000 ? await enter(env, t, dev) : { why: "login" }); }
+    if (tooMany("join:" + (request.headers.get("CF-Connecting-IP") || "local"), 5)) return json({ why: "too many tries, wait a minute" }, 429);
     let body; try { body = await request.json(); } catch (e) { body = null; } if (!body || typeof body !== "object") return json({ why: "bad message" }, 400);
-    // asking for an invite (owner, 10 Nov 2026): the email waits in TENANTS until the owner sends it a code
-    if (p === "/ask") { const m = String(body.email || "").trim().toLowerCase(); if (!MAIL.test(m) || m.length > 200) return json({ why: "email" }); return json({ ok: await postOf(env).ask(m) }); }
     const k = svc(env); if (!k) return json({ why: "the market can't take new tenants yet (the server has no key to make accounts)" });
-    const code = String(body.code || "").trim().toUpperCase(); if (!CODE.test(code) || !(await codeOk(env, k, code))) return json({ why: "code" });
-    return p === "/join/check" ? json({ ok: true }) : json(await join(env, k, code, body));
+    return json(await join(env, k, body));
   }
 };
 
@@ -628,12 +620,20 @@ async function freeFlat(env, id) {
 }
 
 const svc = env => { const k = env.SUPABASE_SERVICE_KEY; return k ? { apikey: k, ...(k.startsWith("ey") ? { Authorization: "Bearer " + k } : {}) } : null; };
-async function codeOk(env, k, code) {
-  const r = await fetch(env.SUPABASE_URL + "/rest/v1/invite_codes?select=uses,max_uses&code=eq." + encodeURIComponent(code), { headers: k });
-  const c = r.ok ? (await r.json())[0] : null; return !!c && c.uses < c.max_uses;
+// anyone with an account is a player (owner, 29 Dec 2026): the database still seats people only through join_beta(code), so the worker makes a one-use code and spends it for them
+async function seat(env, k, token) {
+  const code = newCode(), J = { "content-type": "application/json" }, codes = (q, init) => fetch(env.SUPABASE_URL + "/rest/v1/invite_codes" + q, { ...init, headers: { ...k, ...J } });
+  const mk = await codes("", { method: "POST", body: JSON.stringify({ code, uses: 0, max_uses: 1 }) }); if (!mk.ok) return mk.status + " " + (await mk.text()).slice(0, 200);
+  const r = await fetch(env.SUPABASE_URL + "/rest/v1/rpc/join_beta", { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token, ...J }, body: JSON.stringify({ invite: code }) });
+  const t = r.ok ? "" : r.status + " " + (await r.text()).slice(0, 200); await codes("?uses=eq.0&code=eq." + code, { method: "DELETE" }); return t;
+}
+// a login at the door: an account not yet a player (made before the doors opened) is made one
+async function enter(env, token, dev) {
+  const r = await pass(env, token, dev), k = svc(env); if (r.why !== "code") return r;
+  const bad = k ? await seat(env, k, token) : "the server has no service key"; return bad ? { why: "could not let you in (" + bad + ")" } : pass(env, token, dev);
 }
 
-async function join(env, k, code, body) {
+async function join(env, k, body) {
   const email = String(body.email || "").trim().toLowerCase(), password = String(body.password || "");
   if (!MAIL.test(email) || email.length > 200) return { why: "email" };
   if (password.length < 8 || password.length > 200) return { why: "short" };
@@ -644,8 +644,7 @@ async function join(env, k, code, body) {
   const tk = await call("/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: env.SUPABASE_KEY, ...J }, body: JSON.stringify({ email, password }) });
   const s = tk.ok ? await tk.json() : null, gone = () => UUID.test(uid || "") && call("/auth/v1/admin/users/" + uid, { method: "DELETE", headers: k });
   if (!s || !s.access_token) { await gone(); return { why: "could not log in to the new account (" + tk.status + ")" }; }
-  const jr = await call("/rest/v1/rpc/join_beta", { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + s.access_token, ...J }, body: JSON.stringify({ invite: code }) });
-  if (!jr.ok) { const t = (await jr.text()).slice(0, 200); await gone(); return { why: "the code was not taken (" + jr.status + " " + t + ")" }; }
+  const bad = await seat(env, k, s.access_token); if (bad) { await gone(); return { why: "could not let you in (" + bad + ")" }; }
   return { ok: true, access_token: s.access_token, refresh_token: s.refresh_token };
 }
 
@@ -949,8 +948,6 @@ export class Block extends Server {
     } else if (m.t === "say") {
       const text = word(m.text, 200), st = sayStyle(m.st), sg = typeof m.sg === "string" ? m.sg.replace(/[^wWs]/g, "").slice(0, 200) : "";   // (sg: signed, each word's kind; src/146zs-signs.js)
       if (text) this.broadcast(JSON.stringify(sg ? { t: "say", id: s.id, name: s.name, text, st, sg } : { t: "say", id: s.id, name: s.name, text, st }), [c.id]);
-    } else if (m.t === "bot") {   // what a player's flying bot said (src/111dd-flybot.js), for the players near them to hear
-      const text = word(m.text, 600); if (text) this.broadcast(JSON.stringify({ t: "bot", id: s.id, text }), [c.id]);
     } else if (m.t === "rtc") {   // voice (src/111dc-voice.js): one player's WebRTC handshake handed to another near them; the voices go browser to browser
       const to = word(m.to, 64), d = m.d; if (!to || to === s.id || !d || typeof d !== "object") return; const o = this.near(s, to, 45); let x = null;
       if (d.sdp && (d.sdp.type === "offer" || d.sdp.type === "answer") && typeof d.sdp.sdp === "string" && d.sdp.sdp.length < 10000) x = { sdp: { type: d.sdp.type, sdp: d.sdp.sdp } };
@@ -1145,24 +1142,18 @@ async function admin(env, b, origin) {
     { const P = postOf(env), gone = await P.botIds(); let all = true;   // the bots are gone (owner, 10 Nov 2026): their accounts and what they kept, cleared once
       for (const g of gone) { if (UUID.test(g) && k) { const r = await call("/auth/v1/admin/users/" + g, { method: "DELETE" }); if (!r.ok && r.status !== 404) { all = false; continue; } await call("/rest/v1/players?id=eq." + g, { method: "DELETE" }); } forget(g); await kick(g); }
       if (gone.length && all) await P.botsDrop(gone); }
-    const [us, pl, ad, co, on] = await Promise.all([users(), call("/rest/v1/players?select=*").then(r => r.ok ? r.json() : []), call("/rest/v1/admins?select=*").then(r => r.ok ? r.json() : []),
-      call("/rest/v1/invite_codes?select=*").then(r => r.ok ? r.json() : []), blockAsk(env, room, "who").catch(() => [])]), nm = await homeOf(env).namesAll().catch(() => ({})), pa = await homeOf(env).playAll().catch(() => ({}));
-    return { ok: true, email: !!env.RESEND_API_KEY, codes: co, letters: await postOf(env).list(), asks: await postOf(env).asks(),
+    const [us, pl, ad, on] = await Promise.all([users(), call("/rest/v1/players?select=*").then(r => r.ok ? r.json() : []), call("/rest/v1/admins?select=*").then(r => r.ok ? r.json() : []),
+      blockAsk(env, room, "who").catch(() => [])]), nm = await homeOf(env).namesAll().catch(() => ({})), pa = await homeOf(env).playAll().catch(() => ({}));
+    return { ok: true, email: !!env.RESEND_API_KEY, letters: await postOf(env).list(), asks: await postOf(env).asks(),
       users: us.map(x => ({ id: x.id, email: x.email, name: nm[x.id] || "", phone: x.phone || "", joined: x.created_at, last: x.last_sign_in_at, confirmed: x.email_confirmed_at, provider: x.app_metadata && x.app_metadata.provider,
         banned: x.banned_until && Date.parse(x.banned_until) > Date.now() ? x.banned_until : null, player: pl.find(p => p.id === x.id) || null, admin: ad.some(a => a.user_id === x.id), online: on.includes(x.id), play: pa[x.id] || null })) };
   }
-  if (b.do === "code") { const n = Math.max(1, Math.min(1000, Math.floor(+b.uses || 1))), code = newCode();
-    const r = await call("/rest/v1/invite_codes", { method: "POST", body: JSON.stringify({ code, uses: 0, max_uses: n }) }); return r.ok ? { ok: true, code } : res(r); }
-  if (b.do === "codeoff") { const code = String(b.code || ""); if (!CODE.test(code)) return { why: "no such code" };
-    const r = await call("/rest/v1/invite_codes?select=uses&code=eq." + encodeURIComponent(code)), c = r.ok ? (await r.json())[0] : null; if (!c) return { why: "no such code" };
-    return res(await call("/rest/v1/invite_codes?code=eq." + encodeURIComponent(code), { method: "PATCH", body: JSON.stringify({ max_uses: c.uses }) })); }
-  if (b.do === "askcode" || b.do === "askoff") { const m = String(b.email || "").trim().toLowerCase(); if (!MAIL.test(m)) return { why: "no such email" };
+  if (b.do === "asktell" || b.do === "askoff") { const m = String(b.email || "").trim().toLowerCase(); if (!MAIL.test(m)) return { why: "no such email" };
     if (b.do === "askoff") return { ok: await postOf(env).askOff(m) };
     if (!env.RESEND_API_KEY) return { why: "email is not set up" };
-    const code = newCode(), r = await call("/rest/v1/invite_codes", { method: "POST", body: JSON.stringify({ code, uses: 0, max_uses: 1 }) }); if (!r.ok) return res(r);
-    const w = {}, n = await email(env, [m], "YOUR INVITE TO THE STRANGEST FLEA MARKET", "Your invite code: " + code + "\n\nEnter it at " + origin + "/ to make your account.", w);
-    if (!n) return { why: "the email did not go out (code " + code + "): " + (w.t || "?") };
-    await postOf(env).askSent(m); return { ok: true, code }; }
+    const w = {}, n = await email(env, [m], "THE STRANGEST FLEA MARKET IS OPEN", "You asked for an invite. You no longer need one: make your account at " + origin + "/ and come in.", w);
+    if (!n) return { why: "the email did not go out: " + (w.t || "?") };
+    await postOf(env).askSent(m); return { ok: true }; }
   if (b.do === "tell") {
     const to = b.to === "*" ? "*" : id, subject = String(b.subject || "A LETTER FROM THE MARKET").slice(0, 120), text = String(b.text || "").slice(0, 4000).trim(), out = { ok: true };
     if (!text || (to !== "*" && !user())) return { why: "who to, and what?" };
@@ -1471,8 +1462,6 @@ export class Post extends DurableObject {
     if (this.sql.exec("select name from sqlite_master where type = 'table' and name = 'files'").toArray().length) this.sql.exec("delete from files where k like 'bs-%'"); return true; }
   // who asked for an invite at the door (at most 2000 waiting)
   askT() { this.sql.exec("create table if not exists asks(email text primary key, at integer, sent integer)"); }
-  ask(m) { this.askT(); if (this.sql.exec("select count(*) as n from asks where sent is null").toArray()[0].n >= 2000) return true;
-    this.sql.exec("insert or ignore into asks(email, at) values(?, ?)", m, Date.now()); return true; }
   asks() { this.askT(); return this.sql.exec("select email, at, sent from asks order by at desc limit 500").toArray(); }
   askSent(m) { this.askT(); this.sql.exec("update asks set sent = ? where email = ?", Date.now(), m); return true; }
   askOff(m) { this.askT(); this.sql.exec("delete from asks where email = ?", m); return true; }
@@ -1490,7 +1479,7 @@ export class Home extends DurableObject {
   get(id) { const r = this.sql.exec("select room from homes where who = ?", id).toArray()[0]; try { return r ? JSON.parse(r.room) : null; } catch (e) { return null; } }
   tenants() { this.nameT(); return this.sql.exec("select n.who as who, n.name as name from names n union select h.who, null from homes h where h.who not in (select who from names) limit 2000").toArray().map(r => ({ who: r.who, name: r.name || null })); }
   put(id, room) { this.sql.exec("insert into homes(who, room, at) values(?, ?, ?) on conflict(who) do update set room = excluded.room, at = excluded.at", id, room, Date.now()); return true; }
-  // each player's flying bot's memory (worker/flybot.js): the last words both ways and the day's count
+  // what the people who speak through Claude remember of a player (worker/flybot.js), and the games' small saves
   botT() { this.sql.exec("create table if not exists flybot(who text primary key, v text, at integer)"); }
   botGet(id) { this.botT(); const r = this.sql.exec("select v from flybot where who = ?", id).toArray()[0]; try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
   botPut(id, v) { this.botT(); this.sql.exec("insert into flybot(who, v, at) values(?, ?, ?) on conflict(who) do update set v = excluded.v, at = excluded.at", id, JSON.stringify(v).slice(0, 65536), Date.now()); return true; }

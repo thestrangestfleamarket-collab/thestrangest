@@ -42,7 +42,7 @@ the HUD margin on his screen · the bath house on the island and a ghost's reviv
 VR on the Quest 3 (and the painter in it), last.
 
 **To pick** (one batch; each line is in its area below):
-whole-map layouts A–F · the broken set piece · the companion drone · the economy's sinks and loops · keepers for the pet shops ·
+whole-map layouts A–F · the broken set piece · the economy's sinks and loops · keepers for the pet shops ·
 tree crowns (A–F) and trees by distance · the castle's torches · the jets follow-ups · the avatar follow-ups · the `Home` split (which
 objects, the live migration).
 After the beta: photos in trade · the bow · birds, dragons' clips and more human clips · VR hand-walking, hand models, filters in the
@@ -208,7 +208,7 @@ steps go in one window, after the checks run on `main`, and end with the owner t
 - [x] **The instruments, the rest** · P3 · S · code. The bar's piano and kit playable in place; a bandstand for the park guitar. [done 11 Nov]
 - [x] **The companion drone, seen live** (owner, 9 Nov 2026) · look. Built 14 Nov on PIP (`src/111dd-flybot.js`, `src/111de-companion.js`, `tests/flybot.cjs`): his yes on the look and on merging PIP and the drone. [merged 14 Nov]
 - [ ] **THE SPECKLED BAND at `/holmes`** (owner, 13 Nov 2026) · look. Built 13 Nov (`src/holmes/`, `worker/holmes.js`, `tests/holmes.cjs`). Needs the `ANTHROPIC_API_KEY` secret on the worker and one real play with Claude answering (only a stand-in so far); his yes on the look, the daily limit (`HOLMES_DAILY`, 200) and whether it joins the holodeck. Speech in a browser with no recognition of its own (the Quest's) needs an `AI` binding in `wrangler.jsonc` (left out: `wrangler dev` then wants a Cloudflare token, which stops the site check); until then you type there. [taking: claude/holmes-page, 13 Nov]
-- [ ] **PIP the flying bot** (owner, 11 Nov 2026) · look. Built 11 Nov (`src/111dd-flybot.js`, `worker/flybot.js`, `tests/flybot.cjs`). Needs the `ANTHROPIC_API_KEY` secret on the worker; his yes on the look, the name and the daily limit (`BOT_DAILY`, 150). Model: Haiku 5.5 (owner, 12 Nov).
+- [x] **PIP the flying bot** (owner, 11 Nov 2026) · look. Removed 29 Dec 2026 (owner).
 - [x] **Your AI double** (owner, 9 Nov 2026; done 9 Nov) · P2 · M · code. `src/162gb-twin.js`, `worker/twin.js`, `tests/twin.cjs`. Removed 10 Nov 2026 with all the bots.
 - [ ] **Flight with the cape** · P2 · M · look + code. Its moves check times out, the cape isn't cloth, clouds hide you; DRIFTCAP lasts 5 min.
 - [ ] **Not seen** · look. The floating-eyes fix side on, the paper doll live, clothing layers at night under lamps (#654), the delivery

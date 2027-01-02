@@ -266,7 +266,7 @@ const CAM=[[0,cc(0,-60,-10,1.16)],[4,cc(0,0,20,.96)],[8.6,cc(0,30,0,.90)],[10.8,
  [66.4,cc(5,30,16,.9)],[69.6,cc(5,0,26,.95)],[72.2,cc(5,-10,26,.98)],[74.6,cc(5,0,16,.9)],[78.1,cc(5,10,10,.92)],
  [80.9,cc(6,-50,16,.91)],[85,cc(6,-20,24,.93)],[88,cc(6,0,20,.9)],[92.1,cc(6,10,20,.92)],
  [94.9,cc(7,-50,20,.9)],[99.5,cc(7,0,26,.92)],[102,cc(7,30,26,.96)],[106,cc(7,10,16,.9)],
- [108.8,cc(8,0,20,.9)],[112.6,cc(8,0,0,.94)],[118.4,[CW*1.5,CH*1.5,Math.log(.283)]],[120,[CW*1.5,CH*1.5,Math.log(.28)]]];
+ [108.8,cc(8,0,20,.9)],[111.4,cc(8,0,0,.94)],[116.8,[CW*1.5,CH*1.5,Math.log(.283)]],[120,[CW*1.5,CH*1.5,Math.log(.28)]]];
 function camAt(t){const k=key(t,CAM);let z=Math.exp(k[2]);let x=k[0]+Math.sin(t*.37)*7,y=k[1]+Math.sin(t*.29+1)*5;for(const[a,m]of[[43,16],[86.37-100,0],[68.15,7],[69.82,8],[71.87,13],[101.8,12]]){const d=t-a;if(d>0&&d<.9){const e=Math.exp(-d*6)*m;x+=Math.sin(d*61)*e;y+=Math.cos(d*53)*e}}return{x,y,z}}
 const TORCH='1,.64,.34'.split(',').map(Number);
 // the torch: panel, time, where it is over the panel, how high off the wall
@@ -275,19 +275,19 @@ const LT=[[0,0,-300,500,240],[0,2.2,500,420,300],[0,5,1000,420,330],[0,9,1500,56
  [6,1,500,440,330],[6,5.5,820,440,340],[6,9,1100,440,340],[6,13,1500,440,360],[7,1,500,400,330],[7,5,1150,400,340],[7,8.3,1300,420,340],[7,13,1100,420,350],[8,.8,800,520,330],[8,4,1120,420,380]].map(([i,t,x,y,z])=>{const[a,b]=CELL(i);return[T0[i]+t,[a+x-260,b+y*.34-60,z*.86]]});
 function state(t){const cam=camAt(t),i=(()=>{let k=0;T0.forEach((v,j)=>{if(t>=v)k=j});return k})();
   const rv=T0.map((v,j)=>clamp((t-v-(j?0:.9))/(j?2.9:3.6))),pn=T0.map((v,j)=>.16+.84*ss(j?.8:3,j?4.6:7,t-v));
-  const breathe=1+.05*Math.sin(t*2.3)+.035*Math.sin(t*5.1+1),on=ss(.5,2.6,t),end=ss(112.5,117.5,t);
+  const breathe=1+.05*Math.sin(t*2.3)+.035*Math.sin(t*5.1+1),on=ss(.5,2.6,t),end=ss(111.5,116.3,t);
   const L=[{p:key(t,LT),c:TORCH.map(v=>v*.82*breathe*on*(1-end)),r:900}];
   // what shines on the wall by itself
-  const u=t-T0[i],[ox,oy]=CELL(i),glow=(x,y,z,c,r)=>L.push({p:[ox+x,oy+y,z],c,r});
+  const u=t-T0[i],[ox,oy]=CELL(i),life=i<8?ss(0,1.6,u)*(1-ss(T0[i+1]-T0[i]-1.4,T0[i+1]-T0[i]-.05,u)):1,glow=(x,y,z,c,r)=>L.push({p:[ox+x,oy+y,z],c:c.map(v=>v*life),r});
   if(i===0)glow(CW/2,300,150,[.42*ss(3,6,u),.22*ss(3,6,u),.09*ss(3,6,u)],330);
   if(i===1){const g=ss(5,8.5,u);glow(CW/2,lerp(820,505,sm(5.6,10.5,u)),230,[.6*g,.36*g,.16*g],540)}
-  if(i===3)for(const[a,x]of[[8.3,520],[10.4,1500],[12,900]]){const q=1-Math.abs(u-a-.25)/.55;if(q>0)glow(x,420,260,[.8*q,1*q,1.35*q],620)}
+  if(i===3)for(const[a,x]of[[8.3,520],[10.4,1500],[12,900]]){const q=1-Math.abs(u-a-.25)/.55;if(q>0)glow(x,420,260,[.42*q,.54*q,.74*q],620)}
   if(i===4){const g=ss(8,11,u);glow(820,560,210,[.5*g,.36*g,.18*g],440)}
   if(i===5){const g=ss(8.6,10.6,u);glow(CW/2,300,200,[.13*g,.34*g,.32*g],460);for(const[a,x,y]of[[3.15,1130,GR-465],[4.82,1110,GR-540],[6.87,915,GR-460]]){const q=(u-a)/.6;if(q>0&&q<1)glow(x,y,160,[1*(1-q),.62*(1-q),.27*(1-q)],360)}}
   if(i===7){const bx=key(u,[[0,420],[5,660],[7.2,690],[8.6,665],[14,800]]);glow(bx,300,210,[.6,.3,.13],420);const q=(u-8.3)/.8;if(q>0&&q<1)glow(1430,480,180,[1*(1-q),.58*(1-q),.25*(1-q)],480)}
   if(i===8){const g=ss(1,5,u);glow(CW/2,lerp(610,410,sm(.8,5,u)),300,[.6*g*(1-.2*end),.36*g*(1-.2*end),.16*g*(1-.2*end)],720)}
   const a=lerp(-.25,.5,ss(110,120,t));
-  return{t,cam,rv,pn,lights:L,amb:lerp(.15,.2,end)*ss(0,3,t),dawn:ss(111.5,117.5,t)*.34,sd:[-1,-.6,.38],fade:ss(0,1.2,t)*(1-ss(118.9,119.95,t)),i,u}}
+  return{t,cam,rv,pn,lights:L,amb:lerp(.15,.2,end)*ss(0,3,t),dawn:ss(111,116.3,t)*.42,sd:[-1,-.6,.38],fade:ss(0,1.2,t)*(1-ss(118.9,119.95,t)),i,u}}
 function draw(t){const s=state(t),c=s.cam;for(const q of[H,C,M]){q.setTransform(1,0,0,1,0,0);q.globalAlpha=1;q.globalCompositeOperation='source-over'}
   H.fillStyle=gv(WALL);H.fillRect(0,0,W,HT);C.clearRect(0,0,W,HT);M.fillStyle='#000';M.fillRect(0,0,W,HT);
   const hw=W/2/c.z+40,hh=HT/2/c.z+40;

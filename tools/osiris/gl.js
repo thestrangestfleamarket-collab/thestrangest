@@ -30,7 +30,7 @@ void main(){vec2 u=vec2(v.x,1.-v.y);vec2 w=(u*R-R*.5)/sc+cam;
  float f=l.x*.66+.2*b.g+.16*a.g+l.y*.06;float r=rv[id]*1.16;float m=smoothstep(f,f+.05,r);float edge=m*(1.-m)*4.;
  float cut=abs(h-.588);h=mix(.588,h,m);
  // broken places, where the face of the stone is gone
- float dmg=smoothstep(.74,.765,c.g*.3+b.g*.35+a.g*.4);float fl=.50+a.g*.10;h=mix(h,min(h,fl),dmg);
+ float dmg=smoothstep(.80,.82,c.g*.3+b.g*.35+a.g*.4);float fl=.50+a.g*.10;h=mix(h,min(h,fl),dmg);
  // courses of blocks
  float row=floor((w.y+40.)/317.);float jx=row*531.+h21(vec2(row,3.))*400.;vec2 bl=vec2(mod(w.x+jx,690.),mod(w.y+40.,317.));bl=min(bl,vec2(690.,317.)-bl);float j=min(bl.x,bl.y)+(a.g-.5)*7.;float joint=1.-smoothstep(.8,3.6,j);joint*=.5+.5*smoothstep(.35,.6,b.g);
  float cr=abs(T(w/3700.+.23).g-.5+(a.g-.5)*.016);float cm=smoothstep(.56,.62,T(w/4100.+.7).g);float crack=(1.-smoothstep(.001,.0045,cr))*cm;
@@ -72,7 +72,7 @@ void main(){vec2 c=v-.5;vec3 x=texture(A,v).rgb;vec3 b=texture(B1,v).rgb*.5+text
  vec2 w=(vec2(v.x,1.-v.y)*R-R*.5)/sc+cam;float ld=1./(1.+dot(w-lp.xy,w-lp.xy)/260000.);vec2 q=vec2(v.x*R.x/R.y,v.y)+cam*vec2(.00035,-.00035);
  x+=vec3(1.,.66,.34)*(mote(q,7.,1.)*.5+mote(q*1.1,12.,2.)*.35+mote(q*.9,4.,3.)*.28)*ld*.55;
  x*=1.-dot(c,c)*1.35;x*=.98*fade;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);x=pow(clamp(x,0.,1.),vec3(1./2.2));x=mix(x,x*x*(3.-2.*x),.28);
- x+=(h21(gl_FragCoord.xy+fract(t)*917.)-.5)*.022;o=vec4(x,1.);}`);
+ x+=(h21(gl_FragCoord.xy+fract(t)*917.)-.5)*.009;o=vec4(x,1.);}`);
 
 const stone=rt(1024,1024,gl.RGBA16F,true);run(pStone,stone,{});gl.bindTexture(gl.TEXTURE_2D,stone.t);gl.generateMipmap(gl.TEXTURE_2D);
 const fH=rt(W,HT),q1=rt(W/4,HT/4),q2=rt(W/4,HT/4),fL=rt(W,HT),b1=rt(W/4,HT/4),b2=rt(W/4,HT/4),s1=rt(W/16|0,HT/16|0),s2=rt(W/16|0,HT/16|0);
